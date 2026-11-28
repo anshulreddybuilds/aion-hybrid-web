@@ -16,7 +16,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(Q, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = f"http://127.0.0.1:{PORT}/ghost.html"
+URL = f"http://127.0.0.1:{PORT}/"
 
 LINE = re.compile(r"(T\d+) \| (debit|credit) \| ((?:Person|Merchant|Payer|Item)_[A-Z]+) \| (\w+) \| (\d+)")
 def maths(lines):
@@ -28,13 +28,15 @@ def maths(lines):
             sp += a; by[cat] = by.get(cat, 0) + a
             if cat in ("rent", "emi"): hous += a
     rent_who = next((w for _i, d, w, c, _a in lines if c == "rent"), "Person_A")
+    # stand-in letters are handed out in a secret order: name the biggest food line, as a model would
+    food_who = max(((int(a), w) for _i, d, w, c, a in lines if c == "food"), default=(0, "Merchant_B"))[1]
     subs_who, subs_amt = next(((w, int(a)) for _i, d, w, c, a in lines if c == "subscriptions"), ("Merchant_C", 0))
     shop_who = next((w for _i, d, w, c, _a in lines if c == "shopping"), "Merchant_G")
     cloud["sent"] = [int(a) for *_x, a in lines]
     return {"income": inc, "spend": sp, "breakdown": [{"category": c, "amount": v} for c, v in by.items()],
             "rent_emi_share": hous / inc if inc else 0, "savings_rate": (inc - sp) / inc if inc else 0,
             "tips": [{"text": "Renegotiate rent with " + rent_who + " to save {amount} a month.", "amount": by.get("rent", 0) * 0.1},
-                     {"text": cloud["tip2"], "amount": by.get("food", 0) / 3},
+                     {"text": cloud["tip2"].replace("{FOOD}", food_who), "amount": by.get("food", 0) / 3},
                      {"text": "Your total spend is {amount}.", "amount": sp},
                      {"text": "cancel subscriptions with " + subs_who + " to save " + str(subs_amt) + " a month", "amount": 0},
                      {"text": "Cut " + shop_who + " shopping to save {amount} a month.", "amount": by.get("shopping", 0)}]}
@@ -55,7 +57,7 @@ window.LanguageModel = {
 };
 """
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
-cloud = {"mode": "ok", "bodies": [], "tip2": "Cut Merchant_B orders, which cost {amount}."}
+cloud = {"mode": "ok", "bodies": [], "tip2": "Cut {FOOD} orders, which cost {amount}."}
 def vertex(route):
     r = route.request
     if r.method == "OPTIONS": return route.fulfill(status=204, headers=CORS)
@@ -83,8 +85,8 @@ REAL = ["rameshkumar", "Priya Sharma", "NETFLIX", "swiggy", "bigbasket", "ACME",
 
 src = re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", open(os.path.join(ROOT, "ghost.js"), encoding="utf8").read())
 ok("static: ghost.js never uses innerHTML / insertAdjacentHTML / document.write", not re.search(r"innerHTML|insertAdjacentHTML|document\.write", src))
-html = open(os.path.join(ROOT, "ghost.html"), encoding="utf8").read()
-ok("static: ghost.html loads no external script or font", not re.search(r'(href|src)="https?://', html))
+html = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
+ok("static: the home page (Ghost-Math) loads no external script or font", not re.search(r'(href|src)="https?://', html))
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)
@@ -110,13 +112,13 @@ with sync_playwright() as p:
     ok("rules: rent+EMI share 43%", pg.text_content("#kRent") == "43%", pg.text_content("#kRent"))
     ok("rules: savings rate 45%", pg.text_content("#kSave") == "45%", pg.text_content("#kSave"))
     rows = pg.evaluate("""[...document.querySelectorAll('#gLens tr')].map(tr => ({
-        id: tr.dataset.id, you: tr.querySelector('td.you .nm').textContent, youAmt: tr.querySelector('td.you-amt').textContent,
+        id: tr.dataset.id, sentId: tr.dataset.sentId, you: tr.querySelector('td.you .nm').textContent, youAmt: tr.querySelector('td.you-amt').textContent,
         gem: tr.querySelector('td.gem .nm').textContent, gemCat: tr.querySelector('td.gem .ct').textContent,
         gemAmt: tr.querySelector('td.gem-amt').textContent }))""")
     out_lines = pg.text_content("#gOut").split("\n")
     ok("lens: one aligned row per entry (12)", len(rows) == 12)
-    ok("lens: row T2 pairs rameshkumar ₹24,000 with Person_A", rows[1]["you"] == "rameshkumar" and rows[1]["youAmt"] == "₹24,000" and rows[1]["gem"] == "Person_A", rows[1])
-    def sent_line(r): return " | ".join([r["id"], "credit" if r["gemAmt"].startswith("+") else "debit", r["gem"], r["gemCat"].split(" · ")[0], r["gemAmt"].lstrip("+")])
+    ok("lens: row T2 pairs rameshkumar ₹24,000 with a person stand-in", rows[1]["you"] == "rameshkumar" and rows[1]["youAmt"] == "₹24,000" and rows[1]["gem"].startswith("Person_"), rows[1])
+    def sent_line(r): return " | ".join([r["sentId"], "credit" if r["gemAmt"].startswith("+") else "debit", r["gem"], r["gemCat"].split(" · ")[0], r["gemAmt"].lstrip("+")])
     ok("lens: every right-hand side is exactly a line of the text Gemini receives", all(sent_line(r) in out_lines for r in rows), [sent_line(r) for r in rows][:2])
     ok("lens: no real name on the right-hand side", not [r for r in rows if r["you"] in r["gem"] or r["gem"] in r["you"]])
     ok("lens: column headings say what you see / what Gemini gets", "What you see" in pg.text_content("#gReceiptStep thead") and "What Gemini gets" in pg.text_content("#gReceiptStep thead"))
@@ -141,7 +143,7 @@ with sync_playwright() as p:
     ok("label: answered by cloud Gemini, body observed, 0 real names", "cloud Gemini" in who and "real names in it: 0" in who and "observed: no" not in who, who)
     ok("restore: model spend back near real rupees", pg.text_content("#aSpend") in ("₹46,777",) or abs(int(re.sub(r"\D", "", pg.text_content("#aSpend"))) - 46777) <= 46777 * 0.02, pg.text_content("#aSpend"))
     tips = pg.text_content("#aTips")
-    ok("restore: stand-in names in tips become real names", "rameshkumar" in tips and "Person_A" not in tips and "swiggy" in tips, tips)
+    ok("restore: stand-in names in tips become real names", "rameshkumar" in tips and not re.search(r"(Person|Merchant|Payer)_[A-Z]", tips) and "swiggy" in tips, tips)
     ok("partial: the rent tip is a partial cut (about ₹2,400), named and in real rupees", re.search(r"rameshkumar to save about ₹2,\d{3} a month", tips) is not None, tips)
     ok("partial: a tip cutting all shopping (the whole category) is left out", "AMAZON" not in tips and "left out" in tips, tips)
     ok("restore: spend card shows the exact rules figure", pg.text_content("#aSpend") == "₹46,777", pg.text_content("#aSpend"))
@@ -168,7 +170,7 @@ with sync_playwright() as p:
     ok("body: the request-body toggle appears after a send", pg.is_visible("#gBodyBox") and "actually received" in pg.text_content("#gBodySum"))
     pg.click("#gBodySum")
     body_txt = pg.text_content("#gBody")
-    ok("body: it shows the real request (JSON with the stand-in lines), opened by the toggle", pg.evaluate("document.getElementById('gBodyBox').open") and "Person_A" in body_txt and '"contents"' in body_txt)
+    ok("body: it shows the real request (JSON with the stand-in lines), opened by the toggle", pg.evaluate("document.getElementById('gBodyBox').open") and re.search(r"Person_[A-Z]", body_txt) and '"contents"' in body_txt)
     ok("body: no real name, account or real amount in the shown request", not [x for x in REAL if x in body_txt], [x for x in REAL if x in body_txt])
     pg.click("#gLens tr[data-id='T5']")
     pg.wait_for_timeout(450)  # let the 0.25 s highlight transition finish
@@ -178,19 +180,19 @@ with sync_playwright() as p:
     pg.click("#gLens tr[data-id='T5']")
     ok("highlight: clicking it again clears it", pg.evaluate("document.querySelectorAll('#gLens tr.is-lit').length") == 0)
     pg.focus("#gLens tr[data-id='T2']")
-    ok("highlight: rows are reachable by keyboard and named for screen readers", pg.evaluate("document.activeElement.dataset.id") == "T2" and "Gemini gets Person_A" in pg.evaluate("document.activeElement.getAttribute('aria-label')"))
+    ok("highlight: rows are reachable by keyboard and named for screen readers", pg.evaluate("document.activeElement.dataset.id") == "T2" and "Gemini gets Person_" in pg.evaluate("document.activeElement.getAttribute('aria-label')"))
     ok("recording: a real cloud answer for the sample offers 'save as the demo recording'", pg.is_visible("#gSaveRec"))
     with pg.expect_download() as dl:
         pg.click("#gSaveRec")
     saved = json.loads(open(dl.value.path(), encoding="utf8").read())
-    ok("recording: the saved file is a valid recording of the sample's disguised request", saved.get("schema") == "ghost-demo-recording.v1" and "Person_A" in saved["requestText"] and not [x for x in REAL if x in saved["requestText"]] and 0.55 <= saved["k"] <= 0.95, {k: saved.get(k) for k in ("schema", "k", "model")})
+    ok("recording: the saved file is a valid recording of the sample's disguised request", saved.get("schema") == "ghost-demo-recording.v1" and "Person_" in saved["requestText"] and not [x for x in REAL if x in saved["requestText"]] and 0.55 <= saved["k"] <= 0.95, {k: saved.get(k) for k in ("schema", "k", "model")})
     RECORDING["data"] = saved
 
     # ---------- hostile cloud: HTML in a tip ----------
-    cloud["tip2"] = "Cut <img src=x onerror=\"window.__pwned=1\"> Merchant_B to free {amount}."
+    cloud["tip2"] = "Cut <img src=x onerror=\"window.__pwned=1\"> {FOOD} to free {amount}."
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(1500)
     ok("hostile: HTML from the model is shown as text", pg.locator("#aTips img").count() == 0 and "<img" in pg.text_content("#aTips") and not pg.evaluate("window.__pwned"))
-    cloud["tip2"] = "Cut Merchant_B orders, which cost {amount}."
+    cloud["tip2"] = "Cut {FOOD} orders, which cost {amount}."
 
     # ---------- a model figure that matches no rules figure ----------
     cloud["skew"] = 0.965
@@ -236,7 +238,7 @@ with sync_playwright() as p:
     ok("demo: types the sample, reads it on the device and shows the disguise", pg.input_value("#gInput") == pg.evaluate("AionHybrid.ghost.samples.sms") and pg.is_visible("#gLocal") and pg.locator("#gLens tr").count() == 12)
     ok("demo: the demo click approves exactly one send of the sample", len(cloud["bodies"]) == n0 + 1, len(cloud["bodies"]) - n0)
     ok("demo: a live cloud answer is shown and labelled live (not recorded)", "Answered by cloud Gemini" in pg.text_content("#gWho") and pg.is_hidden("#gRecorded") and any("Cloud Gemini" in c and "answered in" in c for c in caps), caps)
-    ok("demo: ends with the privacy receipt open (the real request)", pg.evaluate("document.getElementById('gBodyBox').open") and "Person_A" in pg.text_content("#gBody"))
+    ok("demo: ends with the privacy receipt open (the real request)", pg.evaluate("document.getElementById('gBodyBox').open") and "Person_" in pg.text_content("#gBody"))
     ok("demo: no page errors", not errs, errs)
     ctx.close()
 

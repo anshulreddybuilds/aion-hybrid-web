@@ -339,6 +339,20 @@ export function createSession(opts) {
   const counts = { person: 0, merchant: 0, payer: 0, item: 0 };
   const jitter = new Map();      // entry key -> its own factor (stable for the session)
   const aliasFigures = new Map(); // stand-in -> real amounts of its entries, and their total
+  /* Replaying a demo recording must reuse the stand-ins that recording was made
+   * with (letters are handed out in a secret order, so a fresh session would
+   * give "Person_A" to someone else). Only ever used for the invented sample. */
+  if (opts && opts.aliases && typeof opts.aliases === "object") {
+    Object.keys(opts.aliases).forEach((a) => {
+      const m = /^(Person|Merchant|Payer|Item)_([A-Z]{1,2})$/.exec(a);
+      if (!m) return;
+      const name = String(opts.aliases[a]);
+      const key = name.toLowerCase().replace(/\s+/g, " ").trim();
+      toAlias.set(key, a); fromAlias.set(a, name);
+      const kind = Object.keys(PREFIX).find((x) => PREFIX[x] === m[1]);
+      counts[kind] = Math.max(counts[kind], LETTERS.indexOf(m[2].slice(-1)) + 1 + (m[2].length > 1 ? 26 * (LETTERS.indexOf(m[2][0]) + 1) : 0));
+    });
+  }
 
   function alias(name, kind) {
     const key = String(name || "").toLowerCase().replace(/\s+/g, " ").trim() || "(unnamed " + kind + ")";
@@ -353,10 +367,20 @@ export function createSession(opts) {
     if (!jitter.has(key)) jitter.set(key, 1 + wobble * (2 * random() - 1));
     return jitter.get(key);
   }
+  const order = new Map();       // entry key -> its secret place in the outgoing list
+  function orderKey(r) {
+    const key = r.id + "|" + r.real + "|" + r.party;
+    if (!order.has(key)) order.set(key, random());
+    return order.get(key);
+  }
 
   return {
     /** Masked entries + the exact lines that may leave the device. */
     mask(entries) {
+      /* Stand-in letters are handed out in the same secret order, so "Merchant_A"
+       * is not simply the first shop in the SMS (that would leak the order too). */
+      (entries || []).slice().sort((a, b) => orderKey({ id: a.id, real: a.amount, party: a.party }) - orderKey({ id: b.id, real: b.amount, party: b.party }))
+        .forEach((e) => alias(e.party, e.partyKind));
       const rows = (entries || []).map((e) => {
         const standIn = alias(e.party, e.partyKind);
         const sent = Math.max(1, Math.round(e.amount * k * factor(e)));
@@ -365,10 +389,17 @@ export function createSession(opts) {
       aliasFigures.clear();
       rows.forEach((r) => { if (!aliasFigures.has(r.standIn)) aliasFigures.set(r.standIn, []); aliasFigures.get(r.standIn).push(r.real); });
       aliasFigures.forEach((list) => { if (list.length > 1) list.push(r2(list.reduce((a, b) => a + b, 0))); });
-      return { rows, lines: rows.map((r) => [r.id, r.direction, r.standIn, r.category, String(r.sent)].join(" | ")) };
+      /* The ORDER of alerts is a leak too (salary on the 1st, rent on the 2nd ...).
+       * Lines leave in a secret order (stable for this tab) and are numbered in
+       * that order, so neither the order nor the numbers say when anything happened. */
+      const sent = rows.slice().sort((a, b) => orderKey(a) - orderKey(b));
+      sent.forEach((r, i) => { r.sentId = "T" + (i + 1); });
+      return { rows, lines: sent.map((r) => [r.sentId, r.direction, r.standIn, r.category, String(r.sent)].join(" | ")) };
     },
     /** Real names (for the private-value scanner). */
     realNames() { return Array.from(fromAlias.values()).filter(isPrivateName); },
+    /** stand-in -> name. Stored ONLY in a demo recording of the invented sample. */
+    standIns() { const o = {}; fromAlias.forEach((name, a) => { o[a] = name; }); return o; },
     unscale(n) { return typeof n === "number" && isFinite(n) ? n / k : null; },
     restoreText(text, exact) { return restoreText(text, fromAlias, k, exact, aliasFigures); },
     /** The cloud's JSON, back in real rupees and real names. Never trusts it. */
@@ -545,7 +576,17 @@ export function validateRecording(rec) {
   if (!rec.response || typeof rec.response !== "object") errors.push("response");
   if (typeof rec.requestText !== "string" || !rec.requestText) errors.push("requestText");
   if (typeof rec.sampleDigest !== "string" || !/^[0-9a-f]{64}$/.test(rec.sampleDigest)) errors.push("sampleDigest");
+  if (!rec.standIns || typeof rec.standIns !== "object" || !Object.keys(rec.standIns).length ||
+      !Object.keys(rec.standIns).every((a) => /^(Person|Merchant|Payer|Item)_[A-Z]{1,2}$/.test(a) && typeof rec.standIns[a] === "string" && rec.standIns[a].length > 0)) errors.push("standIns");
   return { ok: errors.length === 0, errors };
+}
+
+/** Does a recording's stand-in map cover every name in these entries? (A partial
+ * map would leave stand-ins in the advice or put a name back on the wrong payee.) */
+export function standInsCover(standIns, entries) {
+  const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const have = new Set(Object.keys(standIns || {}).map((a) => norm(standIns[a])));
+  return (entries || []).every((e) => have.has(norm(e.party || "(no name in the message)")));
 }
 
 /** First letter upper case ("cut swiggy ..." -> "Cut swiggy ..."); nothing else changes. */
@@ -555,12 +596,15 @@ export function capitalize(text) {
 
 /* ------------------------------ the cloud's task ------------------------------ */
 
-export const INSTRUCTIONS = "You are a careful personal-finance assistant. Below is one month of money entries, one per line: " +
+export const INSTRUCTIONS = "You are a careful personal-finance adviser. Your main job is practical advice for this one month; " +
+  "the totals are only a cross-check. Below is one month of money entries, one per line: " +
   "id | debit or credit | party | category | amount in rupees. Names are placeholders such as Person_A or Merchant_B; keep them " +
-  "exactly as written. Using ONLY these entries, return JSON with: income (sum of credits), spend (sum of debits), breakdown " +
+  "exactly as written. The lines are in no particular order. Using ONLY these entries, return JSON with: 3 tips (the advice), and " +
+  "for the cross-check: income (sum of credits), spend (sum of debits), breakdown " +
   "(spend per category, as numbers; spend and breakdown leave out the savings category, which is money kept, not spent; a credit in " +
   "the refund category is money back, not income: subtract it from spend), rent_emi_share (rent plus emi divided by income, a fraction between 0 and 1; divide by spend if " +
-  "there is no income), savings_rate ((income - spend) / income, a fraction), and 2 or 3 tips. Each tip must start with one concrete action " +
+  "there is no income), savings_rate ((income - spend) / income, a fraction). Make the tips specific to this month: pick the " +
+  "categories or payees where a change matters most, and give the reason in a few words. Each tip must start with one concrete action " +
   "(cut, cancel, switch, move, set, prepay, pause or renegotiate something specific, naming the party or category) and say how much it " +
   "would free up each month; do not just restate a total. Suggest a believable partial cut, such as a quarter or a third of a " +
   "category, or one subscription out of several; never cutting a whole category or a whole payment. Each tip has text and amount: write it as \"save {amount} a month\" where that " +

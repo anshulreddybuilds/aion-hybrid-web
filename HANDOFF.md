@@ -1,7 +1,7 @@
 # Ghost-Math: Round 1 handoff (28 Nov 2026)
 
 Branch: `ghost-math` (not merged to main, not deployed live).
-Preview (expires 5 Dec 2026): **https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/ghost**
+Preview (expires 5 Dec 2026): **https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/** (Ghost-Math is the home page from the 29 Nov commit; the old /ghost address redirects there once deployed)
 
 ## What it is, in one line
 You paste bank/UPI SMS alerts or a monthly budget. Code on your device works out the real figures, then multiplies every rupee by a secret number (k, picked fresh for each browser tab, between 0.55 and 0.95, never shown or sent) and replaces every name with a stand-in (Person_A, Merchant_B). Only that goes to Gemini. Gemini's answer comes back as numbers, and the page divides by k and puts the real names back.
@@ -96,6 +96,18 @@ Tests: `node tests/ghost.test.mjs` **68/68** (this includes scale/restore round 
 - The demo recording isn't bundled yet; FRIEND_PC_TEST.md step B produces it.
 - Real Nano has never run against this page (step C).
 - The maths check's margin is fixed (3.5 points on shares), so very unusual months (rent many times income) can say "differs" on a correct answer.
+
+## End-to-end run and review fixes (29 Nov)
+- **Ran for real, nothing mocked, in local Chrome** with every request recorded: no real name or amount appeared in any request. Gemini Nano is unavailable on this laptop (as expected). The cloud is refused on `127.0.0.1` because the API key only accepts the listed websites: correct, and the page now says so in one plain line.
+- **Ghost-Math is the only product:**
+  - `public/ghost.html` became `public/index.html` (the home page). The old quote checker moved to `public/quote.html`; nothing was deleted.
+  - `firebase.json` redirects `/ghost`, `/quote`, `/dashboard`, `/mobile` and `/approve` to `/` (takes effect on the next deploy).
+  - `sw.js` is retired: it clears the old worker's caches and unregisters, so a returning visitor isn't served the old cached home page.
+  - Manifest and package description are renamed.
+- **Privacy: order no longer leaks.** Lines leave in a secret per-tab order, numbered in that order, and stand-in letters are handed out in the same secret order. So neither the line order nor "Merchant_A" reveals the sequence of the SMS (salary on the 1st, rent on the 2nd…).
+- **Advice, not numbers:** step 04 is now "Gemini's advice, in real rupees", with numbered tips first. Gemini's totals are a small "maths on the fake numbers, checked against the rules" strip. The instructions say advice is the main job and ask for the reason behind each tip.
+- **Errors in plain words** (key restriction, App Check, offline, timeout, quota). The raw error is under "Technical details". The two character counts are labelled (disguised text vs the full request).
+- Cursor's agent CLI isn't installed on this laptop, so the fixes were written here and reviewed by Codex CLI.
 
 ## App Check (the required rule)
 App Check is already turned on in the code: reCAPTCHA Enterprise with the site key in `src/hybrid.js`. The debug provider can never run on the production domains. I couldn't see the Firebase console, so please check these yourself:

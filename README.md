@@ -8,7 +8,7 @@ Other privacy tools blank amounts out, and then the cloud can't do any maths. Gh
 
 Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server, no sign-in, nothing stored.
 
-- **Try it:** the Ghost-Math page is at `/ghost` (preview: https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/ghost, until the final deploy to https://aion-hybrid-ai.web.app).
+- **Try it:** the Ghost-Math page is at the site root, `/` (preview: https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/, until the final deploy to https://aion-hybrid-ai.web.app).
 - **Fastest look:** click **Play the demo**. It runs the whole flow on an invented sample with captions, in about a minute.
 - **What has and hasn't been tested:** see [Verification](#verification).
 
@@ -61,7 +61,7 @@ Never sent: SMS wording, account or card numbers, UPI references, dates, balance
 ```bash
 npm install
 npm run build       # bundles src/hybrid.js -> public/hybrid.bundle.js
-npm run serve       # http://localhost:8080/ghost
+npm run serve       # http://localhost:8080/
 ```
 
 Firebase (project `aion-hybrid-ai`; use your own project for a fork):
@@ -104,7 +104,7 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 
 | Path | What it is |
 |---|---|
-| `public/ghost.html`, `public/ghost.js` | the Ghost-Math page (UI only; every value from input or a model is shown with `textContent`) |
+| `public/index.html`, `public/ghost.js` | the Ghost-Math page, now the home page (the earlier quote checker moved to `public/quote.html`; old addresses redirect to `/`) (UI only; every value from input or a model is shown with `textContent`) |
 | `src/ghostMath.js` | parser, rules, disguise (k, wobble, stand-ins), restore, checks; no network, DOM, clock or `Math.random` |
 | `src/ghostSamples.js` | the invented sample SMS and budget |
 | `src/hybrid.js` → `public/hybrid.bundle.js` | Firebase, App Check, Firebase AI Logic routing, the Ghost-Math send and replay |

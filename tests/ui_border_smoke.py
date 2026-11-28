@@ -79,7 +79,7 @@ def real_errors(errs, fails, expected403=0):
         out.append(e)
     return out + [f for f in fails if "recaptcha" not in f]
 
-def boot(pg, path=""):
+def boot(pg, path="quote.html"):
     pg.goto(URL + path)
     pg.wait_for_selector("body[data-ready=true]", timeout=15000)
     pg.wait_for_function("window.AionStage.state.prep", timeout=15000)
@@ -95,14 +95,17 @@ def settle(pg):
 for f in ("stage.js", "scene.js"):
     src = re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", open(os.path.join(ROOT, f), encoding="utf8").read())
     ok("static: %s never uses innerHTML / insertAdjacentHTML / document.write" % f, not re.search(r"innerHTML|insertAdjacentHTML|document\.write", src))
-idx = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
-ok("static: index.html does not load app.js", "app.js" not in idx)
-ok("static: index.html has no external font/CDN links", not re.search(r'(href|src)="https?://(?!github\.com)', idx))
+idx = open(os.path.join(ROOT, "quote.html"), encoding="utf8").read()
+ok("static: quote.html (the earlier quote checker) does not load app.js", "app.js" not in idx)
+ok("static: quote.html has no external font/CDN links", not re.search(r'(href|src)="https?://(?!github\.com)', idx))
+home = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
+ok("static: the home page index.html is Ghost-Math, does not load app.js, has no external links and credits Anshul Reddy",
+   "Ghost-" in home and "ghost.js" in home and "app.js" not in home and not re.search(r'(href|src)="https?://', home) and "Anshul Reddy" in home)
 ok("static: footer credits Anshul Reddy, Apache 2.0, repo and classic dashboard", "Anshul Reddy" in idx and "Apache 2.0" in idx and "github.com/anshulreddybuilds/aion-hybrid-web" in idx and 'href="/dashboard"' in idx)
 dash = open(os.path.join(ROOT, "dashboard.html"), encoding="utf8").read()
 ok("static: dashboard.html loads app.js and links back to /", "/app.js" in dash and 'href="/"' in dash)
 sw = open(os.path.join(ROOT, "sw.js"), encoding="utf8").read()
-ok("static: sw.js caches the page files under a new cache name", all(x in sw for x in ('"/line.css"', '"/stage.js"', '"/scene.js"', '"/line-hero.webp"')) and "v13-" not in sw)
+ok("static: sw.js is retired: it clears old caches, unregisters itself and has no fetch handler", "unregister()" in sw and "caches.delete" in sw and 'addEventListener("fetch"' not in sw)
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)

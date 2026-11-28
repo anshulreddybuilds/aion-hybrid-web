@@ -1,7 +1,7 @@
 {
-  "name": "AION - quote checker",
-  "short_name": "AION",
-  "description": "Paste a supplier quote and find out if it is a good deal, without your budget leaving your device.",
+  "name": "Ghost-Math",
+  "short_name": "Ghost-Math",
+  "description": "A private money lens: Gemini does your money maths on fake numbers, never seeing your money.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

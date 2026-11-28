@@ -18,11 +18,17 @@ function ok(name, cond, detail) {
 globalThis.window = { fetch: async () => ({ ok: true }) };
 const E = await import("../src/egress.js");
 
+/* The stand-in a session gave to a real name. Letters are handed out in a secret
+ * order, so tests must look them up instead of assuming "Person_A". */
+const standInOf = (m, name) => m.rows.find((r) => r.party === name).standIn;
+
 /* A seeded random source so failures can be replayed. */
 function seeded(seed) { let x = seed >>> 0; return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; }
 
 /* An honest cloud: reads only the sent lines and does the maths on them. */
 function honestCloud(lines) {
+  /* the stand-in on the biggest line of a category, as a model would name it */
+  const who = (cat) => { let best = null; lines.forEach((l) => { const [, , w, c, a] = l.split(" | "); if (c === cat && (!best || +a > best.a)) best = { w, a: +a }; }); return best ? best.w : "Person_A"; };
   let income = 0, spend = 0, housing = 0; const by = {};
   lines.forEach((l) => {
     const [, dir, , cat, amt] = l.split(" | "); const a = Number(amt);
@@ -30,7 +36,7 @@ function honestCloud(lines) {
   });
   return { income, spend, breakdown: Object.keys(by).map((c) => ({ category: c, amount: by[c] })),
     rent_emi_share: income ? housing / income : housing / spend, savings_rate: income ? (income - spend) / income : 0,
-    tips: [{ text: "Pay Person_A on time; rent is {amount}.", amount: by.rent || 0 }, { text: "Merchant_B costs you ₹" + Math.round(by.food || 0) + " a month.", amount: by.food || 0 }] };
+    tips: [{ text: "Pay " + who("rent") + " on time; rent is {amount}.", amount: by.rent || 0 }, { text: who("food") + " costs you ₹" + Math.round(by.food || 0) + " a month.", amount: by.food || 0 }] };
 }
 
 /* ------------------------------ parsing ------------------------------ */
@@ -102,7 +108,14 @@ const entries = G.parseInput(SAMPLE_SMS).entries;
   const two = G.parseInput("Rs.100.00 debited from A/c XX1 to VPA swiggy@icici\nRs.200.00 debited from A/c XX1 to VPA swiggy@icici");
   const m2 = G.createSession({ k: 0.8 }).mask(two.entries);
   ok("mask: two payments to one merchant share one stand-in", m2.rows[0].standIn === m2.rows[1].standIn && m2.rows[0].standIn === "Merchant_A");
-  ok("mask: stand-in prefixes by kind", m.rows[0].standIn === "Payer_A" && m.rows[1].standIn === "Person_A" && m.rows[2].standIn.indexOf("Merchant_") === 0);
+  ok("mask: stand-in prefixes by kind", m.rows[0].standIn.indexOf("Payer_") === 0 && m.rows[1].standIn.indexOf("Person_") === 0 && m.rows[2].standIn.indexOf("Merchant_") === 0);
+  const firstSeen = G.parseInput(SAMPLE_SMS).entries.filter((e) => e.partyKind === "merchant").map((e) => e.party);
+  let inOrder = 0;
+  for (let seed = 1; seed <= 40; seed++) { const ms = G.createSession({ random: seeded(seed) }).mask(entries); if (standInOf(ms, firstSeen[0]) === "Merchant_A" && standInOf(ms, firstSeen[1]) === "Merchant_B") inOrder++; }
+  ok("order: stand-in letters do not follow the order of the SMS (first shop is not always Merchant_A)", inOrder < 10, inOrder);
+  let ordered = 0;
+  for (let seed = 1; seed <= 40; seed++) { const ms = G.createSession({ random: seeded(seed) }).mask(entries); const ids = ms.lines.map((l) => ms.rows.find((r) => r.sentId === l.split(" | ")[0]).id); if (ids.join() === entries.map((e) => e.id).join()) ordered++; }
+  ok("order: the outgoing lines are not in the SMS order, and are numbered T1.. in the order sent", ordered === 0 && m.lines.every((l, i) => l.startsWith("T" + (i + 1) + " | ")), ordered);
   const ratios = m.rows.map((r) => r.sent / r.real);
   ok("mask: a known price gives only a blurred k (per-entry wobble)", Math.max(...ratios) - Math.min(...ratios) > 0.001, ratios);
   ok("mask: realNames skips category words like 'Groceries'", !G.createSession({ k: 0.6 }).realNames().length &&
@@ -131,7 +144,7 @@ for (let seed = 1; seed <= 20; seed++) {
   const s = G.createSession({ k: 0.8, wobble: 0 });
   const m = s.mask(entries);
   const back = s.restore(honestCloud(m.lines));
-  ok("restore: stand-ins in tip text become real names", back.tips[0].text.includes("rameshkumar") && !back.tips[0].text.includes("Person_A"), back.tips[0]);
+  ok("restore: stand-ins in tip text become real names", back.tips[0].text.includes("rameshkumar") && !/Person_|Merchant_/.test(back.tips[0].text), back.tips[0]);
   ok("restore: {amount} filled with the real rupee figure", back.tips[0].text.includes(G.rupees(24000)), back.tips[0].text);
   ok("restore: a ₹ figure written in the text is unscaled too", back.tips[1].text.includes("swiggy") && back.tips[1].text.includes(G.rupees(839)), back.tips[1].text);
   ok("restore: breakdown back in real rupees", Math.abs(back.breakdown.find((b) => b.category === "rent").amount - 24000) <= 1);
@@ -199,7 +212,7 @@ for (let seed = 1; seed <= 20; seed++) {
   const s = G.createSession({ k: 0.7, wobble: 0 });
   const m = s.mask(entries);
   const back = s.restore({ spend: 45130 * 0.7, income: 85000 * 0.7, rent_emi_share: 0.43, savings_rate: 0.47,
-    tips: [{ text: "Cancel Merchant_C to save {amount}.", amount: 649 * 0.7 }] }, G.exactFigures(entries, local));
+    tips: [{ text: "Cancel " + standInOf(m, "NETFLIX") + " to save {amount}.", amount: 649 * 0.7 }] }, G.exactFigures(entries, local));
   ok("about: spend ₹45,130 matches no rules figure, so it is not marked exact", back.spend === 45130 && back.spendExact === false);
   ok("about: income that matches the rules is exact", back.income === 85000 && back.incomeExact === true);
   ok("per month: a model tip reads 'save ₹649 a month'", back.tips[0].text === "Cancel NETFLIX to save ₹649 a month.", back.tips[0].text);
@@ -242,12 +255,33 @@ for (let seed = 1; seed <= 20; seed++) {
 /* ------------------------------ demo recording ------------------------------ */
 {
   const good = { schema: G.RECORDING_SCHEMA, k: 0.7, model: "gemini-3.5-flash-lite", capturedAt: "2026-11-28T10:00:00Z",
-    response: { income: 1 }, requestText: "x", sampleDigest: "a".repeat(64) };
+    response: { income: 1 }, requestText: "x", sampleDigest: "a".repeat(64), standIns: { Person_A: "rameshkumar" } };
   ok("recording: a complete recording is valid", G.validateRecording(good).ok, G.validateRecording(good).errors);
   ok("recording: a k outside 0.55-0.95 is refused", !G.validateRecording(Object.assign({}, good, { k: 1.4 })).ok);
   ok("recording: wrong schema, no response or a bad digest is refused",
     !G.validateRecording(Object.assign({}, good, { schema: "x" })).ok && !G.validateRecording(Object.assign({}, good, { response: null })).ok &&
     !G.validateRecording(Object.assign({}, good, { sampleDigest: "zz" })).ok && !G.validateRecording(null).ok);
+}
+
+{
+  /* Codex review: a replay must restore each stand-in to the SAME name it had when recorded */
+  ok("recording: a recording without its stand-in map is refused", !G.validateRecording({ schema: G.RECORDING_SCHEMA, k: 0.7, model: "m", capturedAt: "2026-11-28T10:00:00Z", response: {}, requestText: "x", sampleDigest: "a".repeat(64) }).ok);
+  let wrong = 0;
+  for (let seed = 1; seed <= 25; seed++) {
+    const live = G.createSession({ random: seeded(seed) }); const ml = live.mask(entries);
+    const recTip = "Renegotiate rent with " + standInOf(ml, "rameshkumar") + " and cancel " + standInOf(ml, "NETFLIX") + ".";
+    const replay = G.createSession({ k: 1 / live.unscale(1), aliases: live.standIns(), random: seeded(seed + 999) });
+    replay.mask(entries);
+    const out = replay.restoreText(recTip, []);
+    if (out !== "Renegotiate rent with rameshkumar and cancel NETFLIX.") wrong++;
+    const fresh = replay.mask(entries);
+    if (standInOf(fresh, "rameshkumar") !== standInOf(ml, "rameshkumar")) wrong++;
+  }
+  ok("recording: across 25 sessions a replay maps every recorded stand-in back to the right name", wrong === 0, wrong);
+  const full = (() => { const x = G.createSession({ k: 0.7 }); x.mask(entries); return x.standIns(); })();
+  const partial = Object.fromEntries(Object.entries(full).slice(0, 3));
+  ok("recording: a stand-in map with a non-text name is refused", !G.validateRecording({ schema: G.RECORDING_SCHEMA, k: 0.7, model: "m", capturedAt: "2026-11-28T10:00:00Z", response: {}, requestText: "x", sampleDigest: "a".repeat(64), standIns: { Person_A: 42 } }).ok);
+  ok("recording: replay needs the map to cover every name (a partial map is refused)", G.standInsCover(full, entries) && !G.standInsCover(partial, entries));
 }
 
 /* ------------------------------ tips start with a capital ------------------------------ */
@@ -289,16 +323,16 @@ for (let seed = 1; seed <= 20; seed++) {
   ok("screen: across 30 sessions and 5 writing styles, no scaled or bare amount is shown", leaks.length === 0, leaks.slice(0, 2));
   ok("screen: a tip about one entry shows its exact real rupees with ₹ (bare, ₹ and Rs styles)", wrong.length === 0, wrong.slice(0, 3));
   const s = G.createSession({ k: 0.85, wobble: 0 });
-  s.mask(entries);
-  ok("screen: the reported tip ('save 552 a month' for NETFLIX) reads ₹649", s.restoreText("Cancel subscriptions with Merchant_C to save 552 a month", exact) === "Cancel subscriptions with NETFLIX to save ₹649 a month");
+  const mS = s.mask(entries);
+  ok("screen: the reported tip ('save 552 a month' for NETFLIX) reads ₹649", s.restoreText("Cancel subscriptions with " + standInOf(mS, "NETFLIX") + " to save 552 a month", exact) === "Cancel subscriptions with NETFLIX to save ₹649 a month");
   ok("screen: a bare figure that matches no rules figure is ₹ and 'about'", s.restoreText("save 1500 a month", exact) === "save about ₹1,765 a month");
   {
     const s2 = G.createSession({ k: 0.8, wobble: 0 });
-    s2.mask(entries);
+    const m2s = s2.mask(entries);
     /* a rent saving of about ₹2,360 is near the ₹2,340 bigbasket bill, but the tip names the landlord */
     ok("screen: a figure in a tip about one payee never becomes another payee's amount",
-      s2.restoreText("Renegotiate rent with Person_A to save ₹1888 a month", exact) === "Renegotiate rent with rameshkumar to save about ₹2,360 a month",
-      s2.restoreText("Renegotiate rent with Person_A to save ₹1888 a month", exact));
+      s2.restoreText("Renegotiate rent with " + standInOf(m2s, "rameshkumar") + " to save ₹1888 a month", exact) === "Renegotiate rent with rameshkumar to save about ₹2,360 a month",
+      s2.restoreText("Renegotiate rent with " + standInOf(m2s, "rameshkumar") + " to save ₹1888 a month", exact));
   }
   ok("screen: percentages, counts, small numbers and ids are left alone", s.restoreText("cut 40% of T5, 2 times, for 3 months", exact) === "cut 40% of T5, 2 times, for 3 months");
 }

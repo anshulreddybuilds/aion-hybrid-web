@@ -70,8 +70,8 @@ ok("source: both failure exits of generate() keep the approval", (hy.match(/err\
 const stage = readFileSync(join(here, "..", "public", "stage.js"), "utf8");
 ok("source: a failed send shows a short plain message, not the raw error", /line\.textContent = failText\(r\)/.test(stage) && !/String\(r\.error\)\.split/.test(stage));
 ok("source: the Get Nano ready button downloads, then loads Nano", /hy\.downloadNano\(\)/.test(stage) && /hy\.local\.warm\(\)/.test(stage));
-const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
-ok("source: index.html has the Get Nano ready button on step 01 and step 03", (html.match(/data-nano-btn=""/g) || []).length === 2);
+const html = readFileSync(join(here, "..", "public", "quote.html"), "utf8");
+ok("source: quote.html (the earlier quote checker) has the Get Nano ready button on step 01 and step 03", (html.match(/data-nano-btn=""/g) || []).length === 2);
 
 console.log("SEND TESTS: " + passed + " passed, " + failed + " failed");
 if (failed) process.exitCode = 1;

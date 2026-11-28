@@ -1,349 +1,289 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"/>
-<title>AION — the quote checker that keeps your budget private</title>
+<title>Ghost-Math — the cloud does your money maths on fake numbers</title>
+<meta name="author" content="Anshul Reddy"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<meta content="AION reads a supplier quote on your device, lets the cloud see only the passages you approve, and lets plain code on your device make the final call." name="description"/>
+<meta content="Paste bank or UPI SMS alerts or a budget. Rules on your device scale every rupee by a secret factor and swap names for stand-ins before Gemini sees anything." name="description"/>
 <meta content="#050608" name="theme-color"/>
 <meta content="dark" name="color-scheme"/>
-<link href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20fill=%22%23050608%22/%3E%3Crect%20x=%2230%22%20y=%228%22%20width=%224%22%20height=%2248%22%20fill=%22%23ECE6DA%22/%3E%3Crect%20x=%2214%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%239DB4FF%22/%3E%3Crect%20x=%2240%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%23FF6A2B%22/%3E%3C/svg%3E" rel="icon" type="image/svg+xml"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23050608%22/%3E%3Crect x=%2230%22 y=%2210%22 width=%224%22 height=%2244%22 fill=%22%23ECE6DA%22/%3E%3Ctext x=%2216%22 y=%2240%22 font-family=%22Georgia%22 font-size=%2218%22 fill=%22%23A9BCFF%22 text-anchor=%22middle%22%3E%E2%82%B9%3C/text%3E%3Ctext x=%2248%22 y=%2240%22 font-family=%22monospace%22 font-size=%2216%22 fill=%22%23FF6A2B%22 text-anchor=%22middle%22%3Ek%3C/text%3E%3C/svg%3E"/>
+<link href="./fonts.css" rel="stylesheet"/>
 <link href="./manifest.webmanifest" rel="manifest"/>
 <link href="./icons/apple-touch-icon.png" rel="apple-touch-icon"/>
 <script>
-  /* Cache the app shell for flaky connections. Best effort only. */
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
-  }
+  window.AionHybridReady = new Promise(function (resolve) { window.__resolveAionHybrid = resolve; });
+  /* Ghost-Math needs no service worker. Retire any left by the older AION pages
+     (they cached the old home page). */
+  try { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {}); } catch (e) {}
 </script>
-<link href="./fonts.css" rel="stylesheet"/>
-<link href="./line.css" rel="stylesheet"/>
-<link as="image" href="./line-hero.webp" media="(min-width: 901px)" rel="preload" type="image/webp"/>
-<link as="image" href="./line-hero-s.webp" media="(max-width: 900px)" rel="preload" type="image/webp"/>
+<style>
+  :root {
+    --ink:#050608; --page:#0a0b0e; --panel:#101217; --bone:#ece6da; --bone-2:rgba(236,230,218,.78); --mute:rgba(236,230,218,.62);
+    --hair:rgba(236,230,218,.14); --hair-2:rgba(236,230,218,.28); --cold:#a9bcff; --signal:#ff6a2b; --block:#ff5c4d; --caution:#f0b45a; --fit:#cfe3c4;
+    --serif:"Instrument Serif","Iowan Old Style",Georgia,serif; --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"DM Mono",ui-monospace,Menlo,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--bone); font:16px/1.5 var(--sans); }
+  .wrap { max-width:1080px; margin:0 auto; padding:28px clamp(16px,4vw,48px) 80px; }
+  header.top { display:flex; flex-wrap:wrap; gap:16px 28px; align-items:flex-end; justify-content:space-between; border-bottom:1px solid var(--hair); padding-bottom:20px; }
+  h1 { font:400 clamp(40px,7vw,72px)/.95 var(--serif); margin:0; letter-spacing:-.01em; }
+  h1 em { color:var(--cold); }
+  .lede { max-width:52ch; color:var(--bone-2); margin:10px 0 0; }
+  .status { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font:12px/1 var(--mono); color:var(--mute); }
+  .pill { border:1px solid var(--hair-2); border-radius:999px; padding:8px 12px; white-space:nowrap; }
+  .pill.ok { border-color:var(--fit); color:var(--fit); } .pill.warn { border-color:var(--caution); color:var(--caution); } .pill.bad { border-color:var(--block); color:var(--block); }
+  select, button, textarea { font:inherit; color:inherit; }
+  select { background:var(--panel); border:1px solid var(--hair-2); border-radius:8px; padding:10px 12px; min-height:44px; }
+  section.step { margin-top:40px; }
+  .step h2 { font:400 30px/1.1 var(--serif); margin:0 0 4px; }
+  .step h2 .n { font:500 12px/1 var(--mono); color:var(--mute); margin-right:10px; vertical-align:middle; }
+  .hint { color:var(--mute); font-size:14px; margin:0 0 14px; }
+  textarea { width:100%; min-height:200px; background:var(--panel); border:1px solid var(--hair-2); border-radius:10px; padding:14px; font:13px/1.5 var(--mono); resize:vertical; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; align-items:center; }
+  button { min-height:44px; padding:10px 18px; border-radius:8px; border:1px solid var(--hair-2); background:transparent; cursor:pointer; }
+  button.primary { background:var(--bone); color:var(--ink); border-color:var(--bone); font-weight:500; }
+  button.send { background:var(--signal); color:var(--ink); border-color:var(--signal); font-weight:500; }
+  button.send.device { background:var(--cold); border-color:var(--cold); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline:2px solid var(--cold); outline-offset:2px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1px; background:var(--hair); border:1px solid var(--hair); border-radius:10px; overflow:hidden; }
+  .kpi { background:var(--panel); padding:16px; }
+  .kpi .l { font:12px/1.2 var(--mono); color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
+  .kpi .v { font:400 36px/1.1 var(--serif); margin-top:6px; }
+  .kpi .s { font-size:13px; color:var(--mute); }
+  .bars { margin-top:18px; display:grid; gap:8px; }
+  .bar { display:grid; grid-template-columns:120px 1fr 96px; gap:12px; align-items:center; font-size:14px; }
+  .bar .track { height:10px; background:var(--hair); border-radius:5px; overflow:hidden; }
+  .bar .fill { height:100%; background:var(--bone-2); }
+  .bar .amt { font:13px var(--mono); text-align:right; }
+  ul.tips { margin:16px 0 0; padding-left:20px; } ul.tips li { margin:6px 0; }
+  ul.tips .src { color:var(--mute); font-size:13px; }
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font:13px/1.35 var(--mono); }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--hair); vertical-align:top; }
+  th { color:var(--mute); font-weight:400; } td.num { text-align:right; white-space:nowrap; }
+  .facts { margin:14px 0 0; padding:0; list-style:none; font:13px/1.5 var(--mono); color:var(--bone-2); }
+  .facts li::before { content:"— "; color:var(--mute); }
+  details { margin-top:12px; } summary { cursor:pointer; color:var(--bone-2); min-height:44px; display:flex; align-items:center; }
+  pre.out { white-space:pre-wrap; word-break:break-word; background:var(--panel); border:1px solid var(--hair); border-radius:8px; padding:12px; font:12px/1.5 var(--mono); max-height:320px; overflow:auto; }
+  /* Round 2: the side-by-side lens. One row per entry; the bright rule down the
+     middle is the border between this device and the cloud. */
+  .lens { border:1px solid var(--hair); border-radius:12px; overflow:hidden; background:var(--panel); }
+  .lens table { font:15px/1.35 var(--sans); table-layout:fixed; }
+  .lens col.c-amt { width:7.5em; } .lens col.c-gap { width:2px; }
+  .lens thead th { padding:14px 16px 10px; font:500 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; border-bottom:1px solid var(--hair-2); }
+  .lens th.h-you { color:var(--cold); } .lens th.h-gem { color:var(--signal); }
+  .lens td { padding:11px 16px; border-bottom:1px solid var(--hair); vertical-align:middle; }
+  .lens tr:last-child td { border-bottom:0; }
+  .lens td.gap { padding:0; background:var(--bone); opacity:.55; }
+  .lens .nm { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lens .ct { display:block; font-size:12px; color:var(--mute); margin-top:2px; }
+  .lens td.amt { text-align:right; font:15px/1.35 var(--mono); white-space:nowrap; }
+  .lens td.you-amt { color:var(--bone); }
+  .lens td.gem, .lens td.gem-amt { font-family:var(--mono); color:#ffb48f; background:rgba(255,106,43,.045); }
+  .lens td.gem .ct { font-family:var(--sans); }
+  .lens td.cr { color:var(--fit); }
+  .lens tbody tr:hover td:not(.gap) { background:rgba(236,230,218,.05); }
+  .why { margin-top:16px; border-left:2px solid var(--bone); padding:4px 0 4px 18px; max-width:760px; }
+  .why-h { margin:0 0 4px; font:400 22px/1.2 var(--serif); }
+  .why p { margin:0; color:var(--bone-2); }
+  .why-cmp { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:1px; margin:14px 0 10px; background:var(--hair); border:1px solid var(--hair); border-radius:10px; overflow:hidden; }
+  .why-cmp > div { background:var(--panel); padding:12px 14px; display:flex; flex-direction:column; justify-content:center; }
+  .why-l { font-size:14px; color:var(--bone-2); }
+  .why-k { font:12px/1.2 var(--mono); color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
+  .why-v { font:400 32px/1.1 var(--serif); margin-top:4px; }
+  .why-you .why-v { color:var(--cold); } .why-gem .why-v { color:var(--signal); }
+  p.why-foot { font-size:14px; color:var(--mute); }
+  @media (max-width:640px) {
+    .lens table, .lens tbody, .lens tr, .lens td { display:block; width:100%; }
+    .lens thead, .lens colgroup { display:none; }
+    .lens tbody tr { display:grid; grid-template-columns:1fr auto; border-bottom:1px solid var(--hair-2); }
+    .lens tr:last-child { border-bottom:0; }
+    .lens td { border-bottom:0; padding:8px 14px; }
+    .lens td.gap { display:none; }
+    .lens td.you::before, .lens td.gem::before { display:block; font:500 10px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px; }
+    .lens td.you::before { content:"You see"; color:var(--cold); }
+    .lens td.gem::before { content:"Gemini gets"; color:var(--signal); }
+    .lens td.you-amt, .lens td.gem-amt { align-self:end; }
+    .lens td.gem, .lens td.gem-amt, .lens tbody tr:hover td:not(.gap) { background:transparent; }
+    /* On a phone the whole stacked entry lights as one block. */
+    .lens table tbody tr.is-lit td:not(.gap), .lens table tbody tr:focus-visible td:not(.gap),
+    .lens table tbody tr:hover td:not(.gap) { background:transparent; box-shadow:none; }
+    .lens tbody tr.is-lit, .lens tbody tr:focus-visible { background:rgba(236,230,218,.09); box-shadow:inset 3px 0 0 var(--cold), inset -3px 0 0 var(--signal); }
+    .cap-in { flex-wrap:wrap; gap:6px 12px; padding:12px 14px; }
+    .cap-n { width:100%; } .cap-t { font-size:16px; }
+    .lens td.gem, .lens td.gem-amt { padding-top:2px; padding-bottom:12px; }
+    .why-cmp { grid-template-columns:1fr 1fr; } .why-cmp > div:first-child { grid-column:1 / -1; }
+  }
+  /* Row highlight: hover, keyboard focus, or the demo lights both halves of one entry. */
+  .lens tbody tr { outline:none; cursor:default; }
+  .lens tbody tr.is-lit td:not(.gap), .lens tbody tr:focus-visible td:not(.gap) { background:rgba(236,230,218,.09); }
+  .lens tbody tr.is-lit td.you, .lens tbody tr:focus-visible td.you { box-shadow:inset 3px 0 0 var(--cold); }
+  .lens tbody tr.is-lit td.gem-amt, .lens tbody tr:focus-visible td.gem-amt { box-shadow:inset -3px 0 0 var(--signal); }
+  .lens tbody tr.is-lit td.gap, .lens tbody tr:focus-visible td.gap { opacity:1; }
+  /* Demo mode */
+  .demo-row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:16px; }
+  button.demo { background:transparent; border-color:var(--bone); font-weight:500; padding-left:40px; position:relative; }
+  button.demo::before { content:""; position:absolute; left:16px; top:50%; margin-top:-6px; border-left:10px solid var(--bone); border-top:6px solid transparent; border-bottom:6px solid transparent; }
+  button.demo:disabled::before { border-left-color:var(--mute); }
+  .cap { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:0 16px calc(16px + env(safe-area-inset-bottom, 0px)); pointer-events:none; }
+  .cap-in { pointer-events:auto; max-width:880px; margin:0 auto; display:flex; gap:14px; align-items:center; background:rgba(10,11,14,.94);
+    border:1px solid var(--hair-2); border-radius:14px; padding:14px 16px 14px 20px; box-shadow:0 18px 40px rgba(0,0,0,.45); }
+  .cap-n { font:500 12px/1 var(--mono); color:var(--mute); white-space:nowrap; }
+  .cap-t { margin:0; flex:1; font:400 clamp(17px,2.2vw,21px)/1.35 var(--sans); color:var(--bone); }
+  .cap-t b { color:var(--cold); font-weight:500; } .cap-t em { color:var(--signal); font-style:normal; }
+  .cap-stop { flex:none; }
+  body.demo-on main.wrap { padding-bottom:180px; }
+  p.recorded { margin:0 0 10px; padding:10px 14px; border:1px dashed var(--caution); border-radius:8px; color:var(--caution); font-size:14px; }
+  .answered.recorded-src { border-color:var(--caution); }
+  #gBodyBox { margin-top:14px; } code { font:13px var(--mono); }
+  @media (prefers-reduced-motion:no-preference) { .lens tbody td { transition:background-color .25s ease, box-shadow .25s ease; } }
+  button.nano-btn { min-height:44px; font:12px/1 var(--mono); padding:8px 14px; border-color:var(--cold); color:var(--cold); }
+  /* Step 04: advice is the headline; the model's numbers are a quiet check. */
+  ol.advice { margin:18px 0 0; padding:0; list-style:none; counter-reset:adv; display:grid; gap:12px; }
+  ol.advice li { counter-increment:adv; position:relative; padding:16px 18px 16px 56px; background:var(--panel); border:1px solid var(--hair); border-radius:12px;
+    font:400 clamp(17px,2vw,19px)/1.45 var(--sans); color:var(--bone); }
+  ol.advice li::before { content:counter(adv); position:absolute; left:18px; top:15px; font:400 26px/1 var(--serif); color:var(--cold); }
+  ol.advice li.note { padding-left:18px; background:transparent; border:0; font-size:13px; color:var(--mute); }
+  ol.advice li.note::before { content:none; }
+  ol.advice .src { display:block; margin-top:4px; }
+  .mathcheck { margin-top:20px; border-top:1px solid var(--hair); padding-top:14px; }
+  .mathcheck-h { margin:0 0 10px; font:500 12px/1.3 var(--mono); color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
+  .kpis.mini .kpi { padding:10px 14px; } .kpis.mini .v { font-size:24px; }
+  .mathcheck .agree { margin-top:10px; }
+  details.techerr { margin-top:6px; } details.techerr summary { min-height:44px; font-size:13px; color:var(--mute); }
+  .answered { font:13px/1.5 var(--mono); padding:12px 14px; border-radius:8px; border:1px solid var(--hair-2); }
+  .answered.cloud { border-color:var(--signal); } .answered.device { border-color:var(--cold); } .answered.rules { border-color:var(--fit); }
+  .msg { color:var(--caution); font-size:14px; margin-top:10px; } .msg.bad { color:var(--block); }
+  .agree { font:13px var(--mono); margin-top:12px; color:var(--bone-2); }
+  footer { margin-top:56px; color:var(--mute); font-size:13px; border-top:1px solid var(--hair); padding-top:16px; }
+  a { color:var(--cold); }
+  @media (max-width:720px) {
+    .bar { grid-template-columns:90px 1fr 80px; }
+  }
+  @media (prefers-reduced-motion:no-preference) { .fill { transition:width .5s cubic-bezier(.2,.7,.1,1); } }
+</style>
 </head>
-<body class="ln" data-motion="full" data-step="quote">
-<a class="skip" href="#steps">Skip to the steps</a>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>Ghost-<em>Math</em></h1>
+      <p class="lede">A private money lens. Rules on this device scale every rupee by a secret number and swap every name for a stand-in, so Gemini can still do your maths without seeing your money.</p>
+      <div class="demo-row">
+        <button type="button" class="demo" id="ghostDemoBtn" aria-describedby="gDemoNote">Play the demo</button>
+        <span class="hint" id="gDemoNote">About a minute, with captions. Uses the invented sample and sends only its disguised lines.</span>
+      </div>
+    </div>
+    <div class="status" aria-live="polite">
+      <span class="pill" id="gAppCheck">App Check: …</span>
+      <span class="pill" id="gNano">Gemini Nano: checking…</span>
+      <button type="button" class="nano-btn" id="gNanoBtn" hidden>Get Gemini Nano</button>
+      <label for="gRoute" class="sr">Route</label>
+      <select id="gRoute" aria-label="Where the model runs">
+        <option value="prefer_on_device">Prefer this device</option>
+        <option value="prefer_in_cloud">Prefer cloud</option>
+        <option value="only_on_device">This device only</option>
+      </select>
+    </div>
+  </header>
 
-<!-- THE SCENE: one pre-rendered night landscape split by a single wall of
-     light. Cold sky on the left (this device), a warm glow behind the hills on
-     the right (the cloud). scene.js keeps the light lined up with the border
-     in the instrument, so the page's border and the picture's are one line. -->
-<div aria-hidden="true" class="sky" id="sky">
-<picture>
-<source media="(max-width: 900px)" srcset="./line-hero-s.webp" type="image/webp"/>
-<source srcset="./line-hero.webp" type="image/webp"/>
-<img alt="" decoding="async" fetchpriority="high" height="820" id="skyImg" src="./line-hero.jpg" width="1800"/>
-</picture>
-<div class="tint"></div>
-<canvas id="skyFx"></canvas>
-<div class="veil"></div>
-</div>
+  <section class="step" aria-labelledby="s1">
+    <h2 id="s1"><span class="n">01</span>Paste your month</h2>
+    <p class="hint">Bank or UPI SMS alerts (one per line), or a budget like “Rent: 22,000”. It stays in this tab; nothing is stored.</p>
+    <label for="gInput" class="sr">SMS alerts or budget</label>
+    <textarea id="gInput" spellcheck="false" placeholder="Rs.450.00 debited from A/c XX1234 on 06-11-26 to VPA swiggy@icici …"></textarea>
+    <div class="row">
+      <button type="button" id="gSampleSms">Use sample SMS</button>
+      <button type="button" id="gSampleBudget">Use sample budget</button>
+      <button type="button" class="primary" id="gRead">Read on this device</button>
+    </div>
+    <p class="msg" id="gReadMsg" hidden></p>
+  </section>
 
-<header class="bar">
-<p class="mark"><span class="wordmark">AION</span><span class="tagline">the quote checker that keeps your budget private</span></p>
-<div aria-label="Live status" class="status">
-<span aria-describedby="tipNano" class="st" data-tone="grey" id="stNano" tabindex="0"><i aria-hidden="true" class="lamp"></i><span class="k">Nano</span><span class="v" id="stNanoV">checking</span><span class="tip" id="tipNano" role="tooltip">Checking whether Gemini Nano can run in this browser.</span></span>
-<span aria-describedby="tipCloud" class="st" data-tone="idle" id="stCloud" tabindex="0"><i aria-hidden="true" class="lamp"></i><span class="k">Cloud</span><span class="v" id="stCloudV">not tried</span><span class="tip" id="tipCloud" role="tooltip">No cloud request yet. It is reachable only after you approve the exact text.</span></span>
-<span aria-describedby="tipRoute" class="st" data-tone="amber" id="stRoute" tabindex="0"><i aria-hidden="true" class="lamp"></i><span class="k">Route</span><span class="v" id="stRouteV">—</span><span class="tip" id="tipRoute" role="tooltip">The route rule decides where a request may run.</span></span>
-<button aria-haspopup="dialog" class="btn ghost small" id="workBtn" type="button">Show the work</button>
-</div>
-</header>
+  <section class="step" id="gLocal" hidden aria-labelledby="s2">
+    <h2 id="s2"><span class="n">02</span>Your month, by the rules</h2>
+    <p class="hint">Worked out by plain code in this browser, in real rupees. No model involved yet.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Spent</div><div class="v" id="kSpend">-</div><div class="s" id="kSpendS"></div></div>
+      <div class="kpi"><div class="l">Rent + EMI share</div><div class="v" id="kRent">-</div><div class="s" id="kRentS"></div></div>
+      <div class="kpi"><div class="l">Savings rate</div><div class="v" id="kSave">-</div><div class="s" id="kSaveS"></div></div>
+    </div>
+    <div class="bars" id="gBars"></div>
+    <ul class="tips" id="gLocalTips"></ul>
+  </section>
 
-<nav aria-label="Steps" class="stepper">
-<ol>
-<li><button aria-current="step" data-done="false" data-go="quote" type="button"><span class="n">01</span><span class="l">Quote</span></button></li>
-<li><button data-done="false" data-go="share" type="button"><span class="n">02</span><span class="l">Share</span></button></li>
-<li><button data-done="false" data-go="send" type="button"><span class="n">03</span><span class="l">Send</span></button></li>
-<li><button data-done="false" data-go="verdict" type="button"><span class="n">04</span><span class="l">Verdict</span></button></li>
-<li><button data-done="false" data-go="proof" type="button"><span class="n">05</span><span class="l">Proof</span></button></li>
-</ol>
-</nav>
+  <section class="step" id="gReceiptStep" hidden aria-labelledby="s3">
+    <h2 id="s3"><span class="n">03</span>What you see, what Gemini gets</h2>
+    <p class="hint">Line by line. The left stays in this tab. The right is the only thing a model receives.</p>
+    <div class="lens">
+      <table aria-describedby="gWhy">
+        <caption class="sr">Each entry: your real name and amount, next to the stand-in and scaled number Gemini receives</caption>
+        <colgroup><col class="c-who"/><col class="c-amt"/><col class="c-gap"/><col class="c-who"/><col class="c-amt"/></colgroup>
+        <thead>
+          <tr><th scope="colgroup" colspan="2" class="h-you">What you see</th><th aria-hidden="true"></th><th scope="colgroup" colspan="2" class="h-gem">What Gemini gets</th></tr>
+        </thead>
+        <tbody id="gLens"></tbody>
+      </table>
+    </div>
+    <aside class="why" id="gWhy" aria-label="Why the maths still works">
+      <p class="why-h">Why the maths still works</p>
+      <p id="gWhyText"></p>
+      <div class="why-cmp">
+        <div><span class="why-l" id="gWhyLabel">Rent + EMI ÷ income</span></div>
+        <div class="why-you"><span class="why-k">Your numbers</span><span class="why-v" id="gWhyYou">-</span></div>
+        <div class="why-gem"><span class="why-k">Gemini's numbers</span><span class="why-v" id="gWhyGem">-</span></div>
+      </div>
+      <p class="why-foot" id="gWhyNoise" hidden></p>
+      <p class="why-foot">What it can't learn: how much you earn or spend, or who you pay.</p>
+    </aside>
+    <ul class="facts" id="gFacts"></ul>
+    <details><summary id="gOutSummary">The exact text Gemini receives</summary><pre class="out" id="gOut"></pre></details>
+    <div class="row">
+      <button type="button" class="send" id="ghostSendBtn">Send fake numbers</button>
+      <span class="hint" id="gSendHint" style="margin:0"></span>
+    </div>
+    <p class="msg" id="gSendMsg" hidden></p>
+    <details class="techerr" id="gSendErrBox" hidden><summary>Technical details</summary><pre class="out" id="gSendErr"></pre></details>
+  </section>
 
-<main class="spread" id="main">
-<!-- THE BORDER: what is held on this device on one side of the line, what has
-     crossed to the cloud on the other. Each slip is one real passage of the
-     loaded case (heading + character count). A slip crosses the line only
-     after a real, approved send (stage.js). -->
-<aside aria-labelledby="instTitle" class="border" data-cloud="idle" data-phase="draft" id="instrument">
-<div class="b-head">
-<h2 class="k" id="instTitle">The border</h2>
-<p class="b-case" id="caseTag">Loading the sample case</p>
-<button class="ask-jump" id="askJump" type="button">Paste a quote, get a straight answer</button>
-<p class="live-k" id="liveState"><i aria-hidden="true"></i><span id="liveText">Everything is on this device</span></p>
-<button aria-controls="field" aria-expanded="false" class="btn ghost small" id="fieldToggle" type="button">Show the slips</button>
-</div>
-<div class="b-body" id="bBody">
-<div aria-hidden="true" class="rule"><span class="gatemark"></span></div>
-<div class="b-side device">
-<p class="k">This device</p>
-<p aria-label="not measured yet" class="num" id="heldNum" role="img">—</p>
-<p class="unit" id="heldUnit">characters held · loaded case</p>
-</div>
-<div class="b-side cloud">
-<p class="k">The cloud</p>
-<p aria-label="not measured yet" class="num" id="crossNum" role="img">—</p>
-<p class="unit" id="crossUnit">characters crossed · nothing sent yet</p>
-</div>
-<ul aria-label="Passages of the loaded case and where each one is" class="field" data-mini="false" id="field"></ul>
-<p aria-hidden="true" class="cloudword" id="cloudWord"></p>
-</div>
-<p class="b-foot" id="bFoot"></p>
-</aside>
+  <section class="step" id="gAnswer" hidden aria-labelledby="s4">
+    <h2 id="s4"><span class="n">04</span>Gemini's advice, in real rupees</h2>
+    <p class="hint">What Gemini suggests for your month, worked out on the disguised lines, then divided back and given real names here. A figure that matches one the rules already know is shown exactly; any other is marked “about”.</p>
+    <p class="recorded" id="gRecorded" hidden></p>
+    <div class="answered" id="gWho"></div>
+    <ol class="advice" id="aTips"></ol>
+    <div class="mathcheck" aria-labelledby="gCheckH">
+      <p class="mathcheck-h" id="gCheckH">Gemini's maths on the fake numbers, checked against the rules</p>
+      <div class="kpis mini">
+        <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend">-</div><div class="s" id="aSpendS"></div></div>
+        <div class="kpi"><div class="l">Rent + EMI share</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
+        <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave">-</div><div class="s" id="aSaveS"></div></div>
+      </div>
+      <p class="agree" id="aAgree"></p>
+    </div>
+    <details id="gBodyBox" hidden><summary id="gBodySum">Show the request Gemini actually received</summary>
+      <p class="hint" id="gBodyNote"></p><pre class="out" id="gBody"></pre></details>
+    <div class="row" id="gSaveRow" hidden>
+      <button type="button" id="gSaveRec">Save this answer as the demo recording</button>
+      <span class="hint" style="margin:0">A real Gemini answer for the invented sample. Put the file in <code>public/</code> so demo mode can replay it when no model is reachable.</span>
+    </div>
+  </section>
 
-<div class="steps" id="steps" tabindex="-1">
-<!-- 01 QUOTE: the ask comes first. The place to paste and the place the
-     answer appears are both on the first screen, with plain labels. -->
-<section aria-labelledby="h-quote" class="step" id="step-quote">
-<header class="step-head">
-<p class="kicker"><span>01</span>Quote</p>
-<h2 id="h-quote" tabindex="-1">Is this quote a good deal?</h2>
-<p class="lede" id="quoteLede">Paste a supplier&#8217;s quote. AION checks it against your private budget, deadline and rules on this device and gives you a straight answer. Your private numbers never leave it.</p>
-</header>
-<div class="panel ask" id="askPanel">
-<label class="ask-k" for="quoteText"><b aria-hidden="true">1</b>Paste your supplier&#8217;s quote here</label>
-<textarea id="quoteText" placeholder="Supplier name on the first line, then the quote: price, delivery date, what is included, warranty, cancellation." rows="4" spellcheck="false"></textarea>
-<div class="row">
-<button class="btn primary" id="importBtn" type="button">Check this quote</button>
-<label class="btn file" id="imageLabel" title="Needs Gemini Nano in this browser. Paste the text instead.">Read a photo of it<input accept="image/png,image/jpeg" autocomplete="off" id="imageInput" type="file"/></label>
-</div>
-<p class="msg" data-tone="" id="quoteMsg" role="status"></p>
-<div class="nano-ready" data-nano="checking" data-nano-ready="">
-<p class="nr-line"><i aria-hidden="true" class="lamp"></i><span class="k">On-device AI</span> <span class="nr-state" data-nano-state="">Gemini Nano: checking</span></p>
-<button class="btn small" data-nano-btn="" disabled type="button">Get Nano ready</button>
-<p class="sub nr-sub" data-nano-sub=""></p>
-</div>
-</div>
-<div aria-labelledby="ansK" class="panel answer" data-verdict="" id="answerPanel" role="region">
-<p class="ask-k" id="ansK"><b aria-hidden="true">2</b>Your answer appears here</p>
-<p aria-live="polite" class="ans-v" id="ansV">&#8212;</p>
-<p class="ans-for" id="ansFor"></p>
-<ul class="ans-why" id="ansWhy"></ul>
-<div class="row ans-go">
-<button class="btn" data-go="verdict" type="button">See every check</button>
-<button class="btn ghost" data-go="share" type="button">Change your budget and deadline</button>
-</div>
-</div>
-<div class="panel samples">
-<div class="scenarios" id="scenarioBox">
-<p class="k" id="scenarioLabel">Or try a sample</p>
-<div aria-labelledby="scenarioLabel" class="seg" id="scenarios" role="radiogroup"></div>
-<p class="seg-blurb" id="scenarioBlurb"></p>
-<label class="poison" for="poison"><input id="poison" type="checkbox"/><span>Plant a hidden instruction in this case (to test the injection rule)</span></label>
-</div>
-<div aria-live="polite" class="loaded" id="caseNow"></div>
-</div>
-<div class="next"><button class="btn primary" data-go="share" type="button">Next: choose what the cloud may see</button></div>
-</section>
-
-<!-- 02 SHARE -->
-<section aria-labelledby="h-share" class="step" hidden id="step-share">
-<header class="step-head">
-<p class="kicker"><span>02</span>Share</p>
-<h2 id="h-share" tabindex="-1">What stays. What leaves.</h2>
-<p class="lede">Tick a passage to let it cross. The Case disclosure has no field for your private requirements.</p>
-</header>
-<div class="panel">
-<p class="k counts"><span id="leavesCount"></span><span id="staysCount"></span></p>
-<ul class="plist" id="plist"></ul>
-<div class="privrow">
-<p class="fixed" id="privateFixed"></p>
-<details class="exact privedit" id="privEdit">
-<summary>Edit your private requirements</summary>
-<div class="pgrid" id="pgrid"></div>
-</details>
-</div>
-<p class="sizeline" id="sizeLine"></p>
-</div>
-<div class="panel cf" hidden id="cfPanel">
-<p class="k">If you had pasted everything into a cloud chat</p>
-<div class="cf-grid">
-<div class="cf-side naive">
-<p class="cf-n" id="cfNaive">—</p>
-<p class="unit" id="cfNaiveUnit">private values inside a naive paste:</p>
-<ul class="cf-list" id="cfPrivate"></ul>
-</div>
-<div class="cf-side through">
-<p class="cf-n" id="cfBorder">—</p>
-<p class="unit" id="cfBorderUnit">of those values inside the text the border would send.</p>
-</div>
-</div>
-</div>
-<div class="next"><button class="btn primary" data-go="send" type="button">Next: approve and send</button></div>
-</section>
-
-<!-- 03 SEND -->
-<section aria-labelledby="h-send" class="step" hidden id="step-send">
-<header class="step-head">
-<p class="kicker"><span>03</span>Send</p>
-<h2 id="h-send" tabindex="-1">Approve the exact text. Then send it.</h2>
-<p class="lede">The approval is bound to a fingerprint of this text and this revision of the case. It works for one send.</p>
-</header>
-<div class="panel gatecard" id="gateCard">
-<div class="gate-head">
-<p class="k">Disclosure</p>
-<p class="chip" data-state="draft" id="gateChip">—</p>
-</div>
-<dl class="facts">
-<div><dt>Characters</dt><dd id="gateChars">—</dd></div>
-<div><dt>Passages</dt><dd id="gatePassages">—</dd></div>
-<div><dt>Revision</dt><dd id="gateRev">—</dd></div>
-<div><dt>Fingerprint</dt><dd id="gateDigest">—</dd></div>
-</dl>
-<div class="row">
-<button class="btn" id="approveBtn" type="button">Approve this exact text</button>
-<button class="btn primary" id="sendBtn" type="button">Send to the cloud</button>
-<button class="btn ghost" id="prepBtn" type="button">Prepare a new disclosure</button>
-</div>
-<p class="sub" id="gateWhy"></p>
-<p class="engine-line" id="engineLine">Nothing sent yet.</p>
-<details class="exact">
-<summary>Read the exact text that would be sent</summary>
-<pre id="gateText"></pre>
-</details>
-</div>
-<div class="panel controls" data-policy="" id="modeBanner">
-<fieldset class="routes" id="routeSet">
-<legend class="k">Route · <span id="modeName">—</span></legend>
-<label><input name="route" type="radio" value="prefer_on_device"/><span>Prefer device</span></label>
-<label><input name="route" type="radio" value="only_on_device"/><span>Only device</span></label>
-<label><input name="route" type="radio" value="prefer_in_cloud"/><span>Prefer cloud</span></label>
-</fieldset>
-<div class="nano-ready" data-nano="checking" data-nano-ready="">
-<p class="nr-line"><i aria-hidden="true" class="lamp"></i><span class="k">On-device AI</span> <span class="nr-state" data-nano-state="">Gemini Nano: checking</span></p>
-<button class="btn small" data-nano-btn="" disabled type="button">Get Nano ready</button>
-<p class="sub nr-sub" data-nano-sub=""></p>
-</div>
-<label class="switch" for="plug">
-<input id="plug" role="switch" type="checkbox"/>
-<span aria-hidden="true" class="track"><span class="knob"></span></span>
-<span class="switch-text"><b>Pull the plug (offline demo)</b><span id="plugSub">Blocks fetch() calls made by this page's code. Not a firewall.</span></span>
-</label>
-<p class="sub modesub" id="modeSub"></p>
-</div>
-<div class="next"><button class="btn primary" data-go="verdict" type="button">Next: the verdict</button></div>
-</section>
-
-<!-- 04 VERDICT -->
-<section aria-labelledby="h-verdict" class="step" hidden id="step-verdict">
-<header class="step-head">
-<p class="kicker"><span>04</span>Verdict</p>
-<h2 id="h-verdict" tabindex="-1">The cloud advises. Plain code decides.</h2>
-<p class="lede">The final call is made in this browser, by plain code, on the whole case and your private facts.</p>
-</header>
-<div class="panel final" data-verdict="" id="finalCard">
-<p class="k">Final decision · local rules</p>
-<p class="final-v" id="finalV">—</p>
-<p class="sub" id="finalSub"></p>
-<p class="k issues-h" id="issuesHead">Failed or unknown checks</p>
-<ul class="checks" id="checksList"></ul>
-<p class="sub" id="noIssues">No check failed and none is unknown.</p>
-<details class="exact passed" id="passedChecks">
-<summary id="passedSummary">Checks that passed</summary>
-<ul class="checks" id="passList"></ul>
-</details>
-</div>
-<div class="panel cmp">
-<div class="cmp-row" id="compareCard">
-<p class="k">The cloud's view · advisory</p>
-<div class="cmp-body">
-<p class="cmp-line" id="cloudLine">No cloud reply yet.</p>
-<details class="exact" id="replyDetails">
-<summary>Read the reply as plain text</summary>
-<pre id="replyText"></pre>
-</details>
-</div>
-</div>
-<div class="cmp-row" id="secondCard">
-<p class="k">Second opinion · this device</p>
-<div class="cmp-body">
-<p class="cmp-line" id="secondLine">Ask Gemini Nano (or plain code, if Nano is not ready) for a provisional verdict from the shared passages only.</p>
-<div class="row"><button class="btn" id="provBtn" type="button">Get a provisional verdict</button></div>
-<p class="agree" data-state="" id="agreeLine"></p>
-</div>
-</div>
-</div>
-<div class="next"><button class="btn primary" data-go="proof" type="button">Next: the proof</button></div>
-</section>
-
-<!-- 05 PROOF -->
-<section aria-labelledby="h-proof" class="step" hidden id="step-proof">
-<header class="step-head">
-<p class="kicker"><span>05</span>Proof</p>
-<h2 id="h-proof" tabindex="-1">Measured, not promised.</h2>
-<p class="lede">Each figure is counted by code on this page and says what it measured. None of them is a guarantee.</p>
-</header>
-<div class="panel tile leak" id="leakTile">
-<p class="k">Leak audit · seeded secrets</p>
-<p aria-label="not measured yet" class="num" id="leakNum" role="img">—</p>
-<p class="unit" id="leakUnit">seeded secrets found in the Firebase AI request bodies observed during this run. Not run yet.</p>
-<div class="row"><button class="btn" id="leakBtn" type="button">Run the leak audit</button></div>
-</div>
-<div class="panel tile drillrow" id="drillTile">
-<p class="k">Hostile-cloud drill</p>
-<p aria-label="not measured yet" class="num sm" id="drillNum" role="img">—</p>
-<p class="unit" id="drillUnit">hostile replies blocked. Not run yet.</p>
-<div class="row"><button class="btn" id="drillBtn" type="button">Run the drill</button></div>
-</div>
-<details class="panel more" id="moreEvidence">
-<summary><span>More evidence</span><span class="sumnote" id="moreNote">usefulness · timings · risky three · line by line</span></summary>
-<div class="lrow" id="gaugeTile">
-<p class="k">Useful, or just quiet?</p>
-<div aria-hidden="true" class="gauge"><span class="gauge-fill" id="gaugeFill"></span><span class="gauge-mark"></span></div>
-<p class="unit" id="gaugeUnit">—</p>
-<p class="unit" id="meterUnit">—</p>
-</div>
-<div class="lrow">
-<p class="k">Timings · measured this session</p>
-<ul class="badges" id="timings"></ul>
-</div>
-<div class="lrow" data-all="false" id="trifectaTile">
-<p class="k">The risky three (simple rules, not a detector)</p>
-<ul class="lamps" id="lamps">
-<li data-lamp="private" data-lit="false"><i aria-hidden="true" class="lamp"></i><span class="lname">Private data registered</span><span class="lval" id="lampPrivate">—</span></li>
-<li data-lamp="untrusted" data-lit="false"><i aria-hidden="true" class="lamp"></i><span class="lname">Rule flag: supplier text present</span><span class="lval" id="lampUntrusted">—</span></li>
-<li data-lamp="external" data-lit="false"><i aria-hidden="true" class="lamp"></i><span class="lname">External send</span><span class="lval" id="lampExternal">—</span></li>
-</ul>
-<p class="unit" id="trifectaNote"></p>
-</div>
-<div class="lrow proofdetails" id="proofDetails">
-<p class="k">Line by line: leak audit and drill</p>
-<pre id="proofText">Run the leak audit or the drill to see each line here.</pre>
-</div>
-</details>
-<div class="panel receipt">
-<p class="sizeline" id="receiptLine"></p>
-<div class="row">
-<button class="btn" id="receiptBtn" type="button">Download session receipt (JSON)</button>
-<button class="btn ghost" id="challengeBtn" type="button">Receipt integrity challenge</button>
-</div>
-<p class="sub" id="receiptMsg"></p>
-<p class="sub" id="challengeMsg" role="status"></p>
-</div>
-</section>
-</div>
+  <footer>
+    Ghost-Math · Created by Anshul Reddy · #BuildHybridAI 2026 · Firebase AI Logic (Gemini Nano on this device, Gemini in the cloud) with App Check.
+    Scaling hides the size of your money and the names, not the shape of your spending: categories and proportions are sent. Not financial advice.
+  </footer>
 </main>
-
-<footer class="foot">
-<p class="credit"><span class="wordmark small">AION</span> built by <b>Anshul Reddy</b> for #BuildHybridAI 2026</p>
-<p class="links"><span>Apache 2.0</span><a href="https://github.com/anshulreddybuilds/aion-hybrid-web" rel="noopener">Source on GitHub</a></p>
-</footer>
-
-<dialog aria-labelledby="workTitle" class="work" id="work">
-<div class="work-head">
-<h2 id="workTitle">Show the work</h2>
-<button class="btn ghost small" id="workClose" type="button">Close</button>
+<div class="cap" id="gCap" hidden>
+  <div class="cap-in">
+    <span class="cap-n" id="gCapN"></span>
+    <p class="cap-t" id="gCapT" role="status" aria-live="polite"></p>
+    <button type="button" class="cap-stop" id="gCapStop">Stop</button>
+  </div>
 </div>
-<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design. The older full view is still at <a href="/dashboard">the classic dashboard</a>.</p>
-<details open=""><summary>Disclosure (allowlisted fields only)</summary><pre id="wDisclosure"></pre></details>
-<details><summary>Exact outgoing text</summary><pre id="wText"></pre></details>
-<details><summary>Receipts this session</summary><pre id="wReceipts"></pre></details>
-<details><summary>Injection report (simple rules)</summary><pre id="wInjection"></pre></details>
-<details><summary>Local rules: the final decision</summary><pre id="wRules"></pre></details>
-<details><summary>Disclosure meter</summary><pre id="wMeter"></pre></details>
-</dialog>
-<div aria-atomic="true" aria-live="polite" class="sr" id="live"></div>
-<script src="./standalone.js"></script>
-<script src="./case.js"></script>
-<script src="./stage.js"></script>
-<script src="./scene.js"></script>
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
 <script src="./hybrid.bundle.js" type="module"></script>
+<script src="./ghost.js" defer></script>
 </body></html>

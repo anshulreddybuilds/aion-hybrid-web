@@ -17,7 +17,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(Q, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = f"http://127.0.0.1:{PORT}/ghost.html"
+URL = f"http://127.0.0.1:{PORT}/"
 
 results = []
 def ok(name, cond, extra=""):

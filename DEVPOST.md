@@ -7,7 +7,7 @@
 **Tagline (up to 200 characters):** Gemini does your money maths and never sees your money: every rupee is scaled by a secret number and every name swapped for a stand-in, on your device, before any model is asked.
 
 **Links**
-- Live app: **TODO** https://aion-hybrid-ai.web.app/ghost (after the final deploy; until then the preview https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/ghost)
+- Live app: **TODO** https://aion-hybrid-ai.web.app (after the final deploy; until then the preview https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/)
 - Video: **TODO** YouTube link
 - Code: https://github.com/anshulreddybuilds/aion-hybrid-web
 

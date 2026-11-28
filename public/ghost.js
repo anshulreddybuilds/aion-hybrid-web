@@ -101,6 +101,7 @@
       var cr = r.direction === "credit";
       var tr = el("tr");
       tr.setAttribute("data-id", r.id);
+      if (r.sentId) tr.setAttribute("data-sent-id", r.sentId);
       tr.tabIndex = 0;
       tr.setAttribute("aria-label", (r.party || "no name") + ", " + H.ghost.rupees(r.real) + ": Gemini gets " + r.standIn + ", " + r.sent);
       tr.appendChild(cell("you", r.party || "(no name)", (CAT[r.category] || r.category) + (cr ? " · in" : "")));
@@ -146,6 +147,7 @@
 
   async function read() {
     msg("gReadMsg", "");
+    clearSendError();
     show("gAnswer", false);
     var text = $("gInput").value;
     if (!text.trim()) { msg("gReadMsg", "Paste some SMS alerts or a budget first, or use a sample."); return; }
@@ -170,18 +172,38 @@
     try { return { r: await H.ghost.sendFromClick(event, $("gRoute").value) }; }
     catch (e) { return { err: e }; }
   }
+  /* One plain reason a person can act on; the raw error goes under "Technical details". */
+  function plainReason(e) {
+    var s = String((e && e.message) || e || "") + " " + String((e && e.code) || "");
+    if (e && e.code === "nano_unavailable") return String(e.message);
+    if (/user_gesture_required/.test(s)) return "Sending needs a direct click on the send button.";
+    if (/REFERRER_BLOCKED|referer .* (?:are|is) blocked/i.test(s))
+      return "This web address isn't on the app's allowed list, so Google refused the request (expected on a local copy; the live page works).";
+    if (/app.?check/i.test(s)) return "App Check didn't let this browser through, so Gemini refused the request.";
+    if (/timeout/i.test(s)) return "Gemini didn't answer in time (timeout).";
+    if ((typeof navigator !== "undefined" && navigator.onLine === false) || /failed to fetch|network|internet|offline|ERR_/i.test(s)) return "There's no internet connection right now.";
+    if (/quota|429|RESOURCE_EXHAUSTED|rate/i.test(s)) return "Gemini's free usage limit is reached for now; try again later.";
+    if (/refused|blocked|private_value/i.test(s)) return String(e.message).split("\n")[0];
+    return "Gemini returned an error.";
+  }
   function sendError(e) {
     var kept = e && e.approvalKept ? " Your approval is kept; press the button to try again." : "";
-    return "No model answer: " + String(e && e.message || e).split("\n")[0] + kept + " The rules' figures above are complete without it.";
+    return "No model answer: " + plainReason(e) + kept + " The rules' figures above are complete without it.";
   }
+  function showSendError(e) {
+    msg("gSendMsg", sendError(e), true);
+    $("gSendErr").textContent = String((e && e.message) || e || "").slice(0, 4000);
+    $("gSendErrBox").hidden = false; $("gSendErrBox").open = false;
+  }
+  function clearSendError() { msg("gSendMsg", ""); $("gSendErrBox").hidden = true; }
 
   async function send(event) {
     var b = $("ghostSendBtn");
-    msg("gSendMsg", "");
+    clearSendError();
     b.disabled = true;
     var before = b.textContent; b.textContent = "Working…";
     var out = await trySend(event);
-    if (out.r) renderAnswer(out.r); else msg("gSendMsg", sendError(out.err), true);
+    if (out.r) renderAnswer(out.r); else showSendError(out.err);
     b.textContent = before; sendLabel();
   }
 
@@ -204,7 +226,7 @@
       who.className = "answered " + (cloud ? "cloud" : "device");
       who.textContent = (cloud ? "Answered by cloud Gemini (" + r.model + ")" : "Answered by Gemini Nano on this device") +
         (r.sourceVerified ? "" : " (reported by route, not by the SDK)") + " · " + (r.latencyMs / 1000).toFixed(1) + " s" +
-        (cloud ? " · request body observed: " + (r.evidence.bodyObserved ? r.evidence.observedChars + " characters" : "no") +
+        (cloud ? " · disguised text seen leaving: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
           " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked" : " · nothing was sent");
     }
     renderBody(r);
@@ -230,11 +252,11 @@
     var tips = $("aTips"); clear(tips);
     x.tips.forEach(function (t) {
       var li = el("li", t.text);
-      if (t.from === "rules") li.appendChild(el("span", " (from the rules on this device)", "src"));
+      if (t.from === "rules") li.appendChild(el("span", "from the rules on this device", "src"));
       tips.appendChild(li);
     });
-    if (!x.tips.length) tips.appendChild(el("li", "(No tips came back.)"));
-    if (x.tipsDropped) tips.appendChild(el("li", x.tipsDropped + " model tip(s) left out: no clear action, or a cut of the whole amount.", "src"));
+    if (!x.tips.length) tips.appendChild(el("li", "No advice came back.", "note"));
+    if (x.tipsDropped) tips.appendChild(el("li", x.tipsDropped + " model tip(s) left out: no clear action, or a cut of the whole amount.", "note"));
     /* The same gaps and the same limit that decided each result (rounded to 0.1
      * before comparing), so the sentence can never contradict the check. */
     var a = r.agreement || {}, g = a.gaps || {}, lim = a.tolerancePct;
@@ -259,8 +281,8 @@
     var pretty = raw;
     try { pretty = JSON.stringify(JSON.parse(raw), null, 2); } catch (e) { /* plain text (a recording's prompt) */ }
     $("gBody").textContent = pretty;
-    $("gBodySum").textContent = (r.recorded ? "Show the request Gemini received when this was recorded" : "Show the request Gemini actually received") +
-      " (" + raw.length.toLocaleString("en-IN") + " characters)";
+    $("gBodySum").textContent = (r.recorded ? "Show the request Gemini received when this was recorded" : "Show the full request Gemini actually received") +
+      " (" + raw.length.toLocaleString("en-IN") + " characters: the disguised text plus the answer format)";
     $("gBodyNote").textContent = r.recorded ? "From the recording: the disguised sample, as it was sent then."
       : "Captured from this page's own network call, exactly as sent. Look for any real name or amount: there are none.";
   }
@@ -377,7 +399,7 @@
         if (played) {
           caption(5, "No model could be reached here, so this plays a <em>recorded real Gemini answer</em> to the same sample. It is labelled on screen.");
         } else {
-          msg("gSendMsg", sendError(out.err), true);
+          showSendError(out.err);
           caption(5, "No model could be reached here and no recorded answer is bundled, so the <b>rules' figures</b> above are the answer.");
         }
       }

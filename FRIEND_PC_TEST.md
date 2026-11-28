@@ -1,6 +1,6 @@
 # Ghost-Math: test on a friend's PC (about 30 minutes)
 
-**Page:** https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/ghost (preview; expires 5 Dec 2026)
+**Page:** https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/ (preview; expires 5 Dec 2026)
 
 **What this checks:** the parts the 8 GB laptop can't run (Gemini Nano on the device), plus one clean run of everything else on a second machine.
 

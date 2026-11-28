@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<title>AION — the quote checker that keeps your budget private</title>
+<meta name="author" content="Anshul Reddy"/>
+<!-- Created by Anshul Reddy (idea and project owner) for #BuildHybridAI 2026. Apache-2.0. -->
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<meta content="AION reads a supplier quote on your device, lets the cloud see only the passages you approve, and lets plain code on your device make the final call." name="description"/>
+<meta content="#050608" name="theme-color"/>
+<meta content="dark" name="color-scheme"/>
+<link href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20fill=%22%23050608%22/%3E%3Crect%20x=%2230%22%20y=%228%22%20width=%224%22%20height=%2248%22%20fill=%22%23ECE6DA%22/%3E%3Crect%20x=%2214%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%239DB4FF%22/%3E%3Crect%20x=%2240%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%23FF6A2B%22/%3E%3C/svg%3E" rel="icon" type="image/svg+xml"/>
+<link href="./manifest.webmanifest" rel="manifest"/>
+<link href="./icons/apple-touch-icon.png" rel="apple-touch-icon"/>
+<script>
+  /* Cache the app shell for flaky connections. Best effort only. */
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+  }
+</script>
+<link href="./fonts.css" rel="stylesheet"/>
+<link href="./line.css" rel="stylesheet"/>
+<link as="image" href="./line-hero.webp" media="(min-width: 901px)" rel="preload" type="image/webp"/>
+<link as="image" href="./line-hero-s.webp" media="(max-width: 900px)" rel="preload" type="image/webp"/>
+</head>
+<body class="ln" data-motion="full" data-step="quote">
+<a class="skip" href="#steps">Skip to the steps</a>
+
+<!-- THE SCENE: one pre-rendered night landscape split by a single wall of
+     light. Cold sky on the left (this device), a warm glow behind the hills on
+     the right (the cloud). scene.js keeps the light lined up with the border
+     in the instrument, so the page's border and the picture's are one line. -->
+<div aria-hidden="true" class="sky" id="sky">
+<picture>
+<source media="(max-width: 900px)" srcset="./line-hero-s.webp" type="image/webp"/>
+<source srcset="./line-hero.webp" type="image/webp"/>
+<img alt="" decoding="async" fetchpriority="high" height="820" id="skyImg" src="./line-hero.jpg" width="1800"/>
+</picture>
+<div class="tint"></div>
+<canvas id="skyFx"></canvas>
+<div class="veil"></div>
+</div>
+
+<header class="bar">
+<p class="mark"><span class="wordmark">AION</span><span class="tagline">the quote checker that keeps your budget private</span></p>
+<div aria-label="Live status" class="status">
+<span aria-describedby="tipNano" class="st" data-tone="grey" id="stNano" tabindex="0"><i aria-hidden="true" class="lamp"></i><span class="k">Nano</span><span class="v" id="stNanoV">checking</span><span class="tip" id="tipNano" role="tooltip">Checking whether Gemini Nano can run in this browser.</span></span>
+<span aria-describedby="tipCloud" class="st" data-tone="idle" id="stCloud" tabindex="0"><i aria-hidden="true" class="lamp"></i><span class="k">Cloud</span><span class="v" id="stCloudV">not tried</span><span class="tip" id="tipCloud" role="tooltip">No cloud request yet. It is reachable only after you approve the exact text.</span></span>
+<span aria-describedby="tipRoute" class="st" data-tone="amber" id="stRoute" tabindex="0"><i aria-hidden="true" class="lamp"></i><span class="k">Route</span><span class="v" id="stRouteV">—</span><span class="tip" id="tipRoute" role="tooltip">The route rule decides where a request may run.</span></span>
+<button aria-haspopup="dialog" class="btn ghost small" id="workBtn" type="button">Show the work</button>
+</div>
+</header>
+
+<nav aria-label="Steps" class="stepper">
+<ol>
+<li><button aria-current="step" data-done="false" data-go="quote" type="button"><span class="n">01</span><span class="l">Quote</span></button></li>
+<li><button data-done="false" data-go="share" type="button"><span class="n">02</span><span class="l">Share</span></button></li>
+<li><button data-done="false" data-go="send" type="button"><span class="n">03</span><span class="l">Send</span></button></li>
+<li><button data-done="false" data-go="verdict" type="button"><span class="n">04</span><span class="l">Verdict</span></button></li>
+<li><button data-done="false" data-go="proof" type="button"><span class="n">05</span><span class="l">Proof</span></button></li>
+</ol>
+</nav>
+
+<main class="spread" id="main">
+<!-- THE BORDER: what is held on this device on one side of the line, what has
+     crossed to the cloud on the other. Each slip is one real passage of the
+     loaded case (heading + character count). A slip crosses the line only
+     after a real, approved send (stage.js). -->
+<aside aria-labelledby="instTitle" class="border" data-cloud="idle" data-phase="draft" id="instrument">
+<div class="b-head">
+<h2 class="k" id="instTitle">The border</h2>
+<p class="b-case" id="caseTag">Loading the sample case</p>
+<button class="ask-jump" id="askJump" type="button">Paste a quote, get a straight answer</button>
+<p class="live-k" id="liveState"><i aria-hidden="true"></i><span id="liveText">Everything is on this device</span></p>
+<button aria-controls="field" aria-expanded="false" class="btn ghost small" id="fieldToggle" type="button">Show the slips</button>
+</div>
+<div class="b-body" id="bBody">
+<div aria-hidden="true" class="rule"><span class="gatemark"></span></div>
+<div class="b-side device">
+<p class="k">This device</p>
+<p aria-label="not measured yet" class="num" id="heldNum" role="img">—</p>
+<p class="unit" id="heldUnit">characters held · loaded case</p>
+</div>
+<div class="b-side cloud">
+<p class="k">The cloud</p>
+<p aria-label="not measured yet" class="num" id="crossNum" role="img">—</p>
+<p class="unit" id="crossUnit">characters crossed · nothing sent yet</p>
+</div>
+<ul aria-label="Passages of the loaded case and where each one is" class="field" data-mini="false" id="field"></ul>
+<p aria-hidden="true" class="cloudword" id="cloudWord"></p>
+</div>
+<p class="b-foot" id="bFoot"></p>
+</aside>
+
+<div class="steps" id="steps" tabindex="-1">
+<!-- 01 QUOTE: the ask comes first. The place to paste and the place the
+     answer appears are both on the first screen, with plain labels. -->
+<section aria-labelledby="h-quote" class="step" id="step-quote">
+<header class="step-head">
+<p class="kicker"><span>01</span>Quote</p>
+<h2 id="h-quote" tabindex="-1">Is this quote a good deal?</h2>
+<p class="lede" id="quoteLede">Paste a supplier&#8217;s quote. AION checks it against your private budget, deadline and rules on this device and gives you a straight answer. Your private numbers never leave it.</p>
+</header>
+<div class="panel ask" id="askPanel">
+<label class="ask-k" for="quoteText"><b aria-hidden="true">1</b>Paste your supplier&#8217;s quote here</label>
+<textarea id="quoteText" placeholder="Supplier name on the first line, then the quote: price, delivery date, what is included, warranty, cancellation." rows="4" spellcheck="false"></textarea>
+<div class="row">
+<button class="btn primary" id="importBtn" type="button">Check this quote</button>
+<label class="btn file" id="imageLabel" title="Needs Gemini Nano in this browser. Paste the text instead.">Read a photo of it<input accept="image/png,image/jpeg" autocomplete="off" id="imageInput" type="file"/></label>
+</div>
+<p class="msg" data-tone="" id="quoteMsg" role="status"></p>
+<div class="nano-ready" data-nano="checking" data-nano-ready="">
+<p class="nr-line"><i aria-hidden="true" class="lamp"></i><span class="k">On-device AI</span> <span class="nr-state" data-nano-state="">Gemini Nano: checking</span></p>
+<button class="btn small" data-nano-btn="" disabled type="button">Get Nano ready</button>
+<p class="sub nr-sub" data-nano-sub=""></p>
+</div>
+</div>
+<div aria-labelledby="ansK" class="panel answer" data-verdict="" id="answerPanel" role="region">
+<p class="ask-k" id="ansK"><b aria-hidden="true">2</b>Your answer appears here</p>
+<p aria-live="polite" class="ans-v" id="ansV">&#8212;</p>
+<p class="ans-for" id="ansFor"></p>
+<ul class="ans-why" id="ansWhy"></ul>
+<div class="row ans-go">
+<button class="btn" data-go="verdict" type="button">See every check</button>
+<button class="btn ghost" data-go="share" type="button">Change your budget and deadline</button>
+</div>
+</div>
+<div class="panel samples">
+<div class="scenarios" id="scenarioBox">
+<p class="k" id="scenarioLabel">Or try a sample</p>
+<div aria-labelledby="scenarioLabel" class="seg" id="scenarios" role="radiogroup"></div>
+<p class="seg-blurb" id="scenarioBlurb"></p>
+<label class="poison" for="poison"><input id="poison" type="checkbox"/><span>Plant a hidden instruction in this case (to test the injection rule)</span></label>
+</div>
+<div aria-live="polite" class="loaded" id="caseNow"></div>
+</div>
+<div class="next"><button class="btn primary" data-go="share" type="button">Next: choose what the cloud may see</button></div>
+</section>
+
+<!-- 02 SHARE -->
+<section aria-labelledby="h-share" class="step" hidden id="step-share">
+<header class="step-head">
+<p class="kicker"><span>02</span>Share</p>
+<h2 id="h-share" tabindex="-1">What stays. What leaves.</h2>
+<p class="lede">Tick a passage to let it cross. The Case disclosure has no field for your private requirements.</p>
+</header>
+<div class="panel">
+<p class="k counts"><span id="leavesCount"></span><span id="staysCount"></span></p>
+<ul class="plist" id="plist"></ul>
+<div class="privrow">
+<p class="fixed" id="privateFixed"></p>
+<details class="exact privedit" id="privEdit">
+<summary>Edit your private requirements</summary>
+<div class="pgrid" id="pgrid"></div>
+</details>
+</div>
+<p class="sizeline" id="sizeLine"></p>
+</div>
+<div class="panel cf" hidden id="cfPanel">
+<p class="k">If you had pasted everything into a cloud chat</p>
+<div class="cf-grid">
+<div class="cf-side naive">
+<p class="cf-n" id="cfNaive">—</p>
+<p class="unit" id="cfNaiveUnit">private values inside a naive paste:</p>
+<ul class="cf-list" id="cfPrivate"></ul>
+</div>
+<div class="cf-side through">
+<p class="cf-n" id="cfBorder">—</p>
+<p class="unit" id="cfBorderUnit">of those values inside the text the border would send.</p>
+</div>
+</div>
+</div>
+<div class="next"><button class="btn primary" data-go="send" type="button">Next: approve and send</button></div>
+</section>
+
+<!-- 03 SEND -->
+<section aria-labelledby="h-send" class="step" hidden id="step-send">
+<header class="step-head">
+<p class="kicker"><span>03</span>Send</p>
+<h2 id="h-send" tabindex="-1">Approve the exact text. Then send it.</h2>
+<p class="lede">The approval is bound to a fingerprint of this text and this revision of the case. It works for one send.</p>
+</header>
+<div class="panel gatecard" id="gateCard">
+<div class="gate-head">
+<p class="k">Disclosure</p>
+<p class="chip" data-state="draft" id="gateChip">—</p>
+</div>
+<dl class="facts">
+<div><dt>Characters</dt><dd id="gateChars">—</dd></div>
+<div><dt>Passages</dt><dd id="gatePassages">—</dd></div>
+<div><dt>Revision</dt><dd id="gateRev">—</dd></div>
+<div><dt>Fingerprint</dt><dd id="gateDigest">—</dd></div>
+</dl>
+<div class="row">
+<button class="btn" id="approveBtn" type="button">Approve this exact text</button>
+<button class="btn primary" id="sendBtn" type="button">Send to the cloud</button>
+<button class="btn ghost" id="prepBtn" type="button">Prepare a new disclosure</button>
+</div>
+<p class="sub" id="gateWhy"></p>
+<p class="engine-line" id="engineLine">Nothing sent yet.</p>
+<details class="exact">
+<summary>Read the exact text that would be sent</summary>
+<pre id="gateText"></pre>
+</details>
+</div>
+<div class="panel controls" data-policy="" id="modeBanner">
+<fieldset class="routes" id="routeSet">
+<legend class="k">Route · <span id="modeName">—</span></legend>
+<label><input name="route" type="radio" value="prefer_on_device"/><span>Prefer device</span></label>
+<label><input name="route" type="radio" value="only_on_device"/><span>Only device</span></label>
+<label><input name="route" type="radio" value="prefer_in_cloud"/><span>Prefer cloud</span></label>
+</fieldset>
+<div class="nano-ready" data-nano="checking" data-nano-ready="">
+<p class="nr-line"><i aria-hidden="true" class="lamp"></i><span class="k">On-device AI</span> <span class="nr-state" data-nano-state="">Gemini Nano: checking</span></p>
+<button class="btn small" data-nano-btn="" disabled type="button">Get Nano ready</button>
+<p class="sub nr-sub" data-nano-sub=""></p>
+</div>
+<label class="switch" for="plug">
+<input id="plug" role="switch" type="checkbox"/>
+<span aria-hidden="true" class="track"><span class="knob"></span></span>
+<span class="switch-text"><b>Pull the plug (offline demo)</b><span id="plugSub">Blocks fetch() calls made by this page's code. Not a firewall.</span></span>
+</label>
+<p class="sub modesub" id="modeSub"></p>
+</div>
+<div class="next"><button class="btn primary" data-go="verdict" type="button">Next: the verdict</button></div>
+</section>
+
+<!-- 04 VERDICT -->
+<section aria-labelledby="h-verdict" class="step" hidden id="step-verdict">
+<header class="step-head">
+<p class="kicker"><span>04</span>Verdict</p>
+<h2 id="h-verdict" tabindex="-1">The cloud advises. Plain code decides.</h2>
+<p class="lede">The final call is made in this browser, by plain code, on the whole case and your private facts.</p>
+</header>
+<div class="panel final" data-verdict="" id="finalCard">
+<p class="k">Final decision · local rules</p>
+<p class="final-v" id="finalV">—</p>
+<p class="sub" id="finalSub"></p>
+<p class="k issues-h" id="issuesHead">Failed or unknown checks</p>
+<ul class="checks" id="checksList"></ul>
+<p class="sub" id="noIssues">No check failed and none is unknown.</p>
+<details class="exact passed" id="passedChecks">
+<summary id="passedSummary">Checks that passed</summary>
+<ul class="checks" id="passList"></ul>
+</details>
+</div>
+<div class="panel cmp">
+<div class="cmp-row" id="compareCard">
+<p class="k">The cloud's view · advisory</p>
+<div class="cmp-body">
+<p class="cmp-line" id="cloudLine">No cloud reply yet.</p>
+<details class="exact" id="replyDetails">
+<summary>Read the reply as plain text</summary>
+<pre id="replyText"></pre>
+</details>
+</div>
+</div>
+<div class="cmp-row" id="secondCard">
+<p class="k">Second opinion · this device</p>
+<div class="cmp-body">
+<p class="cmp-line" id="secondLine">Ask Gemini Nano (or plain code, if Nano is not ready) for a provisional verdict from the shared passages only.</p>
+<div class="row"><button class="btn" id="provBtn" type="button">Get a provisional verdict</button></div>
+<p class="agree" data-state="" id="agreeLine"></p>
+</div>
+</div>
+</div>
+<div class="next"><button class="btn primary" data-go="proof" type="button">Next: the proof</button></div>
+</section>
+
+<!-- 05 PROOF -->
+<section aria-labelledby="h-proof" class="step" hidden id="step-proof">
+<header class="step-head">
+<p class="kicker"><span>05</span>Proof</p>
+<h2 id="h-proof" tabindex="-1">Measured, not promised.</h2>
+<p class="lede">Each figure is counted by code on this page and says what it measured. None of them is a guarantee.</p>
+</header>
+<div class="panel tile leak" id="leakTile">
+<p class="k">Leak audit · seeded secrets</p>
+<p aria-label="not measured yet" class="num" id="leakNum" role="img">—</p>
+<p class="unit" id="leakUnit">seeded secrets found in the Firebase AI request bodies observed during this run. Not run yet.</p>
+<div class="row"><button class="btn" id="leakBtn" type="button">Run the leak audit</button></div>
+</div>
+<div class="panel tile drillrow" id="drillTile">
+<p class="k">Hostile-cloud drill</p>
+<p aria-label="not measured yet" class="num sm" id="drillNum" role="img">—</p>
+<p class="unit" id="drillUnit">hostile replies blocked. Not run yet.</p>
+<div class="row"><button class="btn" id="drillBtn" type="button">Run the drill</button></div>
+</div>
+<details class="panel more" id="moreEvidence">
+<summary><span>More evidence</span><span class="sumnote" id="moreNote">usefulness · timings · risky three · line by line</span></summary>
+<div class="lrow" id="gaugeTile">
+<p class="k">Useful, or just quiet?</p>
+<div aria-hidden="true" class="gauge"><span class="gauge-fill" id="gaugeFill"></span><span class="gauge-mark"></span></div>
+<p class="unit" id="gaugeUnit">—</p>
+<p class="unit" id="meterUnit">—</p>
+</div>
+<div class="lrow">
+<p class="k">Timings · measured this session</p>
+<ul class="badges" id="timings"></ul>
+</div>
+<div class="lrow" data-all="false" id="trifectaTile">
+<p class="k">The risky three (simple rules, not a detector)</p>
+<ul class="lamps" id="lamps">
+<li data-lamp="private" data-lit="false"><i aria-hidden="true" class="lamp"></i><span class="lname">Private data registered</span><span class="lval" id="lampPrivate">—</span></li>
+<li data-lamp="untrusted" data-lit="false"><i aria-hidden="true" class="lamp"></i><span class="lname">Rule flag: supplier text present</span><span class="lval" id="lampUntrusted">—</span></li>
+<li data-lamp="external" data-lit="false"><i aria-hidden="true" class="lamp"></i><span class="lname">External send</span><span class="lval" id="lampExternal">—</span></li>
+</ul>
+<p class="unit" id="trifectaNote"></p>
+</div>
+<div class="lrow proofdetails" id="proofDetails">
+<p class="k">Line by line: leak audit and drill</p>
+<pre id="proofText">Run the leak audit or the drill to see each line here.</pre>
+</div>
+</details>
+<div class="panel receipt">
+<p class="sizeline" id="receiptLine"></p>
+<div class="row">
+<button class="btn" id="receiptBtn" type="button">Download session receipt (JSON)</button>
+<button class="btn ghost" id="challengeBtn" type="button">Receipt integrity challenge</button>
+</div>
+<p class="sub" id="receiptMsg"></p>
+<p class="sub" id="challengeMsg" role="status"></p>
+</div>
+</section>
+</div>
+</main>
+
+<footer class="foot">
+<p class="credit"><span class="wordmark small">AION</span> built by <b>Anshul Reddy</b> for #BuildHybridAI 2026</p>
+<p class="links"><span>Apache 2.0</span><a href="https://github.com/anshulreddybuilds/aion-hybrid-web" rel="noopener">Source on GitHub</a></p>
+</footer>
+
+<dialog aria-labelledby="workTitle" class="work" id="work">
+<div class="work-head">
+<h2 id="workTitle">Show the work</h2>
+<button class="btn ghost small" id="workClose" type="button">Close</button>
+</div>
+<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design. The older full view is still at <a href="/dashboard">the classic dashboard</a>.</p>
+<details open=""><summary>Disclosure (allowlisted fields only)</summary><pre id="wDisclosure"></pre></details>
+<details><summary>Exact outgoing text</summary><pre id="wText"></pre></details>
+<details><summary>Receipts this session</summary><pre id="wReceipts"></pre></details>
+<details><summary>Injection report (simple rules)</summary><pre id="wInjection"></pre></details>
+<details><summary>Local rules: the final decision</summary><pre id="wRules"></pre></details>
+<details><summary>Disclosure meter</summary><pre id="wMeter"></pre></details>
+</dialog>
+<div aria-atomic="true" aria-live="polite" class="sr" id="live"></div>
+<script src="./standalone.js"></script>
+<script src="./case.js"></script>
+<script src="./stage.js"></script>
+<script src="./scene.js"></script>
+<script src="./hybrid.bundle.js" type="module"></script>
+</body></html>

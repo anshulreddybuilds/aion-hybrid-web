@@ -771,7 +771,8 @@ async function ghostReplay(rec) {
   const v = ghostMath.validateRecording(rec);
   if (!v.ok) throw refused("replay_invalid", "the recording is not valid (" + v.errors.join(", ") + ").");
   if (rec.sampleDigest !== await egress.sha256Hex(SAMPLE_SMS.trim())) throw refused("replay_stale", "the recording was made for a different sample.");
-  const s = ghostMath.createSession({ k: rec.k });
+  if (!ghostMath.standInsCover(rec.standIns, p.entries)) throw refused("replay_invalid", "the recording's stand-in list does not cover every name in the sample.");
+  const s = ghostMath.createSession({ k: rec.k, aliases: rec.standIns });
   s.mask(p.entries);
   const restored = s.restore(rec.response, ghostMath.exactFigures(p.entries, p.summary));
   const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
@@ -846,7 +847,7 @@ async function ghostSend(modeKey) {
       /* A real cloud answer for the bundled sample can be kept as the demo recording. */
       if (isCloud && json && p.isSample) {
         ghostLastRecording = { schema: ghostMath.RECORDING_SCHEMA, model: cloudModel, capturedAt: new Date().toISOString(), latencyMs,
-          k: 1 / ghostSession.unscale(1), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
+          k: 1 / ghostSession.unscale(1), standIns: ghostSession.standIns(), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
           requestBody: body.slice(0, 60000), response: json,
           note: "A real Gemini answer for the bundled sample (invented data), captured in Ghost-Math demo mode. k is stored only because the data is the sample." };
       }

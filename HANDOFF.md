@@ -1,5 +1,5 @@
 # Start here (updated 28 Nov 2026, end of session 1 of the tools + jobs run)
-- **Branch:** `ghost-math`. **Last commit:** `126d31a`. Nothing committed this session. Uncommitted: the Netflix-line leak fix (15 files, see "The Netflix-line leak, fixed" below) plus the new `CLAUDE.md` (session rules).
+- **Branch:** `ghost-math`, never pushed. The leak fix and `CLAUDE.md` are committed as `ea14c98` (session 2). Next: job 3, then job 4.
 - **Job 1: the 5 tools. All added, none failed:**
   1. `~/.claude/settings.json` env: `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70`, `BASH_MAX_OUTPUT_LENGTH=15000`. Done.
   2. `ccusage@20.1.2` installed globally, telemetry disabled (`~/.config/ccusage/telemetry.json` → enabled:false), statusLine `ccusage statusline` added. Done.
@@ -9,12 +9,12 @@
   - **`DO_NOT_TRACK=1` is already set as a Windows User environment variable.** Leave it as it is (Anshul's call). It is probably why `/remote-control` says it isn't available.
   - `CLAUDE.md` "Session rules" is written (repo root, uncommitted).
   - Tools available: Gemini CLI **is installed** (`/c/Users/sneha/AppData/Roaming/npm/gemini`), so job 4 uses it. Cursor agent: `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`. Codex: `codex-cli 0.169.0`.
-- **Job 2 progress (not finished):** the bundle rebuilds to the same bytes as the committed one. Node suites all pass: ghost 114, ghost_edge 42, engine 89, live_engine 277, quotes 101, send 18. ui_border_smoke 97/97. **Not passing yet:**
-  - `tests/headless_smoke.py` (the old dashboard suite) fails with `Page.wait_for_function: Timeout 15000ms`. Not diagnosed. It loads `/dashboard.html`, so check whether the Ghost-Math move (index.html, sw.js retired, firebase.json redirects) broke it, or whether it's the leak fix.
-  - `ghost_smoke.py` and `ghost_attack.py` crash on printing `₹` (Windows cp1252 console). Rerun with `PYTHONIOENCODING=utf-8` before reading anything into it.
-  - Codex re-review of the income part: not done.
+- **Job 2: done, commit `ea14c98`** (Codex passed on round 4). All suites passed: ghost 122, ghost_edge 43, engine 89, live_engine 277, quotes 101, send 18, ui_border_smoke 97/97, headless_smoke 198/198, GHOST SMOKE 82, GHOST ATTACK 49. Run the Python suites with `PYTHONIOENCODING=utf-8`.
+  - The `headless_smoke` timeout was a test fault: an unmocked cloud send. **Its first run sent real requests to Google** (App Check debug-token exchange and Vertex, both 403; the web API key showed in console URLs). All 4 browser suites now block outside DNS.
+  - **Open (minor):** the dashboard stays busy while a cloud call hangs. A known exact category total, or an unlisted public price forming a whole total, reveals k to about 1.5% (disclosed limit).
+- **Speed rule (Anshul, mid-run):** jobs 3 and 4 work in batches: confirm every finding first, fix all together, run every suite once, one Codex review per batch (a second only for a real bug), commit locally after each batch.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
-- **Don't redo:** the tool installs above; the Netflix and salary leak fixes (already written; their node suites pass); rounds 1–4 below.
+- **Don't redo:** the tool installs above; job 2; rounds 1–4 below.
 
 ## What's left (copied in full from Anshul's message 2)
 JOB 2: save the Netflix-line leak fix (already written, its suites passed): run the old dashboard browser suite and get Codex's re-review of the income part; if both pass, commit locally.
@@ -164,7 +164,7 @@ reCAPTCHA Enterprise's free tier covers 10,000 checks a month, so this needs no 
 
 ## Honest limits (say these, don't oversell)
 - Categories and proportions are sent. Scaling hides how much money you have and who you pay, not the shape of your spending.
-- Someone who knows the exact price of a categorised item (say a ₹649 subscription) can estimate k to within about the wobble. They still don't get names.
+- Fixed-price items never leave. But a known exact category total, or an unlisted public price that forms a whole total, still reveals k to about 1.5%. They still don't get names.
 - Restored model totals are approximate (within ~1.5%). The exact figures are always the rules' figures in step 02.
 
 ## Files

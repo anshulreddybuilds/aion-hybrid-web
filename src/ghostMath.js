@@ -123,12 +123,20 @@ export const CATEGORIES = [
   ["shopping", /\b(amazon|flipkart|myntra|ajio|meesho|nykaa|shopping|clothes|mall)\b/i],
   ["health", /\b(pharmacy|apollo|medplus|pharmeasy|hospital|clinic|doctor|medicine|medical|health|gym)\b/i],
   ["insurance", /\b(insurance|lic|premium|policy)\b/i],
-  ["savings", /\b(sip|mutual fund|zerodha|groww|ppf|rd\b|fd\b|fixed deposit|savings?|invest(?:ment)?)\b/i],
+  ["savings", /\b(sip|mutual fund|zerodha|groww|ppf|rd\b|fd\b|fixed deposit|(?<!\bfrom (?:your |my |the )?(?:\w+ )?)savings?|invest(?:ment)?)\b/i],
   ["education", /\b(school|college|tuition|fees|course|udemy|books?)\b/i],
 ];
 export const CATEGORY_NAMES = CATEGORIES.map((c) => c[0]).concat(["transfers", "other"]);
 
+/* Names that only ever mean money being put away. They win over every other
+ * category: a SIP paid by NACH is not an EMI, and one whose alert mentions
+ * "mobile banking" is not a bill. Savings never leave the device, so a false
+ * match only keeps a line here. The bare word "savings" is not in this list:
+ * "debited from your savings account" is ordinary spending. */
+const SURE_SAVINGS_RE = /\b(sips?|mutual ?funds?|mf|ppf|epf|vpf|nps(?![\w ]{0,30}\bschool)|elss|rds?|fds?|(?:fixed|recurring) deposits?|invest(?:ed|ing|ments?)?|demat|sukanya|gold bonds?|apy|atal pension|etfs?|(?:nifty|gold|silver|liquid) ?bees|indian clearing corp\w*|nse clearing|iccl|bse star)\b|zerodha|groww|kuvera|upstox|coindcx|coinswitch|indmoney|mutualfund|indianclearing|nseclearing|bsestarmf/i;
+
 export function categorize(label, direction, kind) {
+  if (direction === "debit" && SURE_SAVINGS_RE.test(label)) return "savings";
   for (const [name, re] of CATEGORIES) {
     if (name === "income" || name === "refund") { if (direction === "credit" && re.test(label)) return name; continue; }
     if (direction === "debit" && re.test(label)) return name;

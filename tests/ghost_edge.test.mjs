@@ -215,5 +215,27 @@ ok("fuzz: on " + mathsChecked + " ordinary months, the maths on fake numbers res
   ok("budget: a real negative figure is still skipped", negative.every((t) => one(t) === null), negative.map(one));
 }
 
+/* ------------------------- savings under other names ------------------------- */
+{
+  const sentCount = (t) => G.splitWithheld(G.parseInput(t).entries).sent.length;
+  const put = ["Rs 5000 debited by NACH towards SIP",
+    "ACH D- INDIAN CLEARING CORP-SIP Rs 5000 debited",
+    "Rs 5000 debited for SIP. Manage on your mobile app",
+    "Rs 5000 debited to SBI Mutual Fund - gas fund",
+    "Rs.2000 debited RD instalment, A/c XX12 maintenance",
+    "Rs 5000 debited to Kuvera",
+    "Rs 5000 debited to NPS Trust",
+    "Rs 5000 debited towards PPFAS MF",
+    "Rs 5000 debited to Indian Clearing Corp",
+    "UPI/zerodhabroking/Rs 5000 debited",
+    "Rs 5,000 debited from A/c XX1234 towards APY contribution",
+    "Rs 5,000 debited towards UTI Nifty 50 ETF"];
+  put.forEach((t, i) => ok("privacy: money put away stays on the device (" + (i + 1) + ")", G.parseInput(t).entries.length === 1 && sentCount(t) === 0, G.parseInput(t).entries));
+  ok("privacy: spending from a savings account is still sent", sentCount("Rs 500 debited from your savings account XX1234 to Swiggy via UPI") === 1);
+  ok("privacy: school fees from a savings account are still sent", sentCount("Rs 500 debited from your savings account XX1234 to ABC School Fees via UPI") === 1);
+  ok("category: fees to an NPS school are education, not pension", G.parseInput("Rs 20,000 debited to NPS Indiranagar School for fees").entries[0].category === "education");
+  ok("privacy: a move into a savings account stays on the device", sentCount("Rs 500 debited from A/c XX1 and transferred to your savings account XX9") === 0);
+}
+
 console.log("GHOST EDGE TESTS: " + passed + " passed, " + failed + " failed");
 if (failed) process.exit(1);

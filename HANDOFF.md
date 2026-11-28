@@ -1,9 +1,9 @@
 # Start here (updated 29 Nov 2026)
 - **Branch:** `ghost-math`, never pushed. Same limits: no push, no merge to main, no live deploy; only the `ghost-math` preview channel may be redeployed.
-- **Live on the preview now:** commit `68ccb55` (savings fix). See "29 Nov: round 1" below.
-- **Now (Anshul's order):** J1, J2, J3 (J4 falls out of J1), all suites, Codex review, commit, redeploy the preview.
+- **Live on the preview now:** commit `5a87f87` (savings fix + J1-J4). See "29 Nov: round 2" below.
+- **Now:** nothing in progress; Anshul's two rounds are done and deployed. Next is the deferred list, on Anshul's word.
 - **Deferred after that:** demo must not end on a raw App Check error + recorded-answer fallback; J5-J12; scorecard items 3-10.
-- **Done, don't redo:** the 5 tool installs, job 2 (`ea14c98`), job 3 (`5eb53ed`), the job-4 contest (findings below), round 1.
+- **Done, don't redo:** the 5 tool installs, job 2 (`ea14c98`), job 3 (`5eb53ed`), the job-4 contest, round 1 (`68ccb55`), round 2 (`5a87f87`).
 - Tools: rtk (`%LOCALAPPDATA%\Microsoft\WinGet\Links`), Codex `codex exec -s read-only`, Cursor `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`. `DO_NOT_TRACK=1` stays (Anshul's call). Run Python suites with `PYTHONIOENCODING=utf-8`.
 - **Incident:** job 2's first `headless_smoke` run sent real requests to Google (App Check debug exchange and Vertex, both 403; web API key showed in console URLs). All 4 browser suites now block outside DNS.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
@@ -16,9 +16,17 @@
 - By design: the exact sample text uses its own secret factor, so editing the sample changes every figure.
 - **Still wrong on the preview:** headless demo fails App Check (expected there), shows the raw 401 error text, no recorded answer is bundled (404), and still ends on the success caption.
 
-## 29 Nov: job-4 findings (open until marked fixed)
-- J1 High: label says nothing leaves, default route sends to cloud (availability checked without image options). J4 Medium: same from stale Nano state.
-- J2 High: cloud fails, Nano answers: screen and receipt say nothing was sent. J3 High: on-device falls to cloud which fails: receipt says local only, 0 bytes.
+## 29 Nov: round 2 (J1-J4), deployed to the preview
+- Commit `5a87f87`: with Nano ready (or a device-labelled button) the send is device-only; Nano is created with the same text-only options used to check it; errors, screen and receipt say when text already left.
+- Suites: engine 89/0, ghost 122/0, ghost_edge 71/0, live_engine 277/0, quotes 101/0, send 18/0, attack 49/0, ghost smoke 103/0, headless 198/198, ui_border 97/97. Codex review: PASS.
+- Flake: headless `p2: 1-character edit makes the approval stale` failed 1 run of 3 (fixed 1.3 s wait for a save); case tab, not touched here.
+- Deploy: ghost-math preview only, **expires 6 Dec 04:19** (judging ends 16 Dec).
+- Checked on the preview: `ghost.js` and the bundle match the commit; savings/salary lines leave the payload unchanged; with a fake Nano that throws, the button reads device-only, 0 cloud model requests, no page errors.
+- Seen there, open: a Nano failure is worded "Gemini returned an error" (should name Nano).
+
+## 29 Nov: job-4 findings (J1-J4 fixed; the rest open)
+- FIXED J1 High: label says nothing leaves, default route sends to cloud. FIXED J4 Medium: same from stale Nano state.
+- FIXED J2 High: cloud fails, Nano answers: screen and receipt said nothing was sent. FIXED J3 High: on-device falls to cloud which fails: receipt said local only.
 - J5 impossible savings tips; J6 phishing text/URL in a tip; J7 "Dr X credited Rs N to your a/c" sent as spend; J8 payee named "category totals" blocks sends; J9 "551rs", "2k", "Rs 1.5 lakh" mishandled; J10 `{}` shown as an answer, huge numbers render badly; J11 no on-device offer after cloud timeout; J12 any text accepted as category total. Unscored: bank "Cr" read as crore.
 - Cursor, unconfirmed: Stop leaves Send aimed at old data; Play demo during a send hijacks it; non-JSON answer shown as "Gemini answered"; Send not tied to current text.
 - Contest score: Claude 28, Gemini lane (Codex stand-in) 3, Codex 1. Scripts: `%TEMP%\ghost-job4\`; job-3 notes `%TEMP%\ghost-job3-notes.md`.

@@ -191,5 +191,29 @@ ok("fuzz: on " + mathsChecked + " ordinary months, the maths on fake numbers res
   ok("shares: a share sent as a percent (43) is still read as 0.43", Math.abs(pc.rentEmiShare - 0.43) < 1e-9 && Math.abs(pc.savingsRate - 0.5) < 1e-9, pc);
 }
 
+/* ------------------------- money to the reader, plans, dashes ------------------------- */
+{
+  const sentCount = (t) => G.splitWithheld(G.parseInput(t).entries).sent.length;
+  const toYou = ["Rahul Sharma sent you Rs.5000 on UPI. UPI Ref 4455",
+    "Rs 40,000 transferred to your account XX4821 by ACME PVT LTD",
+    "ACME PVT LTD has paid Rs 85000 to your A/c XX4821",
+    "Rs 40,000 transferred to account XX4821 by ACME PVT LTD"];
+  toYou.forEach((t, i) => ok("privacy: money sent to the reader stays on the device (" + (i + 1) + ")", sentCount(t) === 0, G.parseInput(t).entries));
+  ok("privacy: an ordinary payment from the reader's account is still sent",
+    sentCount("Sent Rs.450.00 From HDFC Bank A/C x4821 To SWIGGY On 03/11/26") === 1 && sentCount("Rs.450.00 debited from your a/c XX4821 to VPA swiggy@icici") === 1);
+  ok("privacy: a transfer that names the paying account is still sent",
+    sentCount("Rs 500 transferred to account XX9 from your A/c XX1") === 1 && sentCount("Rs 500 debited from A/c XX1 and transferred to account XX9 by NEFT") === 1);
+  const plans = ["Rs.299.00 debited from A/c XX4821 on 03-11-26 for Airtel recharge",
+    "INR 239 spent on your card ending 4321 for Jio prepaid",
+    "Rs 130 debited from A/c XX4821 for Google One"];
+  plans.forEach((t, i) => ok("privacy: a plan named only in the alert text stays on the device (" + (i + 1) + ")", G.parseInput(t).entries.length === 1 && sentCount(t) === 0, G.parseInput(t).entries));
+  ok("privacy: a payments bank named after a phone company does not hide a food spend",
+    sentCount("Rs.450.00 debited from Airtel Payments Bank A/c XX4821 to VPA swiggy@icici") === 1);
+  const amt = (t) => { const x = one(t); return x ? x.amount : null; };
+  ok("budget: a spaced dash is a separator, not a minus", amt("Groceries - Rs. 5,000") === 5000 && amt("Rent - 25000") === 25000 && amt("Home loan EMI - ₹12,450") === 12450);
+  const negative = ["Refund: -500", "Rent -₹500", "Rent: - 500", "Adjustment -500"];
+  ok("budget: a real negative figure is still skipped", negative.every((t) => one(t) === null), negative.map(one));
+}
+
 console.log("GHOST EDGE TESTS: " + passed + " passed, " + failed + " failed");
 if (failed) process.exit(1);

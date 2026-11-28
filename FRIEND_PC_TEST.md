@@ -52,7 +52,7 @@
 5. [ ] Wi-Fi back on.
 
 ## E. Quick extras (optional, 5 min)
-- [ ] Paste one of these into the box, then **Read on this device**. The sentence under the button should say what was left out and why:
+- [ ] Paste one of these into the box, then **Read on this device**. The first two should be left out, with the reason under the button; the Hindi one is read as a ₹500 food payment:
   `OTP for txn of Rs 2,500.00 at AMAZON is 482910.` · `Your txn of Rs 1,200.00 to VPA zomato@paytm has FAILED.` · `आपके खाते XX4821 से ₹500 डेबिट हुए, UPI swiggy@icici को।`
 - [ ] Chrome menu → *More tools* → *Developer tools* → phone icon → iPhone/Pixel size. No sideways scrolling, and the demo captions fit.
 

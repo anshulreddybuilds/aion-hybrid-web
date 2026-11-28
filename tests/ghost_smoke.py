@@ -58,6 +58,13 @@ def vertex(route):
     if r.method == "OPTIONS": return route.fulfill(status=204, headers=CORS)
     body = r.post_data or ""
     cloud["bodies"].append(body)
+    if cloud["mode"] == "hold":
+        cloud["held"].append(route); return None
+    if cloud["mode"] in ("500", "429"):
+        code = int(cloud["mode"])
+        err = {"code": code, "message": "Internal error encountered." if code == 500 else "Quota exceeded.",
+               "status": "INTERNAL" if code == 500 else "RESOURCE_EXHAUSTED"}
+        return route.fulfill(status=code, headers={**CORS, "content-type": "application/json"}, body=json.dumps({"error": err}))
     if cloud["mode"] == "appcheck":
         return route.fulfill(status=403, headers={**CORS, "content-type": "application/json"},
                              body=json.dumps({"error": {"code": 403, "message": "App Check token is invalid.", "status": "PERMISSION_DENIED"}}))
@@ -311,6 +318,58 @@ with sync_playwright() as p:
     ok("phone: the lens fits the screen (no table wider than 390 px)", pg.evaluate("document.querySelector('.lens').scrollWidth <= document.querySelector('.lens').clientWidth + 1"))
     pg.screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "ghost_shot.png"), full_page=True)
     ctx.close()
+    ctx, pg, errs = ctx_page(viewport={"width": 320, "height": 640})
+    pg.click("#gSampleSms"); pg.wait_for_selector("#gReceiptStep:not([hidden])")
+    ok("phone: the lens table fits at 320 px", pg.evaluate("(() => { const l = document.querySelector('.lens'), t = l.querySelector('table'); return t.scrollWidth <= l.clientWidth + 1; })()"))
+    ctx.close()
+
+    # ---------- a slow cloud: one request at a time, stale answers dropped, Stop works ----------
+    def release():
+        cloud["mode"] = "ok"
+        while cloud["held"]: vertex(cloud["held"].pop())
+    OFF = "document.getElementById('ghostSendBtn').disabled"
+    ctx, pg, errs = ctx_page()
+    pg.select_option("#gRoute", "prefer_in_cloud")
+    pg.click("#gSampleSms"); pg.wait_for_selector("#gReceiptStep:not([hidden])")
+    sample_rent = re.search(r"debit \| rent \| (\d+)", pg.text_content("#gOut")).group(1)
+    cloud["mode"], cloud["held"] = "hold", []
+    pg.click("#ghostSendBtn"); pg.wait_for_timeout(4500)
+    ok("slow: the send button stays off while a request is out", pg.evaluate(OFF) and "Working" in pg.text_content("#ghostSendBtn"), pg.text_content("#ghostSendBtn"))
+    pg.fill("#gInput", pg.evaluate("AionHybrid.ghost.samples.sms") + "\nCoffee: 100"); pg.click("#gRead")
+    pg.wait_for_timeout(800)
+    own_rent = re.search(r"debit \| rent \| (\d+)", pg.text_content("#gOut")).group(1)
+    ok("privacy: other text is disguised with a different secret number from the recordable sample", own_rent != sample_rent, (sample_rent, own_rent))
+    ok("slow: reading new text does not free a second send", pg.evaluate(OFF) and len(cloud["held"]) == 1, len(cloud["held"]))
+    release(); pg.wait_for_function("!" + OFF, timeout=10000)
+    ok("slow: an answer about replaced text is not shown, and says so", pg.is_hidden("#gAnswer") and "text changed" in (pg.text_content("#gSendMsg") or ""), pg.text_content("#gSendMsg"))
+    for mode, limit in (("500", False), ("429", True)):
+        cloud["mode"] = mode
+        pg.click("#ghostSendBtn")
+        pg.wait_for_function("!" + OFF + " && document.getElementById('gSendMsg').textContent.includes('No model answer')", timeout=30000)
+        m = pg.text_content("#gSendMsg")
+        ok("error: a %s is %sreported as a usage limit" % (mode, "" if limit else "not "), ("usage limit" in m) == limit, m)
+    cloud["mode"], cloud["held"] = "hold", []
+    pg.evaluate("window.__ghostDemoSpeed = 40")
+    pg.click("#ghostDemoBtn")
+    pg.wait_for_function("document.getElementById('gCapN').textContent.startsWith('5')", timeout=30000); pg.wait_for_timeout(2500)
+    ok("demo: inputs and send wait while the demo plays", pg.evaluate("['gRead','gSampleSms','gSampleBudget','gRoute','ghostSendBtn'].every(i => document.getElementById(i).disabled) && document.getElementById('gInput').readOnly"))
+    pg.click("#gCapStop")
+    pg.wait_for_function("document.getElementById('gCap').hidden && !document.getElementById('ghostDemoBtn').disabled", timeout=3000)
+    ok("stop: Stop ends the demo while the model has not answered", len(cloud["held"]) == 1 and pg.evaluate("!document.getElementById('gRead').disabled && !document.getElementById('gInput').readOnly"), len(cloud["held"]))
+    release(); pg.wait_for_function("!" + OFF, timeout=10000)
+    ok("stop: the late answer is ignored", pg.is_hidden("#gAnswer"))
+    ok("slow: no page errors", not errs, errs)
+    ctx.close()
+    cloud["mode"] = "ok"
+
+    # ---------- the main script never arrives ----------
+    ctx = b.new_context()
+    ctx.route("**/hybrid.bundle.js*", lambda r: r.abort())
+    pg = ctx.new_page(); pg.goto(URL)
+    pg.wait_for_function("(document.getElementById('gReadMsg').textContent || '').includes('not finished loading')", timeout=15000)
+    ok("load: a missing main script is explained instead of silent dead buttons", pg.is_visible("#gReadMsg"))
+    ctx.close()
+
     # every request the cloud mock ever received: each line after the heading is a spending total
     sent = [l for body in cloud["bodies"] for l in json.loads(body)["contents"][0]["parts"][0]["text"].split("CATEGORY TOTALS:", 1)[1].split("\n") if l.strip()]
     stray = [l for l in sent if not LINE.fullmatch(l) or LINE.fullmatch(l).group(1) in ("savings", "subscriptions", "income", "refund")]

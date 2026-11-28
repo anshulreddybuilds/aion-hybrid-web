@@ -53,6 +53,8 @@
     var r = $("gRoute").value;
     return r === "only_on_device" || (r === "prefer_on_device" && H.state.nano === "ready");
   }
+  /* Requests not yet answered; the send button waits for all of them. */
+  var inFlight = 0;
   function sendLabel() {
     var b = $("ghostSendBtn");
     if (!b) return;
@@ -63,7 +65,8 @@
     $("gSendHint").textContent = r === "only_on_device" && H.state.nano !== "ready"
       ? "Gemini Nano is not ready here, so this route cannot answer. The rules above still stand."
       : dev ? "Nothing leaves this device on this route." : "Only the right-hand column leaves, through App Check.";
-    b.disabled = !prepared || !prepared.count || (r === "only_on_device" && H.state.nano !== "ready");
+    b.disabled = demo.on || inFlight > 0 || !prepared || !prepared.count || (r === "only_on_device" && H.state.nano !== "ready");
+    if (inFlight > 0) b.textContent = "Working…";
   }
 
   function renderLocal(p) {
@@ -151,7 +154,7 @@
       "between a quarter and four times, never shown or sent), plus a little noise per category. Multiplying everything by one number keeps every " +
       "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here.";
     var gap = you != null && gem != null ? Math.abs(Math.round(you * 100) - Math.round(gem * 100)) : 0;
-    $("gWhyNoise").textContent = gap ? gap + " point" + (gap === 1 ? "" : "s") + " apart: that is the small per-line noise, added so a known price can't reveal the secret factor." : "";
+    $("gWhyNoise").textContent = gap ? gap + " point" + (gap === 1 ? "" : "s") + " apart: that is the small per-category noise, added so a known price can't reveal the secret factor." : "";
     $("gWhyNoise").hidden = !gap;
     $("gWhy").hidden = you == null;
   }
@@ -180,8 +183,14 @@
 
   /* One send. Returns {r} with the answer, or {err} - never throws. */
   async function trySend(event) {
-    try { return { r: await H.ghost.sendFromClick(event, $("gRoute").value) }; }
+    inFlight++;
+    try {
+      var asked = H.ghost.sendFromClick(event, $("gRoute").value);
+      sendLabel();
+      return { r: await asked };
+    }
     catch (e) { return { err: e }; }
+    finally { inFlight--; sendLabel(); }
   }
   /* One plain reason a person can act on; the raw error goes under "Technical details". */
   function plainReason(e) {
@@ -193,7 +202,7 @@
     if (/app.?check/i.test(s)) return "App Check didn't let this browser through, so Gemini refused the request.";
     if (/timeout/i.test(s)) return "Gemini didn't answer in time (timeout).";
     if ((typeof navigator !== "undefined" && navigator.onLine === false) || /failed to fetch|network|internet|offline|ERR_/i.test(s)) return "There's no internet connection right now.";
-    if (/quota|429|RESOURCE_EXHAUSTED|rate/i.test(s)) return "Gemini's free usage limit is reached for now; try again later.";
+    if (/quota|429|RESOURCE_EXHAUSTED|\brate\b|rate.?limit/i.test(s)) return "Gemini's free usage limit is reached for now; try again later.";
     if (/refused|blocked|private_value/i.test(s)) return String(e.message).split("\n")[0];
     return "Gemini returned an error.";
   }
@@ -209,13 +218,15 @@
   function clearSendError() { msg("gSendMsg", ""); $("gSendErrBox").hidden = true; }
 
   async function send(event) {
-    var b = $("ghostSendBtn");
     clearSendError();
-    b.disabled = true;
-    var before = b.textContent; b.textContent = "Working…";
+    var asked = prepared;
     var out = await trySend(event);
+    /* An answer (or error) about text that has since been replaced is not shown. */
+    if (prepared !== asked) {
+      if (!demo.on) msg("gSendMsg", "The text changed while Gemini was working, so that result was not shown. Send again for these figures.");
+      return;
+    }
     if (out.r) renderAnswer(out.r); else showSendError(out.err);
-    b.textContent = before; sendLabel();
   }
 
   var reduced = function () { return matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -243,6 +254,7 @@
     renderBody(r);
     lastRecordable = !!r.recordable;
     $("gSaveRow").hidden = !r.recordable;
+    $("gSaveRec").textContent = "Save this answer as the demo recording";
     if (!r.ok) { msg("gSendMsg", "The model answered but not in the JSON shape asked for, so nothing was restored. The rules' figures above stand.", true); show("gAnswer", true); return; }
     var x = r.restored;
     /* A model figure that is not one of the rules' exact figures is marked
@@ -358,11 +370,26 @@
     return tr;
   }
 
+  /* Stop works while a model is still being waited for; the late result is ignored. */
+  function unlessStopped(promise) {
+    return new Promise(function (resolve, reject) {
+      var t = setInterval(function () { if (demo.stop) { clearInterval(t); reject(new Error("stopped")); } }, 50);
+      promise.then(function (v) { clearInterval(t); resolve(v); }, function (e) { clearInterval(t); reject(e); });
+    });
+  }
+  /* The demo owns the page while it plays: its inputs wait. */
+  function lockInputs(on) {
+    ["gRoute", "gSampleSms", "gSampleBudget", "gRead"].forEach(function (id) { $(id).disabled = on; });
+    $("gInput").readOnly = on;
+    sendLabel();
+  }
+
   async function runDemo(event) {
     if (demo.on) return;
     demo.on = true; demo.stop = false;
     var btn = $("ghostDemoBtn");
     btn.disabled = true;
+    lockInputs(true);
     document.body.classList.add("demo-on");
     $("gCap").hidden = false;
     try {
@@ -400,8 +427,9 @@
 
       /* 5. Send, or replay a recording */
       scrollTo($("ghostSendBtn"), "center");
-      caption(5, "Sending only the disguised lines to <em>Gemini</em>…");
-      var out = await trySend(event);
+      caption(5, willRunOnDevice() ? "Giving only the disguised lines to <b>Gemini Nano on this device</b>…"
+        : "Sending only the disguised lines to <em>Gemini</em>…");
+      var out = await unlessStopped(trySend(event));
       if (demo.stop) throw new Error("stopped");
       if (out.r && out.r.ok) {
         renderAnswer(out.r, { noScroll: true });
@@ -425,12 +453,12 @@
       /* 6. Back in real rupees + the receipt */
       if (!$("gAnswer").hidden) {
         scrollTo($("gAnswer"));
-        caption(6, "Back <b>on this device</b>: divided by the secret number, names put back. Tips in real rupees.");
+        caption(6, "Back <b>on this device</b>: divided by the secret number. Tips in real rupees.");
         await wait(6500);
         if (!$("gBodyBox").hidden) {
           $("gBodyBox").open = true;
           scrollTo($("gBodyBox"), "start");
-          caption(6, "The privacy receipt: the request <em>Gemini</em> received. Stand-ins and scaled numbers only, no real name or amount.");
+          caption(6, "The privacy receipt: the request <em>Gemini</em> received. Category totals in scaled numbers only, no name or real amount.");
           await wait(7000);
         }
       }
@@ -444,10 +472,13 @@
       document.body.classList.remove("demo-on");
       btn.disabled = false;
       demo.on = false;
+      lockInputs(false);
     }
   }
 
   function start(api) {
+    clearTimeout(bootTimer);
+    if (bootWarned) msg("gReadMsg", "");
     H = api;
     var r = H.getMode();
     $("gRoute").value = r === "prefer_in_cloud" || r === "only_on_device" ? r : "prefer_on_device";
@@ -474,6 +505,14 @@
     setInterval(status, 2000);
   }
 
+  /* If the main script never arrives, say so instead of leaving dead buttons. */
+  var bootTimer = 0, bootWarned = false;
   if (window.AionHybrid) start(window.AionHybrid);
-  else window.AionHybridReady.then(start);
+  else {
+    bootTimer = setTimeout(function () {
+      bootWarned = true;
+      msg("gReadMsg", "The app has not finished loading, so the buttons do not work yet. If this stays, check your connection and reload the page.", true);
+    }, 8000);
+    window.AionHybridReady.then(start);
+  }
 })();

@@ -722,6 +722,9 @@ async function plannerLocalCall(prompt, jsonSchema, opts) {
  * answers - Gemini Nano here or cloud Gemini - gets the scaled text, so a cloud
  * fallback never sees real rupees or names. k lives in this closure only. */
 const ghostSession = ghostMath.createSession();
+/* The sample has its own secret number: a saved demo recording holds it, and it must
+ * never be the one that hides anyone's real figures. */
+const ghostSampleSession = ghostMath.createSession();
 let ghostPrepared = null;
 
 function ghostSchema() {
@@ -742,14 +745,15 @@ async function ghostPrepare(text) {
   /* The same figures, minus the fixed-price items that never leave: what the
    * model's maths is checked against (it never saw the others). */
   const sentSummary = ghostMath.summarize(ghostMath.splitWithheld(parsed.entries).sent);
-  const masked = ghostSession.mask(parsed.entries);
-  egress.setPrivate("ghost_party", ghostSession.realNames());
+  /* The bundled sample (invented data) is the only input a demo recording may be made from or replayed for. */
+  const isSample = String(text).replace(/\r/g, "").trim() === SAMPLE_SMS.trim();
+  const session = isSample ? ghostSampleSession : ghostSession;
+  const masked = session.mask(parsed.entries);
+  egress.setPrivate("ghost_party", Array.from(new Set(ghostSession.realNames().concat(ghostSampleSession.realNames()))));
   const disclosure = parsed.entries.length
     ? await egress.createDisclosure({ purpose: "ghost_math", payload: ghostMath.buildPayload(masked.lines) }) : null;
   const outgoing = disclosure ? egress.serialize(disclosure) : "";
-  /* The bundled sample (invented data) is the only input a demo recording may be made from or replayed for. */
-  const isSample = String(text).replace(/\r/g, "").trim() === SAMPLE_SMS.trim();
-  ghostPrepared = { entries: parsed.entries, summary, sentSummary, disclosure, isSample };
+  ghostPrepared = { entries: parsed.entries, summary, sentSummary, disclosure, isSample, session };
   return {
     count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
     withheld: masked.withheld.length,
@@ -844,7 +848,7 @@ async function ghostSend(modeKey) {
       const latencyMs = Math.round(performance.now() - t0);
       const obs = egress.observation(d.requestId, { withBodies: true });
       const bodyLeak = ghostMath.leakCheck((obs.texts || []).join("\n"), p.entries);
-      const restored = ghostSession.restore(json, ghostExact(p));
+      const restored = p.session.restore(json, ghostExact(p));
       const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
       const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
       restored.tips = picked.tips;
@@ -854,7 +858,7 @@ async function ghostSend(modeKey) {
       /* A real cloud answer for the bundled sample can be kept as the demo recording. */
       if (isCloud && json && p.isSample) {
         ghostLastRecording = { schema: ghostMath.RECORDING_SCHEMA, model: cloudModel, capturedAt: new Date().toISOString(), latencyMs,
-          k: 1 / ghostSession.unscale(1), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
+          k: 1 / p.session.unscale(1), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
           requestBody: body.slice(0, 60000), response: json,
           note: "A real Gemini answer for the bundled sample (invented data), captured in Ghost-Math demo mode. k is stored only because the data is the sample." };
       }

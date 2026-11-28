@@ -98,9 +98,9 @@
   @media (max-width:640px) {
     .lens table, .lens tbody, .lens tr, .lens td { display:block; width:100%; }
     .lens thead, .lens colgroup { display:none; }
-    .lens tbody tr { display:grid; grid-template-columns:1fr auto; border-bottom:1px solid var(--hair-2); }
+    .lens tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; border-bottom:1px solid var(--hair-2); }
     .lens tr:last-child { border-bottom:0; }
-    .lens td { border-bottom:0; padding:8px 14px; }
+    .lens td { width:auto; min-width:0; border-bottom:0; padding:8px 14px; }
     .lens td.gap { display:none; }
     .lens td.you::before, .lens td.gem::before { display:block; font:500 10px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px; }
     .lens td.you::before { content:"You see"; color:var(--cold); }

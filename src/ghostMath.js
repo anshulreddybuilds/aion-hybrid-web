@@ -191,18 +191,30 @@ const MAYBE_INCOME = /\b(allowances?|pension|wages?|dividends?|commission|incent
  * a/c"): the direction may be wrong, so it stays. "Salary account" only names the account. */
 const PAY_WORD = /\b(salary(?!\s+(?:a\/c|acct|account))|salery|payroll|stipend|pension|refund(?:ed|s)?|reversed|reversal|cash ?back|charge ?back|money back)\b|वेतन|सैलरी|तनख्वाह/i;
 
+/* Money sent TO the reader ("Rahul sent you Rs 500", "transferred to your account"):
+ * read as a debit because of the verb, but it may well be income, so it stays. */
+const TO_YOU = /\b(?:sent|paid|transferred)\s+(?:to\s+)?you\b|\b(?:sent|paid|transferred)\b.{0,80}?\bto\s+(?:your|ur)\s+(?:[a-z]+\s+){0,2}?(?:a\/c|ac\b|account|acct|upi|wallet|bank)/i;
+
+/* "transferred to account XX4821 by ACME": nothing says whose account paid, so it
+ * may be money arriving. */
+const TO_ACCOUNT = /\b(?:sent|paid|transferred)\b.{0,80}?\bto\s+(?:the\s+)?(?:a\/c|ac\b|acct\b|account)/i;
+const OWN_DEBIT = /\bdebited\b|\bfrom\s+(?:(?:your|ur|my)\b|(?:[a-z]+\s+){0,3}?(?:a\/c|ac\b|acct\b|account|bank\b))/i;
+
 /* Only a spend we can recognise may leave. A bank alert is clearly a debit; a typed
  * line is only known by its words, so an unrecognised one could be income. */
 function mayBeIncome(e, line) {
   if (e.direction !== "debit") return false;
-  if (PAY_WORD.test(line)) return true;
+  if (PAY_WORD.test(line) || TO_YOU.test(line)) return true;
+  if (TO_ACCOUNT.test(line) && !OWN_DEBIT.test(line)) return true;
   if (e.source === "sms" && SMS_HINT.test(line)) return false;
   return e.category === "other" || e.category === "transfers" || MAYBE_INCOME.test(line);
 }
 
 function parseBudgetLine(line) {
   /* "Refund: -500" is a negative figure: not a spend, so it is not guessed at. */
-  if (/(?:^|[:=\s])[-−]\s*(?:rs\.?|inr|₹)?\s*\d/i.test(line.replace(/^\s*[-*•]\s+/, ""))) return null;
+  /* The minus must touch the figure or follow ":" / "="; a spaced dash is only a
+   * separator ("Groceries - Rs. 5,000"). */
+  if (/(?:(?:^|\s)[-−]|[:=]\s*[-−]\s*)(?:(?:rs\.?|inr|₹)\s*)?\d/i.test(line.replace(/^\s*[-*•]\s+/, ""))) return null;
   const m = line.match(BUDGET_RE);
   if (!m) return null;
   const amount = toNumber(m[2], m[3]);
@@ -241,7 +253,7 @@ export function parseInput(text) {
     const e = (SMS_HINT.test(line) ? parseSmsLine(line) : null) || parseBudgetLine(line) || parseSmsLine(line);
     if (!e) skipped.push(line.slice(0, 80));
     else if (entries.length >= MAX_ENTRIES) overLimit++;
-    else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line) }, e));
+    else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line), fixedPrice: namesPlan(e, line) }, e));
   });
   return { entries, skipped, ignored, duplicates, overLimit };
 }
@@ -350,11 +362,20 @@ export const KNOWN_PRICE_RE = /\b(netflix|spotify|prime|hotstar|jiohotstar|disne
  * Only longer, distinctive names: a false match just keeps a line on the device. */
 export const KNOWN_PRICE_JOINED_RE = /(netflix|spotify|hotstar|youtube|icloud|googleone|zee5|sonyliv|jiocinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|microsoft365|office365|playstation|tataplay|dishtv|airtel|vodafone|bsnl|recharge|prepaid|postpaid|mobile|phone|broadband|wifi|internet|fiber|fibre|datapack)/i;
 
+/* The payee is not always readable ("debited ... for Airtel recharge"), so a bank
+ * alert is searched whole for the distinctive names and plan words. Words that sit in
+ * bank boilerplate ("mobile banking", "call our phone line") are not in this list. */
+const PLAN_IN_ALERT_RE = /\b(netflix|spotify|prime video|amazon prime|hotstar|jiohotstar|youtube|icloud|apple (?:music|tv|one)|google ?one|zee5|sony ?liv|jio ?cinema|mx ?player|audible|kindle|linkedin|chatgpt|openai|canva|microsoft 365|office 365|xbox|playstation|tata ?play|dish ?tv|d2h|airtel|jio|vodafone|bsnl|recharge[ds]?|prepaid|postpaid|dth|broadband|data pack|(?:mobile|phone|internet|wi-?fi) (?:bill|plan))\b/i;
+function namesPlan(e, line) {
+  /* A payments bank named after a phone company says nothing about what was bought. */
+  return e.source === "sms" && PLAN_IN_ALERT_RE.test(line.replace(/\b(?:airtel|jio) payments? bank\b/gi, " "));
+}
+
 /** True for an entry that must never leave the device, even inside a total. */
 export function isKnownPrice(e) {
   if (!e) return false;
   const party = String(e.party || "");
-  return e.category === "subscriptions" || KNOWN_PRICE_RE.test(party) ||
+  return !!e.fixedPrice || e.category === "subscriptions" || KNOWN_PRICE_RE.test(party) ||
     KNOWN_PRICE_JOINED_RE.test(party.replace(/[^a-z0-9]+/gi, ""));
 }
 

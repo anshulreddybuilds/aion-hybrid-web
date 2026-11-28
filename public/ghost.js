@@ -185,7 +185,9 @@
   async function trySend(event) {
     inFlight++;
     try {
-      var asked = H.ghost.sendFromClick(event, $("gRoute").value);
+      /* If the button said "on this device", that is what the click means, even if Nano's state has changed since. */
+      var promised = $("ghostSendBtn").classList.contains("device");
+      var asked = H.ghost.sendFromClick(event, promised ? "only_on_device" : $("gRoute").value);
       sendLabel();
       return { r: await asked };
     }
@@ -208,7 +210,8 @@
   }
   function sendError(e) {
     var kept = e && e.approvalKept ? " Your approval is kept; press the button to try again." : "";
-    return "No model answer: " + plainReason(e) + kept + " The rules' figures above are complete without it.";
+    var gone = e && e.bodyObserved ? " The disguised text had already left for the cloud." : "";
+    return "No model answer: " + plainReason(e) + gone + kept + " The rules' figures above are complete without it.";
   }
   function showSendError(e) {
     msg("gSendMsg", sendError(e), true);
@@ -249,7 +252,10 @@
       who.textContent = (cloud ? "Answered by cloud Gemini (" + r.model + ")" : "Answered by Gemini Nano on this device") +
         (r.sourceVerified ? "" : " (reported by route, not by the SDK)") + " · " + (r.latencyMs / 1000).toFixed(1) + " s" +
         (cloud ? " · disguised text seen leaving: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
-          " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked" : " · nothing was sent");
+          " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
+          : r.evidence.bodyObserved ? " · the disguised text was sent to the cloud first (" + r.evidence.observedChars.toLocaleString("en-IN") +
+            " characters), then Nano answered · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
+          : " · nothing was sent");
     }
     renderBody(r);
     lastRecordable = !!r.recordable;

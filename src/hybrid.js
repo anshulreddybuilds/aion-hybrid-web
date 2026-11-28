@@ -802,7 +802,9 @@ async function ghostSend(modeKey) {
   const p = ghostPrepared;
   if (!p || !p.disclosure) throw refused("ghost_nothing", "there is nothing prepared to send.");
   if (!ai) throw new Error("Firebase AI Logic is not initialised.");
-  const route = GHOST_ROUTES[modeKey] ? modeKey : state.mode;
+  const picked = GHOST_ROUTES[modeKey] ? modeKey : state.mode;
+  /* With Nano ready the screen promises that nothing leaves, so this send gets no cloud fallback. */
+  const route = picked === "prefer_on_device" && state.nano === "ready" ? "only_on_device" : picked;
   if (route === "only_on_device" && state.nano !== "ready") {
     const e = new Error("Gemini Nano is not ready in this browser, so nothing ran. The rules' figures and tips above are still yours.");
     e.code = "nano_unavailable"; throw e;
@@ -830,7 +832,8 @@ async function ghostSend(modeKey) {
       const model = getGenerativeModel(ai, {
         mode: MODES[route],
         inCloudParams: { model: cloudModel, generationConfig: { responseMimeType: "application/json", responseSchema: ghostSchema() } },
-        onDeviceParams: { promptOptions: { responseConstraint: ghostMath.RESPONSE_JSON_SCHEMA } },
+        /* Ask for Nano with the same text-only options checkNano() used to call it ready. */
+        onDeviceParams: { createOptions: NANO_OPTS, promptOptions: { responseConstraint: ghostMath.RESPONSE_JSON_SCHEMA } },
       });
       const stop = new Promise((_, reject) => { timer = setTimeout(() => {
         try { if (controller) controller.abort(); } catch (e) { /* ignore */ }
@@ -862,10 +865,12 @@ async function ghostSend(modeKey) {
           requestBody: body.slice(0, 60000), response: json,
           note: "A real Gemini answer for the bundled sample (invented data), captured in Ghost-Math demo mode. k is stored only because the data is the sample." };
       }
+      /* Nano can answer after a cloud attempt already carried the text away. */
+      const left = isCloud || obs.bodyObserved;
       const receipt = telemetry.recordReceipt({
         route: isCloud ? "cloud-ghost-math" : "on-device-nano", status: json ? "completed" : "failed",
         model: isCloud ? cloudModel : "Gemini Nano", requestedMode: route, latencyMs, approvalState: "approved",
-        egress: isCloud ? { tier: contracts.DISCLOSURE_TIERS.APPROVED_CLOUD, purpose: "ghost_math", digest: d.contentDigest,
+        egress: left ? { tier: contracts.DISCLOSURE_TIERS.APPROVED_CLOUD, purpose: "ghost_math", digest: d.contentDigest,
           bytes: text.length, attemptedChars: obs.attemptedChars, observedChars: obs.observedChars, bodyObserved: obs.bodyObserved,
           fields: ["instructions", "entries"], privateValueHits: bodyLeak.nameHits.length } : { tier: contracts.DISCLOSURE_TIERS.LOCAL_ONLY },
         errorCode: json ? null : "bad_json",
@@ -888,12 +893,17 @@ async function ghostSend(modeKey) {
       if (!modelProblem || i === candidates.length - 1) {
         const err = new Error(attempts.join("\n"));
         err.code = (e && e.code) || "error";
+        /* Read what actually left before the approval is released. */
+        const obs = egress.observation(d.requestId);
+        const local = expected === SOURCE.on_device && !obs.bodyObserved;
+        err.bodyObserved = !!obs.bodyObserved;
         err.approvalKept = keepApproval(d, err.code);
-        try { telemetry.recordReceipt({ route: expected === SOURCE.on_device ? "on-device-nano" : "cloud-ghost-math",
-          status: err.code === "timeout" ? "timed_out" : "failed", model: expected === SOURCE.on_device ? "Gemini Nano" : cloudModel,
+        try { telemetry.recordReceipt({ route: local ? "on-device-nano" : "cloud-ghost-math",
+          status: err.code === "timeout" ? "timed_out" : "failed", model: local ? "Gemini Nano" : cloudModel,
           requestedMode: route, latencyMs: Math.round(performance.now() - t0), approvalState: "approved", errorCode: String(err.code),
-          egress: expected === SOURCE.on_device ? { tier: contracts.DISCLOSURE_TIERS.LOCAL_ONLY }
-            : { tier: contracts.DISCLOSURE_TIERS.APPROVED_CLOUD, purpose: "ghost_math", digest: d.contentDigest, bytes: text.length } }); } catch (x) { /* best effort */ }
+          egress: local ? { tier: contracts.DISCLOSURE_TIERS.LOCAL_ONLY }
+            : { tier: contracts.DISCLOSURE_TIERS.APPROVED_CLOUD, purpose: "ghost_math", digest: d.contentDigest, bytes: text.length,
+              attemptedChars: obs.attemptedChars, observedChars: obs.observedChars, bodyObserved: obs.bodyObserved } }); } catch (x) { /* best effort */ }
         throw err;
       }
     }

@@ -40,9 +40,9 @@ FAKE_NANO = r"""
 window.__nanoAvail = 'unavailable';
 window.__nanoCalls = 0;
 window.LanguageModel = {
-  availability: async () => window.__nanoAvail,
+  availability: async (o) => (window.__nanoTextOnly && JSON.stringify(o || {}).includes('image')) ? 'unavailable' : window.__nanoAvail,
   create: async () => ({
-    prompt: async (m) => { window.__nanoCalls++; const s = JSON.stringify(m);
+    prompt: async (m) => { window.__nanoCalls++; if (window.__nanoFail) throw new Error('nano broke'); const s = JSON.stringify(m);
       const re = /debit \| ([a-z]+) \| (\d+)/g; let x, inc = 0, sp = 0, h = 0, by = {};
       while ((x = re.exec(s))) { const a = +x[2]; if (x[1] !== 'savings') { sp += a; by[x[1]] = (by[x[1]] || 0) + a; if (x[1] === 'rent' || x[1] === 'emi') h += a; } }
       return JSON.stringify({ income: inc, spend: sp, breakdown: Object.keys(by).map((c) => ({ category: c, amount: by[c] })),
@@ -304,6 +304,45 @@ with sync_playwright() as p:
     ok("device: budget labels with a name are hidden ('Rent to Mr Sharma')", "Sharma" not in pg.text_content("#gOut"))
     ok("no page errors (device)", not errs, errs)
     ctx.close()
+
+    # ---------- J1-J4: what the screen and receipt say about where the text went ----------
+    def nano_page(route_value, mode="ok", text_only=False):
+        cloud["mode"] = mode
+        ctx, pg, errs = ctx_page()
+        pg.evaluate("t => { window.__nanoTextOnly = t; window.__nanoAvail = 'available' }", text_only)
+        pg.wait_for_function("AionHybrid.state.nano === 'ready'", timeout=10000)
+        pg.select_option("#gRoute", route_value)
+        pg.click("#gSampleBudget"); pg.wait_for_selector("#gReceiptStep:not([hidden])")
+        return ctx, pg, errs
+
+    ctx, pg, errs = nano_page("prefer_on_device", text_only=True)
+    n0 = len(cloud["bodies"]); pg.click("#ghostSendBtn"); pg.wait_for_selector("#gAnswer:not([hidden])", timeout=20000)
+    ok("J1: Nano ready for text only still answers on device, no cloud body",
+       len(cloud["bodies"]) == n0 and "nothing was sent" in pg.text_content("#gWho"), pg.text_content("#gWho"))
+    ok("J1: no page errors", not errs, errs); ctx.close()
+
+    ctx, pg, errs = nano_page("prefer_in_cloud", mode="500")
+    n0 = len(cloud["bodies"]); pg.click("#ghostSendBtn"); pg.wait_for_selector("#gAnswer:not([hidden])", timeout=20000)
+    who = pg.text_content("#gWho"); shown = pg.text_content("#gRecorded") + who
+    ok("J2: cloud failed then Nano answered: says it was sent first",
+       len(cloud["bodies"]) > n0 and "sent to the cloud first" in who and "nothing was sent" not in shown, shown)
+    ok("J2: no page errors", not errs, errs); ctx.close()
+
+    ctx, pg, errs = nano_page("prefer_on_device")
+    pg.evaluate("window.__nanoFail = true")
+    n0 = len(cloud["bodies"]); pg.click("#ghostSendBtn"); pg.wait_for_selector("#gSendErrBox:not([hidden])", timeout=20000)
+    pg.wait_for_timeout(500)
+    ok("J3: Nano failing on a device send never falls to the cloud",
+       len(cloud["bodies"]) == n0 and "left for the cloud" not in pg.text_content("#gSendErr"), pg.text_content("#gSendErr"))
+    ok("J3: no page errors", not errs, errs); ctx.close()
+
+    ctx, pg, errs = nano_page("prefer_on_device")
+    ok("J4: button promised the device", "on this device" in pg.text_content("#ghostSendBtn"))
+    pg.evaluate("window.__nanoAvail = 'unavailable'")
+    n0 = len(cloud["bodies"]); pg.click("#ghostSendBtn"); pg.wait_for_timeout(4000)
+    ok("J4: stale Nano state sends nothing to the cloud", len(cloud["bodies"]) == n0)
+    ok("J4: no page errors", not errs, errs); ctx.close()
+    cloud["mode"] = "ok"
 
     # ---------- phone width ----------
     ctx, pg, errs = ctx_page(viewport={"width": 390, "height": 844})

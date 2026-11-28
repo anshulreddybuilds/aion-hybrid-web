@@ -1,20 +1,32 @@
-# Start here (updated 28 Nov 2026, end of session 1 of the tools + jobs run)
-- **Branch:** `ghost-math`, never pushed. The leak fix and `CLAUDE.md` are committed as `ea14c98` (session 2). Next: job 3, then job 4.
-- **Job 1: the 5 tools. All added, none failed:**
-  1. `~/.claude/settings.json` env: `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70`, `BASH_MAX_OUTPUT_LENGTH=15000`. Done.
-  2. `ccusage@20.1.2` installed globally, telemetry disabled (`~/.config/ccusage/telemetry.json` → enabled:false), statusLine `ccusage statusline` added. Done.
-  3. rtk 1.2.1 via winget (full path: `%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe`; Git Bash has no `winget` on PATH). `rtk init -g --auto-patch` added the Bash PreToolUse hook, `~/.claude/RTK.md` and `@RTK.md` in the global CLAUDE.md. Telemetry disabled. `rtk gain` shows the savings dashboard. Done. rtk lives in `%LOCALAPPDATA%\Microsoft\WinGet\Links`, so a Git Bash shell started before the install needs that folder added to PATH.
-  4. Firebase plugin: `firebase@firebase` installed in Claude (user scope) and in Codex (1.2.0). The skills include `firebase-ai-logic-basics`. Done.
-  5. `chrome-devtools` MCP (user scope, `npx -y chrome-devtools-mcp@1.14.0 --autoConnect --no-usage-statistics`). `claude mcp list` shows it Connected without `cmd /c`. Chrome remote debugging is still off (Anshul switches it on later). Done.
-  - **`DO_NOT_TRACK=1` is already set as a Windows User environment variable.** Leave it as it is (Anshul's call). It is probably why `/remote-control` says it isn't available.
-  - `CLAUDE.md` "Session rules" is written (repo root, uncommitted).
-  - Tools available: Gemini CLI **is installed** (`/c/Users/sneha/AppData/Roaming/npm/gemini`), so job 4 uses it. Cursor agent: `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`. Codex: `codex-cli 0.169.0`.
-- **Job 2: done, commit `ea14c98`** (Codex passed on round 4). All suites passed: ghost 122, ghost_edge 43, engine 89, live_engine 277, quotes 101, send 18, ui_border_smoke 97/97, headless_smoke 198/198, GHOST SMOKE 82, GHOST ATTACK 49. Run the Python suites with `PYTHONIOENCODING=utf-8`.
-  - The `headless_smoke` timeout was a test fault: an unmocked cloud send. **Its first run sent real requests to Google** (App Check debug-token exchange and Vertex, both 403; the web API key showed in console URLs). All 4 browser suites now block outside DNS.
-  - **Open (minor):** the dashboard stays busy while a cloud call hangs. A known exact category total, or an unlisted public price forming a whole total, reveals k to about 1.5% (disclosed limit).
-- **Speed rule (Anshul, mid-run):** jobs 3 and 4 work in batches: confirm every finding first, fix all together, run every suite once, one Codex review per batch (a second only for a real bug), commit locally after each batch.
+# Start here (updated 29 Nov 2026)
+- **Branch:** `ghost-math`, never pushed. Same limits: no push, no merge to main, no live deploy; only the `ghost-math` preview channel may be redeployed.
+- **Live on the preview now:** commit `68ccb55` (savings fix). See "29 Nov: round 1" below.
+- **Now (Anshul's order):** J1, J2, J3 (J4 falls out of J1), all suites, Codex review, commit, redeploy the preview.
+- **Deferred after that:** demo must not end on a raw App Check error + recorded-answer fallback; J5-J12; scorecard items 3-10.
+- **Done, don't redo:** the 5 tool installs, job 2 (`ea14c98`), job 3 (`5eb53ed`), the job-4 contest (findings below), round 1.
+- Tools: rtk (`%LOCALAPPDATA%\Microsoft\WinGet\Links`), Codex `codex exec -s read-only`, Cursor `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`. `DO_NOT_TRACK=1` stays (Anshul's call). Run Python suites with `PYTHONIOENCODING=utf-8`.
+- **Incident:** job 2's first `headless_smoke` run sent real requests to Google (App Check debug exchange and Vertex, both 403; web API key showed in console URLs). All 4 browser suites now block outside DNS.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
-- **Don't redo:** the tool installs above; job 2; rounds 1–4 below.
+
+## 29 Nov: round 1 (savings leak), deployed to the preview
+- Commit `68ccb55`: savings-named debits (SIP, MF, PPF, NPS, RD/FD, brokers, etc.) are never sent, even when the alert reads like an EMI or bill. The last small APY/school-fee fix was not re-reviewed by Codex.
+- Suites: engine 89/0, ghost 122/0, ghost_edge 71/0, live_engine 277/0, quotes 101/0, send 18/0, attack 49/0, ghost smoke 94/0, headless 198/198 (one 15 s timeout flake, passed on rerun), ui_border 97/97.
+- Deploy: `firebase hosting:channel:deploy ghost-math --expires 7d` -> https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app, **expires 6 Dec 03:54** (judging ends 16 Dec). Warning: channel domain not added to Firebase Auth.
+- Checked on the preview (headless): no savings, income or salary lines in the payload; adding savings and salary lines leaves it identical; Play the demo runs with no page errors.
+- By design: the exact sample text uses its own secret factor, so editing the sample changes every figure.
+- **Still wrong on the preview:** headless demo fails App Check (expected there), shows the raw 401 error text, no recorded answer is bundled (404), and still ends on the success caption.
+
+## 29 Nov: job-4 findings (open until marked fixed)
+- J1 High: label says nothing leaves, default route sends to cloud (availability checked without image options). J4 Medium: same from stale Nano state.
+- J2 High: cloud fails, Nano answers: screen and receipt say nothing was sent. J3 High: on-device falls to cloud which fails: receipt says local only, 0 bytes.
+- J5 impossible savings tips; J6 phishing text/URL in a tip; J7 "Dr X credited Rs N to your a/c" sent as spend; J8 payee named "category totals" blocks sends; J9 "551rs", "2k", "Rs 1.5 lakh" mishandled; J10 `{}` shown as an answer, huge numbers render badly; J11 no on-device offer after cloud timeout; J12 any text accepted as category total. Unscored: bank "Cr" read as crore.
+- Cursor, unconfirmed: Stop leaves Send aimed at old data; Play demo during a send hijacks it; non-JSON answer shown as "Gemini answered"; Send not tied to current text.
+- Contest score: Claude 28, Gemini lane (Codex stand-in) 3, Codex 1. Scripts: `%TEMP%\ghost-job4\`; job-3 notes `%TEMP%\ghost-job3-notes.md`.
+
+## Open from job 3
+- "transferred to account XX from ACME Bank" still sent. Skipped input formats ("25000/-", "INR" suffix, "1.2L", Devanagari digits), 1e20 accepted. k is recoverable from a known exact category total (disclosed). Dashboard busy while a cloud call hangs.
+- Owner: preview expiry vs judging; Firebase web key in source vs the "no production API keys" rule; save-recording button visible to judges.
+- Submission: video and live link TODO; Nano never run for real; repo/license/eligibility unverified; push is due before 30 Nov 2:00 PM PT (Anshul only).
 
 ## What's left (copied in full from Anshul's message 2)
 JOB 2: save the Netflix-line leak fix (already written, its suites passed): run the old dashboard browser suite and get Codex's re-review of the income part; if both pass, commit locally.
@@ -27,7 +39,7 @@ Update HANDOFF.md before you stop. Final message, result first: tools added or f
 # Ghost-Math: Round 1 handoff (28 Nov 2026)
 
 Branch: `ghost-math` (not merged to main, not deployed live).
-Preview (expires 5 Dec 2026): **https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/** (Ghost-Math is the home page from the 29 Nov commit; the old /ghost address redirects there once deployed)
+Preview (expires 6 Dec 2026): **https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/** (Ghost-Math is the home page from the 29 Nov commit; the old /ghost address redirects there once deployed)
 
 ## What it is, in one line
 You paste bank/UPI SMS alerts or a monthly budget. Code on your device works out the real figures, then multiplies every rupee by a secret number (k, picked fresh for each browser tab, between 0.55 and 0.95, never shown or sent) and replaces every name with a stand-in (Person_A, Merchant_B). Only that goes to Gemini. Gemini's answer comes back as numbers, and the page divides by k and puts the real names back.

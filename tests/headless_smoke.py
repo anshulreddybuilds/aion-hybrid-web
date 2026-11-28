@@ -30,7 +30,9 @@ def ok(name, cond, extra=""):
     results.append((name, bool(cond), extra)); print(("PASS " if cond else "FAIL ")+name+(" :: "+str(extra) if extra else ""))
 
 with sync_playwright() as p:
-    b = p.chromium.launch(channel="chrome", headless=True)
+    # No test traffic leaves this machine: Chrome cannot resolve any host but the local server (routed fakes still answer).
+    b = p.chromium.launch(channel="chrome", headless=True,
+                          args=["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     ctx = b.new_context(viewport={"width":1400,"height":1000})
     ctx.add_init_script(FAKE)
     page = ctx.new_page()

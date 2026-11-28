@@ -1,10 +1,10 @@
 # Ghost-Math: a private money lens
 
-**Gemini does your money maths, and never sees your money.**
+**Gemini advises on your month without seeing your names or your real rupees.**
 
-Paste a month of Indian bank or UPI SMS alerts, or a simple budget. Plain code on your device works out where the money went: spending by category, your rent + EMI share, your savings rate. Before any AI model sees anything, the same code **multiplies every rupee by a secret number** and **swaps every name for a stand-in** (`Person_A`, `Merchant_B`). Gemini (on-device Gemini Nano first, or cloud Gemini through Firebase AI Logic) works on those disguised lines and returns its figures as JSON. The page divides them by the secret number and puts the real names back, on your device.
+Paste a month of Indian bank or UPI SMS alerts, or a simple budget. Plain code on your device works out where the money went: spending by category, your rent + EMI share, your savings rate. Before any AI model sees anything, the same code **adds your spending up into one total per category**, **multiplies each total by a secret number**, and **keeps your income, savings, unrecognised lines and fixed-price items (Netflix, Spotify, phone recharges …) on the device entirely**. Gemini (on-device Gemini Nano first, or cloud Gemini through Firebase AI Logic) gives advice on those scaled totals and returns its figures as JSON. The page divides them by the secret number, on your device.
 
-Other privacy tools blank amounts out, and then the cloud can't do any maths. Ghost-Math keeps the maths working, because **every proportion survives when every number is multiplied by the same factor**: your rent share is 43% on your numbers and 43% on Gemini's.
+**What that protects, honestly:** Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending. Spending categories and their proportions are sent (scaled), because that's what the advice needs: rent + EMI is 79% of spending on your numbers and about 79% on Gemini's. Your income, savings, savings rate and rent-to-income share stay on the device.
 
 Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server, no sign-in, nothing stored.
 
@@ -16,8 +16,8 @@ Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybu
 
 1. **Paste your month.** SMS alerts (one per line) or budget lines like `Rent: 22,000`. Hindi and Hinglish alerts are read too. One-time passwords, failed or declined payments, payment requests and card-bill confirmations are **left out, and the page says why**.
 2. **Your month, by the rules.** Plain code, no AI: spent, rent + EMI share, savings rate, a bar per category, and 1–3 tips, all in real rupees.
-3. **What you see, what Gemini gets.** One row per entry: your real name and amount on the left; across a dividing line, exactly what Gemini receives for it on the right. A short "why the maths still works" panel shows the same share worked out on both sides.
-4. **Back in real rupees.** Gemini's answer, divided back and with names restored. Every figure is checked against the rules ("agrees (0.6%)"); a figure the rules know is shown exactly, any other is marked *about*. You can open **the request Gemini actually received**, captured from the page's own network call.
+3. **What you see, what Gemini gets.** One row per spending category: your payees and real total on the left; across a dividing line, the one scaled total Gemini receives for it on the right. Money coming in, savings, unrecognised lines and fixed-price items show as *kept on this device*. A short "why the maths still works" panel shows the same share worked out on both sides.
+4. **Gemini's advice, in real rupees.** Gemini's tips, divided back into real rupees, then a small check of its maths against the rules on the same spending totals ("agrees (0.6%)"). A figure the rules know is shown exactly; any other is marked *about*. You can open **the request Gemini actually received**, captured from the page's own network call.
 
 ## How the hybrid works
 
@@ -25,8 +25,10 @@ Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybu
  your SMS / budget                    THIS DEVICE                                  |   CLOUD
  ───────────────►  parse + rules (src/ghostMath.js) ─ real ₹ figures, tips         |
                    │                                                               |
-                   ▼  disguise: amount × k (secret, 0.55–0.95, per tab, memory      |
-                      only) × a small per-line wobble; names → Person_A, Merchant_B |
+                   ▼  disguise: one total per SPENDING category × k (secret, ¼–4   |
+                      on a log scale, per tab, memory only) × a small wobble;       |
+                      no names, no counts; income, savings, unrecognised lines    |
+                      and fixed-price items stay here                               |
                    │                                                               |
                    ▼  disclosure boundary (src/egress.js, src/contracts.js):        |
                       allowlisted fields only · a real click approves · real-name   |
@@ -38,23 +40,24 @@ Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybu
         │ DEVICE               │ answers here; nothing leaves                       |
         └──────────┬───────────┘                                                   |
                    │ PREFER CLOUD (or no Nano) ──── App Check (reCAPTCHA Enterprise) ──► Gemini (gemini-3.5-flash-lite)
-                   ▼                                                               |    JSON with numbers (response schema)
-   restore: ÷ k, names back, snap to exact rules figures, check against the rules ◄──┘
+                   ▼                                                               |    advice + JSON figures (response schema)
+   restore: ÷ k, snap to exact rules figures, check against the rules  ◄─────────────┘
 ```
 
-- **One code path, two models.** `src/hybrid.js` builds a Firebase AI Logic model with `InferenceMode` (Prefer this device / Prefer cloud / This device only), a JSON `responseSchema` for the cloud and a `responseConstraint` for Nano. Either way the model receives the **same disguised text**, so a cloud fallback never sees real rupees or names. The answer is labelled from the SDK's `inferenceSource`: *Answered by Gemini Nano on this device · nothing was sent*, or *Answered by cloud Gemini (model) · request body observed: N characters · real names in it: 0 of 12*.
-- **Why a wobble as well as k:** if real amounts are round (₹450, ₹24,000) and the scaled ones were sent to the paisa, a few lines would pin down k. Each line also gets its own secret factor within ±1.5% and is sent in whole rupees. Shares still survive to within that noise, and exact figures on screen always come from the rules, never from the model.
-- **Never trusted:** the model's JSON is parsed defensively (non-numbers dropped, at most 3 tips, text shown with `textContent`). Bare or ₹-prefixed numbers it writes into a tip are divided back too. A figure snaps to a rules figure only when exactly one fits, and only to the amounts of the payee the tip names. Tips must name an action and suggest a believable partial cut.
-- **Demo mode** sends only the invented sample's disguised lines (the click on *Play the demo* approves that one send). If no model can be reached, it replays a **recorded real Gemini answer** and labels it as recorded, on screen and in the caption; with no recording, the rules' figures are the answer.
+- **One code path, two models.** `src/hybrid.js` builds a Firebase AI Logic model with `InferenceMode` (Prefer this device / Prefer cloud / This device only), a JSON `responseSchema` for the cloud and a `responseConstraint` for Nano. Either way the model receives the **same scaled spending totals**, so a cloud fallback never sees names, payment-by-payment lines, income, savings or real rupees. The answer is labelled from the SDK's `inferenceSource`: *Answered by Gemini Nano on this device · nothing was sent*, or *Answered by cloud Gemini (model) · disguised text seen leaving: N characters · real names in it: 0 of 12*.
+- **Why totals, and why income, savings and fixed-price items stay here.** A hackathon review showed that with one line per payment, a single well-known price (a ₹649 Netflix plan) divided into its scaled number recovers the secret factor to about 1.5%, and that undoes every line. A known salary does the same, and so would an income-based share sent next to scaled totals. So only spending totals leave, with no payment counts; items with public plan prices never leave, even inside a total; income and refunds never leave; savings (SIP and deposit amounts are often round numbers) stay here; and a line the rules cannot tell apart from money coming in is held back too. Tests reproduce both attacks on the old format (each works in 200 of 200 sessions) and show they fail on the new one: across 300 sessions, popular plan prices land on the true factor no more often than on a random wrong one, and a known salary never does.
+- **Why a wobble as well as k:** round real totals sent to the paisa could still help pin k down. Each total also gets its own secret factor within ±1.5% and is sent in whole rupees. Shares survive to within that noise, and exact figures on screen always come from the rules, never from the model.
+- **Never trusted:** the model's JSON is parsed defensively (non-numbers dropped, at most 3 tips, text shown with `textContent`). Bare or ₹-prefixed numbers it writes into a tip are divided back too. A figure snaps to a rules figure only when exactly one fits, and only to the total of the category the tip names. Tips must name an action and suggest a believable partial cut.
+- **Demo mode** sends only the invented sample's scaled totals (the click on *Play the demo* approves that one send). If no model can be reached, it replays a **recorded real Gemini answer** and labels it as recorded, on screen and in the caption; with no recording, the rules' figures are the answer.
 
-**What is sent, exactly** (one line per entry, nothing else apart from fixed instructions):
+**What is sent, exactly** (one line per spending category, nothing else apart from fixed instructions):
 
 ```
-T2 | debit | Person_A | rent | 16585
-T5 | debit | Merchant_C | subscriptions | 427
+debit | food | 703
+debit | rent | 20413
 ```
 
-Never sent: SMS wording, account or card numbers, UPI references, dates, balances, real names or real amounts.
+Never sent: names, payment-by-payment lines, payment counts, income or refunds, savings, unrecognised lines, SMS wording, account or card numbers, UPI references, dates, balances, fixed-price items (subscriptions, recharges), or real amounts.
 
 ## Set up and run
 
@@ -77,10 +80,10 @@ Firebase (project `aion-hybrid-ai`; use your own project for a fork):
 
 | Command | What it covers | Result |
 |---|---|---|
-| `node tests/ghost.test.mjs` | parser, rules, k range (300 real sessions), scale/restore round trips (k = 0.55…0.95 and 20 random sessions), hostile replies, snapping, partial-cut tips, no scaled amount on screen (30 sessions × 5 writing styles), the allowlist and serializer | 108/108 |
-| `node tests/ghost_edge.test.mjs` | 30 real-world edge cases (OTP, failed, refunds, crore, Hindi, Hinglish, duplicates, 200+ messages, empty input) and a **fuzz test of 400 random months**: every outgoing line is exactly `T# \| debit/credit \| Stand_In \| category \| number`, with no real name, amount, account, reference, date or Hindi text | 40/40 |
-| `python tests/ghost_smoke.py` | the page in headless Chrome: rules, the side-by-side view, sending, restoring, the check, the request body, the demo (live, recorded fallback, no recording), saving a recording | 77/77 |
-| `python tests/ghost_attack.py` | a hostile month (HTML, emoji, Hindi in names); **every request the page makes** searched for real names and amounts; nothing in browser storage or the console; cloud down / hanging / prose; Nano download and answers; keyboard + reduced motion; 320 px to tablet sizes | 48/48 |
+| `node tests/ghost.test.mjs` | parser, rules, k range (¼–4, 300 real sessions), the Netflix-price and known-salary attacks (both work on the old per-payment format, both fail on spending totals), scale/restore round trips (k = ¼…4 and 40 random sessions), hostile replies, snapping, partial-cut tips, no scaled amount on screen (30 sessions × 5 writing styles), the allowlist and serializer | 122/122 |
+| `node tests/ghost_edge.test.mjs` | 30 real-world edge cases (OTP, failed, refunds, crore, Hindi, Hinglish, duplicates, 200+ messages, empty input) and a **fuzz test of 400 random months**: every outgoing line is exactly `debit \| category \| total` (spending only: no names, no counts, no income, no savings), no fixed-price item leaves even inside a total, and no real amount, account, reference, date or Hindi text appears | 43/43 |
+| `python tests/ghost_smoke.py` | the page in headless Chrome: rules, the side-by-side view, sending, restoring, the check, the request body, the demo (live, recorded fallback, no recording), saving a recording | 82/82 |
+| `python tests/ghost_attack.py` | a hostile month (HTML, emoji, Hindi in names); **every request the page makes** searched for real names and amounts; nothing in browser storage or the console; cloud down / hanging / prose; Nano download and answers; keyboard + reduced motion; 320 px to tablet sizes | 49/49 |
 | `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 18 |
 
 In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. The mock cloud does honest maths on exactly the lines in the request body it receives.
@@ -93,8 +96,10 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 
 ## Honest limits
 
-- Ghost-Math hides **how much** money and **who** is paid, not the shape of spending: categories and proportions are sent, which is what makes the maths possible.
-- Someone who already knows one exact price in your month (say a ₹649 subscription) could estimate k to within the ±1.5% wobble. They still learn no names.
+- Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending: spending totals per category (scaled) and their proportions are sent, because that's what the advice needs.
+- A category total that happens to equal a public price could in principle be matched, but it can't be told apart from many other candidate matches (see the test above), and items recognised as fixed-price plans (see below) are never sent.
+- Someone who already knows the exact real total of a category that is sent (say your rent, if it is the only rent payment) could estimate k to within the ±1.5% wobble, and with it roughly the other totals. They still learn no names.
+- Fixed-price items are recognised by a list of known names and the subscriptions category. A public price the list doesn't recognise can still be part of a total, and if it is the whole total it gives k away the same way.
 - Model figures that aren't one of the rules' figures are approximate (*about*); the exact numbers always come from the rules.
 - The check against the rules uses a fixed margin (3.5% / 3.5 points), tuned for ordinary months. In unusual months (rent many times income) it can say "differs" on a correct answer.
 - Parsing is rule-based. Unknown SMS formats are left out and reported, never guessed.
@@ -105,7 +110,7 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 | Path | What it is |
 |---|---|
 | `public/index.html`, `public/ghost.js` | the Ghost-Math page, now the home page (the earlier quote checker moved to `public/quote.html`; old addresses redirect to `/`) (UI only; every value from input or a model is shown with `textContent`) |
-| `src/ghostMath.js` | parser, rules, disguise (k, wobble, stand-ins), restore, checks; no network, DOM, clock or `Math.random` |
+| `src/ghostMath.js` | parser, rules, disguise (category totals, k, wobble, fixed-price items kept on the device), restore, checks; no network, DOM, clock or `Math.random` |
 | `src/ghostSamples.js` | the invented sample SMS and budget |
 | `src/hybrid.js` → `public/hybrid.bundle.js` | Firebase, App Check, Firebase AI Logic routing, the Ghost-Math send and replay |
 | `src/egress.js`, `src/contracts.js`, `src/telemetry.js` | the disclosure boundary, allowlists and receipts shared with the earlier AION quote checker |

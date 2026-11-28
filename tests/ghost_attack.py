@@ -24,10 +24,11 @@ def ok(name, cond, extra=""):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name + (" :: " + str(extra)[:400] if (extra != "" and not cond) else ""))
 
-LINE = re.compile(r"(T\d+) \| (debit|credit) \| ((?:Person|Merchant|Payer|Item)_[A-Z]+) \| (\w+) \| (\d+)")
+LINE = re.compile(r"debit \| ([a-z]+) \| (\d+)(?![\d ])")
 def honest(lines):
     inc = sp = ref = hous = 0; by = {}
-    for _i, d, _w, c, a in lines:
+    for c, a in lines:
+        d = "debit"
         a = int(a)
         if d == "credit":
             if c == "refund": ref += a
@@ -37,7 +38,7 @@ def honest(lines):
             if c in ("rent", "emi"): hous += a
     sp = max(0, sp - ref)
     return {"income": inc, "spend": sp, "breakdown": [{"category": c, "amount": v} for c, v in by.items()],
-            "rent_emi_share": hous / inc if inc else (hous / sp if sp else 0), "savings_rate": (inc - sp) / inc if inc else 0,
+            "rent_emi_share": hous / sp if sp else 0, "savings_rate": 0,
             "tips": [{"text": "Cut food delivery by a third to save {amount} a month.", "amount": by.get("food", 0) / 3}]}
 
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
@@ -93,7 +94,9 @@ REAL_NAMES = ["GLOBEX", "Kavitha", "swiggy", "Arun", "bigbasket", "Zoya", "FLIPK
 REAL_NUMBERS = ["92450", "92,450", "27500", "27,500", "1234.56", "1,234.56", "4321", "4,321", "2222", "2,222", "13579", "13,579", "7731", "9911", "448811"]
 
 with sync_playwright() as p:
-    b = p.chromium.launch(channel="chrome", headless=True)
+    # No test traffic leaves this machine: Chrome cannot resolve any host but the local server (routed fakes still answer).
+    b = p.chromium.launch(channel="chrome", headless=True,
+                          args=["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     def page(**kw):
         ctx = b.new_context(**kw)
         ctx.add_init_script(FAKE_NANO)
@@ -138,7 +141,7 @@ with sync_playwright() as p:
     out = pg.text_content("#gOut")
     ok("hostile: the outgoing text has no real name", not [n for n in REAL_NAMES if n.lower() in out.lower()], [n for n in REAL_NAMES if n.lower() in out.lower()])
     ok("hostile: the outgoing text has no real amount, account or reference", not [n for n in REAL_NUMBERS if re.search(r"(?<![\d,.])" + re.escape(n) + r"(?![\d,])", out)], [n for n in REAL_NUMBERS if n in out])
-    ok("hostile: no HTML, emoji or Hindi text leaves", not re.search(r"[<>]|[ऀ-ॿ]|[\U0001F300-\U0001FAFF]", out.split("ENTRIES:")[1]))
+    ok("hostile: no HTML, emoji or Hindi text leaves", not re.search(r"[<>]|[ऀ-ॿ]|[\U0001F300-\U0001FAFF]", out.split("CATEGORY TOTALS:")[1]))
     n0 = len(cloud["bodies"])
     pg.click("#ghostSendBtn"); pg.wait_for_selector("#gAnswer:not([hidden])", timeout=20000)
     ok("hostile: one request to Gemini", len(cloud["bodies"]) == n0 + 1)
@@ -150,7 +153,7 @@ with sync_playwright() as p:
        all(h.startswith("127.0.0.1") or h in ("firebasevertexai.googleapis.com", "content-firebaseappcheck.googleapis.com", "www.google.com", "www.gstatic.com") for h in hosts), hosts)
     tips = pg.text_content("#aTips")
     ok("hostile: restored tips have real rupees and no stand-ins", "Merchant_" not in tips and "Person_" not in tips and "₹" in tips, tips)
-    ok("hostile: the check agrees on all four figures", pg.text_content("#aAgree").count("agrees") == 4, pg.text_content("#aAgree"))
+    ok("hostile: the check agrees on spending (income stays on the device)", pg.text_content("#aAgree").count("agrees") == 2, pg.text_content("#aAgree"))
     stored = pg.evaluate("""(async () => {
       const ls = Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join(' ');
       const ss = Object.keys(sessionStorage).map(k => k + '=' + sessionStorage.getItem(k)).join(' ');
@@ -199,10 +202,10 @@ with sync_playwright() as p:
     n0 = len(cloud["bodies"])
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(2000)
     ok("nano junk: reported, nothing restored, nothing sent to the cloud", "not in the JSON shape" in (pg.text_content("#gSendMsg") or "") and len(cloud["bodies"]) == n0)
-    good = pg.evaluate("""(() => { const t = document.getElementById('gOut').textContent; const re = /(T\\d+) \\| (debit|credit) \\| (\\w+) \\| (\\w+) \\| (\\d+)/g; let x, inc = 0, sp = 0, h = 0, by = {};
-      while ((x = re.exec(t))) { const a = +x[5]; if (x[2] === 'credit') inc += a; else if (x[4] !== 'savings') { sp += a; by[x[4]] = (by[x[4]] || 0) + a; if (x[4] === 'rent' || x[4] === 'emi') h += a; } }
-      return JSON.stringify({ income: inc, spend: sp, breakdown: Object.keys(by).map(c => ({ category: c, amount: by[c] })), rent_emi_share: h / inc, savings_rate: (inc - sp) / inc,
-        tips: [{ text: 'Cancel Merchant_C to save {amount} a month.', amount: by.subscriptions || 0 }] }); })()""")
+    good = pg.evaluate("""(() => { const t = document.getElementById('gOut').textContent; const re = /debit \\| ([a-z]+) \\| (\\d+)/g; let x, inc = 0, sp = 0, h = 0, by = {};
+      while ((x = re.exec(t))) { const a = +x[2]; if (x[1] !== 'savings') { sp += a; by[x[1]] = (by[x[1]] || 0) + a; if (x[1] === 'rent' || x[1] === 'emi') h += a; } }
+      return JSON.stringify({ income: inc, spend: sp, breakdown: Object.keys(by).map(c => ({ category: c, amount: by[c] })), rent_emi_share: h / sp, savings_rate: 0,
+        tips: [{ text: 'Cut shopping by a third to save {amount} a month.', amount: (by.shopping || 0) / 3 }] }); })()""")
     pg.evaluate("r => { window.__nanoReply = r; }", good)
     pg.click("#ghostSendBtn"); pg.wait_for_selector("#gAnswer:not([hidden])", timeout=20000)
     ok("nano: answered on this device, labelled so, nothing sent", "Gemini Nano on this device" in pg.text_content("#gWho") and "nothing was sent" in pg.text_content("#gWho") and len(cloud["bodies"]) == n0, pg.text_content("#gWho"))
@@ -244,6 +247,10 @@ with sync_playwright() as p:
         ok(f"size {w}x{h}: every button and the route menu is at least 44 px tall", not small, small)
         ok(f"size {w}x{h}: the caption fits on screen and covers under half of it", cap["left"] >= 0 and cap["right"] <= cap["vw"] + 1 and cap["bottom"] <= cap["vh"] + 1 and cap["h"] < cap["vh"] * 0.5, cap)
         ctx.close()
+    # every request the cloud mock ever received: each line after the heading is a spending total
+    sent = [l for body in cloud["bodies"] for l in json.loads(body)["contents"][0]["parts"][0]["text"].split("CATEGORY TOTALS:", 1)[1].split("\n") if l.strip()]
+    stray = [l for l in sent if not LINE.fullmatch(l) or LINE.fullmatch(l).group(1) in ("savings", "subscriptions", "income", "refund")]
+    ok("every request: only spending category totals follow the heading (no credit, savings or fixed-price line)", sent and not stray, stray[:3])
     b.close()
 srv.shutdown()
 fails = [n for n, c in results if not c]

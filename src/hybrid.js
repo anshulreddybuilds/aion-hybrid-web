@@ -739,6 +739,9 @@ function ghostSchema() {
 async function ghostPrepare(text) {
   const parsed = ghostMath.parseInput(text);
   const summary = ghostMath.summarize(parsed.entries);
+  /* The same figures, minus the fixed-price items that never leave: what the
+   * model's maths is checked against (it never saw the others). */
+  const sentSummary = ghostMath.summarize(ghostMath.splitWithheld(parsed.entries).sent);
   const masked = ghostSession.mask(parsed.entries);
   egress.setPrivate("ghost_party", ghostSession.realNames());
   const disclosure = parsed.entries.length
@@ -746,9 +749,10 @@ async function ghostPrepare(text) {
   const outgoing = disclosure ? egress.serialize(disclosure) : "";
   /* The bundled sample (invented data) is the only input a demo recording may be made from or replayed for. */
   const isSample = String(text).replace(/\r/g, "").trim() === SAMPLE_SMS.trim();
-  ghostPrepared = { entries: parsed.entries, summary, disclosure, isSample };
+  ghostPrepared = { entries: parsed.entries, summary, sentSummary, disclosure, isSample };
   return {
-    count: parsed.entries.length, skipped: parsed.skipped.slice(), summary,
+    count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
+    withheld: masked.withheld.length,
     ignored: parsed.ignored.map((x) => x.reason), duplicates: parsed.duplicates, overLimit: parsed.overLimit, maxEntries: ghostMath.MAX_ENTRIES,
     rows: masked.rows.map((r) => Object.assign({}, r)),
     outgoing, outgoingChars: outgoing.length,
@@ -760,6 +764,10 @@ async function ghostPrepare(text) {
 
 const GHOST_ROUTES = { prefer_on_device: 1, prefer_in_cloud: 1, only_on_device: 1, only_in_cloud: 1 };
 let ghostLastRecording = null;
+/* Figures a restored number may snap to: single payments, and the totals Gemini
+ * actually saw (not the full month: its spend includes fixed-price items Gemini
+ * never saw, and sits within the wobble of the sent spend, so both would "fit"). */
+const ghostExact = (p) => ghostMath.exactFigures(p.entries, p.sentSummary);
 
 /** Demo mode only: replays a recorded real Gemini answer for the bundled sample
  * when no model can be reached now. Nothing is sent. The recording's own k (the
@@ -771,18 +779,17 @@ async function ghostReplay(rec) {
   const v = ghostMath.validateRecording(rec);
   if (!v.ok) throw refused("replay_invalid", "the recording is not valid (" + v.errors.join(", ") + ").");
   if (rec.sampleDigest !== await egress.sha256Hex(SAMPLE_SMS.trim())) throw refused("replay_stale", "the recording was made for a different sample.");
-  if (!ghostMath.standInsCover(rec.standIns, p.entries)) throw refused("replay_invalid", "the recording's stand-in list does not cover every name in the sample.");
-  const s = ghostMath.createSession({ k: rec.k, aliases: rec.standIns });
+  const s = ghostMath.createSession({ k: rec.k });
   s.mask(p.entries);
-  const restored = s.restore(rec.response, ghostMath.exactFigures(p.entries, p.summary));
+  const restored = s.restore(rec.response, ghostExact(p));
   const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
-  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary));
+  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
   restored.tips = picked.tips;
   restored.tipsDropped = picked.dropped;
   const leak = ghostMath.leakCheck(rec.requestText + "\n" + (rec.requestBody || ""), p.entries);
   return {
     ok: true, recorded: true, source: "recorded", model: rec.model, capturedAt: rec.capturedAt, latencyMs: rec.latencyMs || null,
-    restored, agreement: ghostMath.agreement(p.summary, restored.raw),
+    restored, agreement: ghostMath.agreement(p.sentSummary, restored.raw),
     evidence: { recorded: true, body: rec.requestBody || rec.requestText, namesChecked: leak.namesChecked, nameHits: leak.nameHits.length },
   };
 }
@@ -837,9 +844,9 @@ async function ghostSend(modeKey) {
       const latencyMs = Math.round(performance.now() - t0);
       const obs = egress.observation(d.requestId, { withBodies: true });
       const bodyLeak = ghostMath.leakCheck((obs.texts || []).join("\n"), p.entries);
-      const restored = ghostSession.restore(json, ghostMath.exactFigures(p.entries, p.summary));
+      const restored = ghostSession.restore(json, ghostExact(p));
       const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
-      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary));
+      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
       restored.tips = picked.tips;
       restored.tipsDropped = picked.dropped;
       const isCloud = source === SOURCE.in_cloud;
@@ -847,7 +854,7 @@ async function ghostSend(modeKey) {
       /* A real cloud answer for the bundled sample can be kept as the demo recording. */
       if (isCloud && json && p.isSample) {
         ghostLastRecording = { schema: ghostMath.RECORDING_SCHEMA, model: cloudModel, capturedAt: new Date().toISOString(), latencyMs,
-          k: 1 / ghostSession.unscale(1), standIns: ghostSession.standIns(), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
+          k: 1 / ghostSession.unscale(1), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
           requestBody: body.slice(0, 60000), response: json,
           note: "A real Gemini answer for the bundled sample (invented data), captured in Ghost-Math demo mode. k is stored only because the data is the sample." };
       }
@@ -862,7 +869,7 @@ async function ghostSend(modeKey) {
       });
       return {
         ok: !!json, source, sourceVerified, model: isCloud ? cloudModel : "Gemini Nano", latencyMs, route,
-        restored, agreement: json ? ghostMath.agreement(p.summary, restored.raw) : null,
+        restored, agreement: json ? ghostMath.agreement(p.sentSummary, restored.raw) : null,
         evidence: { bodyObserved: obs.bodyObserved, observedChars: obs.observedChars, bodies: obs.bodies.length,
           namesChecked: bodyLeak.namesChecked, nameHits: bodyLeak.nameHits.length, body: body.slice(0, 60000) },
         recordable: !!(isCloud && json && p.isSample),

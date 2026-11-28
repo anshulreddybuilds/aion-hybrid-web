@@ -108,7 +108,9 @@ sw = open(os.path.join(ROOT, "sw.js"), encoding="utf8").read()
 ok("static: sw.js is retired: it clears old caches, unregisters itself and has no fetch handler", "unregister()" in sw and "caches.delete" in sw and 'addEventListener("fetch"' not in sw)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(channel="chrome", headless=True)
+    # No test traffic leaves this machine: Chrome cannot resolve any host but the local server (routed fakes still answer).
+    b = p.chromium.launch(channel="chrome", headless=True,
+                          args=["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
 
     # ================= desktop flow =================
     ctx = new_ctx(b, viewport={"width": 1440, "height": 900})

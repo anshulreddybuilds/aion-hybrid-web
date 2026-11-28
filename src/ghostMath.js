@@ -3,26 +3,30 @@
  *
  * Plain code, no DOM, no network, no clock. Runs ON THIS DEVICE before any
  * Firebase AI Logic call, so a cloud model (or a cloud fallback) only ever sees
- * stand-in names and scaled numbers.
+ * scaled category totals: no names, no single payments, no fixed-price items.
  *
  *   1. parseInput(text)        bank / UPI SMS alerts or a monthly budget -> ledger
  *   2. summarize(ledger)       the rule engine: breakdown, rent/EMI share, savings
  *                              rate, in REAL rupees (never leaves the device)
- *   3. createSession()         one secret factor k in [0.55, 0.95], memory only
- *      session.mask(ledger)    every amount x k (plus a small per-entry wobble),
- *                              every name -> Person_A / Merchant_B / Payer_C ...
- *      session.restore(json)   divide the cloud's numbers by k, put names back
+ *   3. createSession()         one secret factor k in [0.25, 4] (log scale), memory only
+ *      session.mask(ledger)    one line per category: its total x k (plus a small
+ *                              per-category wobble); fixed-price items (Netflix,
+ *                              recharges ...) are kept on the device entirely
+ *      session.restore(json)   divide the cloud's numbers by k
  *
- * Why the wobble: if every real amount is a round number and the scaled amounts
- * were sent to the paisa, a few entries would pin down k (only one k makes them
- * all whole again). Each entry is also multiplied by its own secret factor
- * within +/- WOBBLE and rounded to whole rupees, so that lattice is blurred.
- * Shares and rates stay within about WOBBLE of the truth; the exact figures on
- * screen always come from summarize(), not from the cloud.
+ * Why totals and no fixed-price items: a review recovered k to about 1.5% from a
+ * single Netflix line (a known ₹649 price divided into its scaled number undoes
+ * the masking for every line). A total of several payments has no public price,
+ * and a fixed-price item never leaves, even inside a total.
+ * Why the wobble: round real totals sent to the paisa could still pin k down, so
+ * each total also gets its own secret factor within +/- WOBBLE and is sent in
+ * whole rupees. Shares stay within about WOBBLE of the truth; the exact figures
+ * on screen always come from summarize(), not from the cloud.
  */
 
-export const K_MIN = 0.55;
-export const K_MAX = 0.95;
+/* The secret factor: anywhere from a quarter to four times (spread on a log scale). */
+export const K_MIN = 0.25;
+export const K_MAX = 4;
 export const WOBBLE = 0.015;
 export const MAX_ENTRIES = 200;
 
@@ -178,7 +182,23 @@ function parseSmsLine(line) {
 /* "Rent: 25,000" | "Home loan EMI - ₹12,450" | "Salary 85000" | "Groceries 6k" |
  * "Rent for flat 4B: 22,000" (the amount is the LAST number on the line). */
 const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k)?\b\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
-const INCOME_LABEL = /\b(salary|income|stipend|bonus|freelance|take[- ]?home|in[- ]?hand|earnings|pay)\b/i;
+/* A typed line with one of these words is money coming in, not a spend. */
+const INCOME_LABEL = /\b(salary|sal|payroll|income|stipend|bonus|freelance|take[- ]?home|in[- ]?hand|earnings|pay|received|reimburse(?:d|ments?)?|refund(?:ed|s)?|reversed|reversal|cash ?back|charge ?back|money back|interest credited)\b|वेतन|सैलरी|तनख्वाह/i;
+/* A typed line that MAY be money coming in ("fuel allowance", "maid wages"):
+ * it is counted as before, but its amount never leaves the device. */
+const MAYBE_INCOME = /\b(allowances?|pension|wages?|dividends?|commission|incentives?|payout|earned|got|sold|profit|salery|gift from|from (?:my )?tenants?|rental|interest (?:earned|from|on (?:fd|savings|deposit)))\b/i;
+/* Money-in words inside a line read as a debit ("Salary of Rs 50,000 paid to your
+ * a/c"): the direction may be wrong, so it stays. "Salary account" only names the account. */
+const PAY_WORD = /\b(salary(?!\s+(?:a\/c|acct|account))|salery|payroll|stipend|pension|refund(?:ed|s)?|reversed|reversal|cash ?back|charge ?back|money back)\b|वेतन|सैलरी|तनख्वाह/i;
+
+/* Only a spend we can recognise may leave. A bank alert is clearly a debit; a typed
+ * line is only known by its words, so an unrecognised one could be income. */
+function mayBeIncome(e, line) {
+  if (e.direction !== "debit") return false;
+  if (PAY_WORD.test(line)) return true;
+  if (e.source === "sms" && SMS_HINT.test(line)) return false;
+  return e.category === "other" || e.category === "transfers" || MAYBE_INCOME.test(line);
+}
 
 function parseBudgetLine(line) {
   /* "Refund: -500" is a negative figure: not a spend, so it is not guessed at. */
@@ -221,7 +241,7 @@ export function parseInput(text) {
     const e = (SMS_HINT.test(line) ? parseSmsLine(line) : null) || parseBudgetLine(line) || parseSmsLine(line);
     if (!e) skipped.push(line.slice(0, 80));
     else if (entries.length >= MAX_ENTRIES) overLimit++;
-    else entries.push(Object.assign({ id: "T" + (entries.length + 1) }, e));
+    else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line) }, e));
   });
   return { entries, skipped, ignored, duplicates, overLimit };
 }
@@ -307,11 +327,49 @@ export function fillTip(text, shown) {
   return out;
 }
 
-/* ------------------------------ session: scale + stand-ins ------------------------------ */
+/* ------------------------------ session: category totals, scaled ------------------------------
+ * What leaves the device is ONE line per SPENDING category: "debit | food | 708".
+ * No payee, no stand-in, no payment count, no income. Reasons:
+ *   - a single payment with a well-known price (a ₹649 Netflix plan) lets anyone
+ *     divide the scaled number by the real price and recover k for every line;
+ *   - totals are all the advice needs.
+ * Fixed-price, well-known items (streaming and app subscriptions, mobile / DTH / broadband
+ * recharges and plans) are never sent at all, not even inside a total: a category
+ * made only of them would leak k the same way. Money coming in (salary, refunds) is
+ * never sent either: a known salary leaks k the same way, and so would any
+ * income-based share sent next to scaled totals. Savings are not spending, and a
+ * typed line that is not recognisably a spend could be income: both stay too. All of
+ * it stays on the device and the rules there still give advice on it (savings rate,
+ * rent share of income). */
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-function letter(i) { return i < 26 ? LETTERS[i] : LETTERS[Math.floor(i / 26) - 1] + LETTERS[i % 26]; }
-const PREFIX = { person: "Person", merchant: "Merchant", payer: "Payer", item: "Item" };
+/* Merchants whose prices are public plan prices. */
+export const KNOWN_PRICE_RE = /\b(netflix|spotify|prime|hotstar|jiohotstar|disney|youtube|apple|icloud|google one|zee5|sonyliv|sony liv|jiocinema|jio cinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|gemini|claude|grok|canva|notion|microsoft 365|office 365|xbox|playstation|tata ?play|dish ?tv|d2h|airtel|jio|vodafone|vi|bsnl|recharge|prepaid|postpaid|dth|ott|mobile|phone|broadband|wi-?fi|internet|fib(?:er|re)(?:net)?|data pack)\b/i;
+
+/* The same merchants spelled run-together, as UPI handles often are ("mobileplan@ybl",
+ * "netflixupi@icici"). Matched inside the party with spaces and punctuation removed.
+ * Only longer, distinctive names: a false match just keeps a line on the device. */
+export const KNOWN_PRICE_JOINED_RE = /(netflix|spotify|hotstar|youtube|icloud|googleone|zee5|sonyliv|jiocinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|microsoft365|office365|playstation|tataplay|dishtv|airtel|vodafone|bsnl|recharge|prepaid|postpaid|mobile|phone|broadband|wifi|internet|fiber|fibre|datapack)/i;
+
+/** True for an entry that must never leave the device, even inside a total. */
+export function isKnownPrice(e) {
+  if (!e) return false;
+  const party = String(e.party || "");
+  return e.category === "subscriptions" || KNOWN_PRICE_RE.test(party) ||
+    KNOWN_PRICE_JOINED_RE.test(party.replace(/[^a-z0-9]+/gi, ""));
+}
+
+/** Entries that may be summed into the cloud totals, and the ones kept on the device.
+ * Only SPENDING leaves: debits that are not fixed-price, not savings and not possibly
+ * income. Money coming in (salary, refunds) never leaves: a known salary divided into
+ * a scaled income total recovers k exactly like a known Netflix price does, and so
+ * would any income-based share (savings rate, rent as a share of income) sent next to
+ * scaled totals. */
+export function splitWithheld(entries) {
+  const sent = [], withheld = [], incoming = [], saved = [], unclear = [];
+  (entries || []).forEach((e) => (e.direction !== "debit" ? incoming : isKnownPrice(e) ? withheld
+    : e.category === "savings" ? saved : e.unclear ? unclear : sent).push(e));
+  return { sent, withheld, incoming, saved, unclear };
+}
 
 function defaultRandom() {
   const c = globalThis.crypto;
@@ -322,88 +380,65 @@ function defaultRandom() {
   throw new Error("No secure random source (crypto.getRandomValues) - Ghost-Math will not run without one.");
 }
 
-/** k uniformly in [K_MIN, K_MAX). */
-export function pickK(random) { return K_MIN + (K_MAX - K_MIN) * random(); }
+/** k spread evenly on a log scale over [K_MIN, K_MAX): a factor of ½ is as likely as 2. */
+export function pickK(random) { return K_MIN * Math.pow(K_MAX / K_MIN, random()); }
 
 /**
- * One per page load. k, the wobble per entry and the name map live only in this
- * closure: no getter, never stored, never sent. Tests may pass opts.k / opts.random.
+ * One per page load. k and the wobble per category live only in this closure:
+ * no getter, never stored, never sent. Tests may pass opts.k / opts.random / opts.wobble.
  */
 export function createSession(opts) {
   const random = (opts && opts.random) || defaultRandom();
   const k = opts && typeof opts.k === "number" ? opts.k : pickK(random);
   if (!(k >= K_MIN && k <= K_MAX)) throw new Error("k must be between " + K_MIN + " and " + K_MAX);
   const wobble = opts && typeof opts.wobble === "number" ? opts.wobble : WOBBLE;
-  const toAlias = new Map();     // normalised real name -> stand-in
-  const fromAlias = new Map();   // stand-in -> real name as first seen
-  const counts = { person: 0, merchant: 0, payer: 0, item: 0 };
-  const jitter = new Map();      // entry key -> its own factor (stable for the session)
-  const aliasFigures = new Map(); // stand-in -> real amounts of its entries, and their total
-  /* Replaying a demo recording must reuse the stand-ins that recording was made
-   * with (letters are handed out in a secret order, so a fresh session would
-   * give "Person_A" to someone else). Only ever used for the invented sample. */
-  if (opts && opts.aliases && typeof opts.aliases === "object") {
-    Object.keys(opts.aliases).forEach((a) => {
-      const m = /^(Person|Merchant|Payer|Item)_([A-Z]{1,2})$/.exec(a);
-      if (!m) return;
-      const name = String(opts.aliases[a]);
-      const key = name.toLowerCase().replace(/\s+/g, " ").trim();
-      toAlias.set(key, a); fromAlias.set(a, name);
-      const kind = Object.keys(PREFIX).find((x) => PREFIX[x] === m[1]);
-      counts[kind] = Math.max(counts[kind], LETTERS.indexOf(m[2].slice(-1)) + 1 + (m[2].length > 1 ? 26 * (LETTERS.indexOf(m[2][0]) + 1) : 0));
-    });
-  }
-
-  function alias(name, kind) {
-    const key = String(name || "").toLowerCase().replace(/\s+/g, " ").trim() || "(unnamed " + kind + ")";
-    if (toAlias.has(key)) return toAlias.get(key);
-    const k2 = PREFIX[kind] ? kind : "merchant";
-    const a = PREFIX[k2] + "_" + letter(counts[k2]++);
-    toAlias.set(key, a); fromAlias.set(a, name || "(no name in the message)");
-    return a;
-  }
-  function factor(e) {
-    const key = e.id + "|" + e.amount + "|" + e.party;
+  const jitter = new Map();            // category key -> its own factor (stable for the session)
+  const totals = new Map();            // category -> real total sent for it (for snapping figures in tips)
+  let names = [];
+  function factor(key) {
     if (!jitter.has(key)) jitter.set(key, 1 + wobble * (2 * random() - 1));
     return jitter.get(key);
   }
-  const order = new Map();       // entry key -> its secret place in the outgoing list
-  function orderKey(r) {
-    const key = r.id + "|" + r.real + "|" + r.party;
-    if (!order.has(key)) order.set(key, random());
-    return order.get(key);
-  }
 
   return {
-    /** Masked entries + the exact lines that may leave the device. */
+    /** Category rows for the screen, and the exact lines that may leave the device. */
     mask(entries) {
-      /* Stand-in letters are handed out in the same secret order, so "Merchant_A"
-       * is not simply the first shop in the SMS (that would leak the order too). */
-      (entries || []).slice().sort((a, b) => orderKey({ id: a.id, real: a.amount, party: a.party }) - orderKey({ id: b.id, real: b.amount, party: b.party }))
-        .forEach((e) => alias(e.party, e.partyKind));
-      const rows = (entries || []).map((e) => {
-        const standIn = alias(e.party, e.partyKind);
-        const sent = Math.max(1, Math.round(e.amount * k * factor(e)));
-        return { id: e.id, direction: e.direction, category: e.category, party: e.party, standIn, real: e.amount, sent };
+      const { sent, withheld, incoming, saved, unclear } = splitWithheld(entries);
+      names = Array.from(new Set((entries || []).map((e) => e.party).filter(Boolean)));
+      const groups = new Map();
+      sent.forEach((e) => {
+        const key = e.direction + "|" + e.category;
+        if (!groups.has(key)) groups.set(key, { key, direction: e.direction, category: e.category, real: 0, count: 0, parties: [], ids: [] });
+        const g = groups.get(key);
+        g.real += e.amount; g.count += 1; g.ids.push(e.id);
+        if (e.party && g.parties.indexOf(e.party) < 0) g.parties.push(e.party);
       });
-      aliasFigures.clear();
-      rows.forEach((r) => { if (!aliasFigures.has(r.standIn)) aliasFigures.set(r.standIn, []); aliasFigures.get(r.standIn).push(r.real); });
-      aliasFigures.forEach((list) => { if (list.length > 1) list.push(r2(list.reduce((a, b) => a + b, 0))); });
-      /* The ORDER of alerts is a leak too (salary on the 1st, rent on the 2nd ...).
-       * Lines leave in a secret order (stable for this tab) and are numbered in
-       * that order, so neither the order nor the numbers say when anything happened. */
-      const sent = rows.slice().sort((a, b) => orderKey(a) - orderKey(b));
-      sent.forEach((r, i) => { r.sentId = "T" + (i + 1); });
-      return { rows, lines: sent.map((r) => [r.sentId, r.direction, r.standIn, r.category, String(r.sent)].join(" | ")) };
+      totals.clear();
+      const rows = Array.from(groups.values())
+        .sort((a, b) => (a.direction === b.direction ? (a.category < b.category ? -1 : 1) : a.direction === "credit" ? -1 : 1))
+        .map((g) => {
+          g.real = r2(g.real);
+          g.sent = Math.max(1, Math.round(g.real * k * factor(g.key)));
+          g.withheld = false;
+          totals.set(g.category, (totals.get(g.category) || 0) + g.real);
+          return g;
+        });
+      /* No payment count either: "1 payment" would say a total IS a single payment. */
+      const lines = rows.map((g) => [g.direction, g.category, String(g.sent)].join(" | "));
+      const keep = (key, category, list, reason) => rows.push({ key, direction: list[0].direction, category, withheld: true, reason, sent: null, count: list.length,
+        real: r2(list.reduce((a, e) => a + e.amount, 0)), parties: Array.from(new Set(list.map((e) => e.party).filter(Boolean))), ids: list.map((e) => e.id) });
+      if (incoming.length) keep("incoming", "money in", incoming, "a known salary could reveal the secret number");
+      if (saved.length) keep("saved", "savings", saved, "savings are not spending");
+      if (unclear.length) keep("unclear", "unrecognised lines", unclear, "not clearly a spend: it could be income");
+      if (withheld.length) keep("withheld", "fixed-price items", withheld, "known prices could reveal the secret number");
+      return { rows, lines, withheld: withheld.concat(incoming, saved, unclear) };
     },
-    /** Real names (for the private-value scanner). */
-    realNames() { return Array.from(fromAlias.values()).filter(isPrivateName); },
-    /** stand-in -> name. Stored ONLY in a demo recording of the invented sample. */
-    standIns() { const o = {}; fromAlias.forEach((name, a) => { o[a] = name; }); return o; },
+    /** Real names (for the private-value scanner, a last line of defence). */
+    realNames() { return names.filter(isPrivateName); },
     unscale(n) { return typeof n === "number" && isFinite(n) ? n / k : null; },
-    restoreText(text, exact) { return restoreText(text, fromAlias, k, exact, aliasFigures); },
-    /** The cloud's JSON, back in real rupees and real names. Never trusts it. */
-    restore(json, exact) { return restoreResult(json, fromAlias, k, exact, aliasFigures); },
+    restoreText(text, exact) { return restoreText(text, k, exact, totals); },
+    /** The cloud's JSON, back in real rupees. Never trusts it. */
+    restore(json, exact) { return restoreResult(json, k, exact, totals); },
   };
 }
 
@@ -414,8 +449,6 @@ export function isPrivateName(n) {
   if (t.length < 4 || CATEGORY_NAMES.indexOf(t) >= 0) return false;
   return INSTRUCTIONS.toLowerCase().indexOf(t) < 0 && !/^\(no name/.test(t);
 }
-
-const STAND_IN_RE = /\b(Person|Merchant|Payer|Item)_([A-Z]{1,2})\b/g;
 
 /* Exact figures the rules already know (category totals, single entries, income,
  * spend ...). A restored amount within the wobble of one of them IS that figure:
@@ -432,17 +465,14 @@ export function exactFigures(entries, summary) {
   return out.filter((n) => typeof n === "number" && isFinite(n) && n > 0);
 }
 /* Snaps only when exactly ONE known figure fits. Two real figures can sit within
- * the wobble of each other (a ₹1,180 bill and a ₹1,200 transfer); picking the
- * nearer one could print someone else's real amount, so then it stays "about".
- * `preferred` (the figures of the payee the tip names) is tried first. */
+ * the wobble of each other; picking the nearer one could print the wrong real
+ * amount, so then it stays "about". `preferred` (the totals of the categories the
+ * tip names) is tried first, and alone when there is one. */
 function fitting(value, list) {
   return Array.from(new Set(list)).filter((x) => Math.abs(value - x) <= SNAP_TOLERANCE * x + 1);
 }
 export function snap(value, exact, preferred) {
   if (value == null || !isFinite(value)) return { value, exact: false };
-  /* When the text names a payee, a figure may only become one of THAT payee's
-   * amounts: matching some other entry (a ₹2,400 rent saving near a ₹2,340
-   * grocery bill) would be a coincidence, so it stays "about". */
   const lists = preferred && preferred.length ? [preferred] : [exact];
   for (const list of lists) {
     if (!list || !list.length) continue;
@@ -458,27 +488,31 @@ const shown = (s) => (s.exact ? "" : "about ") + rupees(s.value);
  * without a currency sign ("save 551 a month", "Rs 1,500", "₹420.50"). Each is
  * divided by k, snapped to an exact rules figure when within the wobble, and
  * shown with ₹ ("about" when not exact). Left alone: percentages and points,
- * counts with a unit (3 months, 2 times), parts of words or ids (T5, Merchant_B),
- * and bare numbers under 10 (counts such as "2 subscriptions"). */
+ * counts with a unit (3 months, 2 times), parts of words, and bare numbers under 10. */
 const NUM = "\\d{1,3}(?:,\\d{2,3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?";
-const NOT_MONEY_AFTER = "(?![\\w%]|\\.\\d|\\s*(?:%|percent|per ?cent|pts?\\b|points?\\b|x\\b|times\\b|days?\\b|weeks?\\b|months\\b|years?\\b|subscriptions?\\b|entries\\b|items\\b))";
+const NOT_MONEY_AFTER = "(?![\\w%]|\\.\\d|\\s*(?:%|percent|per ?cent|pts?\\b|points?\\b|x\\b|times\\b|days?\\b|weeks?\\b|months\\b|years?\\b|subscriptions?\\b|entries\\b|items\\b|payments?\\b|orders?\\b|trips?\\b|rides?\\b))";
 export const TEXT_AMOUNT_RE = new RegExp(
   "(?:(₹|\\brs\\.?|\\binr)\\s?(" + NUM + "))" +          // with a currency sign
   "|(?<![\\w.,₹/])(" + NUM + ")" + NOT_MONEY_AFTER,      // a bare number
   "gi");
 
-/* The real figures of every stand-in a text names (each entry, and their total). */
-function namedFigures(text, aliasFigures) {
+/* Words a tip may use for each category, to know which totals it talks about. */
+const CATEGORY_WORDS = {
+  rent: /\brent\b/i, emi: /\b(emi|loan)s?\b/i, groceries: /\bgrocer(y|ies)\b/i, food: /\b(food|delivery|eating out|takeaway|swiggy|zomato)\b/i,
+  transport: /\b(transport|travel|cab|cabs|taxi|fuel|petrol|commute)\b/i, bills: /\b(bills?|electricity|utilit(y|ies))\b/i,
+  shopping: /\bshopping\b/i, health: /\b(health|medical|pharmacy|medicine)\b/i, insurance: /\binsurance\b/i,
+  savings: /\b(savings?|sip|invest(ment)?s?)\b/i, education: /\b(education|fees|tuition|course)\b/i, transfers: /\btransfers?\b/i,
+};
+function namedTotals(text, totals) {
   const out = [];
-  if (!aliasFigures) return out;
-  (String(text || "").match(STAND_IN_RE) || []).forEach((m) => { (aliasFigures.get(m) || []).forEach((x) => out.push(x)); });
+  if (!totals) return out;
+  totals.forEach((v, cat) => { if (CATEGORY_WORDS[cat] && CATEGORY_WORDS[cat].test(String(text || ""))) out.push(v); });
   return out;
 }
 
-function restoreText(text, fromAlias, k, exact, aliasFigures) {
-  const preferred = namedFigures(text, aliasFigures);
+function restoreText(text, k, exact, totals) {
+  const preferred = namedTotals(text, totals);
   return String(text == null ? "" : text).slice(0, 600)
-    .replace(STAND_IN_RE, (m) => (fromAlias.has(m) ? fromAlias.get(m) : m))
     .replace(TEXT_AMOUNT_RE, (m, cur, withSign, bare) => {
       const digits = withSign != null ? withSign : bare;
       const v = parseFloat(String(digits).replace(/,/g, ""));
@@ -494,10 +528,10 @@ const share = (v) => { const n = num(v); return n == null ? null : n > 1.5 && n 
 /* A tip is kept only if it asks for something to be done. */
 export const ACTION_RE = /\b(cut|cancel|switch|move|set|prepay|pause|renegotiate|negotiate|reduce|cap|limit|skip|swap|drop|automate|shift|refinance|consolidate|compare|cook|plan|review|trim|stop|batch|redirect|raise|increase|start|put|keep)\b/i;
 
-/** The model's JSON, back in real rupees and real names. Never trusts it.
+/** The model's JSON, back in real rupees. Never trusts it.
  * `raw` holds the plain divided-by-k numbers (used to check the model's maths);
  * the top-level figures are snapped to exact rules values where they match. */
-function restoreResult(json, fromAlias, k, exact, aliasFigures) {
+function restoreResult(json, k, exact, totals) {
   const j = json && typeof json === "object" ? json : {};
   const div = (v) => (num(v) == null ? null : num(v) / k);
   /* A share may come back as a fraction (0.43) or a percent (43). A real share
@@ -517,14 +551,14 @@ function restoreResult(json, fromAlias, k, exact, aliasFigures) {
   };
   const raw = { income: div(j.income), spend: div(j.spend), rentEmiShare: pickShare(j.rent_emi_share, derivedRent), savingsRate: pickShare(j.savings_rate, derivedSave) };
   const fig = (v) => snap(v, exact).value;
-  const breakdown = (Array.isArray(j.breakdown) ? j.breakdown : []).slice(0, 20).map((b) => ({
+  const breakdown = bd.slice(0, 20).map((b) => ({
     category: CATEGORY_NAMES.indexOf(String(b && b.category).toLowerCase()) >= 0 ? String(b.category).toLowerCase() : "other",
     amount: div(b && b.amount) == null ? null : fig(div(b.amount)),
   })).filter((b) => b.amount != null);
   const tips = (Array.isArray(j.tips) ? j.tips : []).slice(0, 5).map((t) => {
     const a = div(t && t.amount);
-    const s = snap(a == null ? null : Math.max(0, a), exact, namedFigures(t && t.text, aliasFigures));
-    const text = restoreText(t && t.text, fromAlias, k, exact, aliasFigures);
+    const s = snap(a == null ? null : Math.max(0, a), exact, namedTotals(t && t.text, totals));
+    const text = restoreText(t && t.text, k, exact, totals);
     return { text: s.value == null ? text.split("{amount}").join("") : fillTip(text, shown(s)),
       amount: s.value, exact: s.exact, from: "model" };
   }).filter((t) => t.text.trim());
@@ -541,7 +575,7 @@ function restoreResult(json, fromAlias, k, exact, aliasFigures) {
 /** 2 to 3 tips to show: the model's actionable ones first (an action word and a
  * figure above zero), then the rules' own tips to make up at least two.
  * `wholeAmounts` (each entry and each category total): a saving equal to one of
- * them means "stop it entirely" (e.g. cut all Amazon shopping), which is not a
+ * them means "stop it entirely" (e.g. cut all shopping), which is not a
  * believable tip, so it is left out; cancelling one subscription is allowed. */
 export function chooseTips(modelTips, rulesTips, wholeAmounts) {
   const whole = new Set((wholeAmounts || []).filter((x) => x >= 100).map((x) => Math.round(x)));
@@ -564,8 +598,8 @@ export function wholeAmounts(entries, summary) {
  * A recorded REAL Gemini answer for the bundled sample, replayed by demo mode only
  * when no model can be reached, and always labelled as a recording. It is made
  * from the sample (invented data), so its k is stored with it; a real user's k is
- * never stored. */
-export const RECORDING_SCHEMA = "ghost-demo-recording.v1";
+ * never stored. v2: made from category totals (no stand-ins). */
+export const RECORDING_SCHEMA = "ghost-demo-recording.v2";
 export function validateRecording(rec) {
   const errors = [];
   if (!rec || typeof rec !== "object") return { ok: false, errors: ["not an object"] };
@@ -576,17 +610,7 @@ export function validateRecording(rec) {
   if (!rec.response || typeof rec.response !== "object") errors.push("response");
   if (typeof rec.requestText !== "string" || !rec.requestText) errors.push("requestText");
   if (typeof rec.sampleDigest !== "string" || !/^[0-9a-f]{64}$/.test(rec.sampleDigest)) errors.push("sampleDigest");
-  if (!rec.standIns || typeof rec.standIns !== "object" || !Object.keys(rec.standIns).length ||
-      !Object.keys(rec.standIns).every((a) => /^(Person|Merchant|Payer|Item)_[A-Z]{1,2}$/.test(a) && typeof rec.standIns[a] === "string" && rec.standIns[a].length > 0)) errors.push("standIns");
   return { ok: errors.length === 0, errors };
-}
-
-/** Does a recording's stand-in map cover every name in these entries? (A partial
- * map would leave stand-ins in the advice or put a name back on the wrong payee.) */
-export function standInsCover(standIns, entries) {
-  const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
-  const have = new Set(Object.keys(standIns || {}).map((a) => norm(standIns[a])));
-  return (entries || []).every((e) => have.has(norm(e.party || "(no name in the message)")));
 }
 
 /** First letter upper case ("cut swiggy ..." -> "Cut swiggy ..."); nothing else changes. */
@@ -597,18 +621,17 @@ export function capitalize(text) {
 /* ------------------------------ the cloud's task ------------------------------ */
 
 export const INSTRUCTIONS = "You are a careful personal-finance adviser. Your main job is practical advice for this one month; " +
-  "the totals are only a cross-check. Below is one month of money entries, one per line: " +
-  "id | debit or credit | party | category | amount in rupees. Names are placeholders such as Person_A or Merchant_B; keep them " +
-  "exactly as written. The lines are in no particular order. Using ONLY these entries, return JSON with: 3 tips (the advice), and " +
-  "for the cross-check: income (sum of credits), spend (sum of debits), breakdown " +
-  "(spend per category, as numbers; spend and breakdown leave out the savings category, which is money kept, not spent; a credit in " +
-  "the refund category is money back, not income: subtract it from spend), rent_emi_share (rent plus emi divided by income, a fraction between 0 and 1; divide by spend if " +
-  "there is no income), savings_rate ((income - spend) / income, a fraction). Make the tips specific to this month: pick the " +
-  "categories or payees where a change matters most, and give the reason in a few words. Each tip must start with one concrete action " +
-  "(cut, cancel, switch, move, set, prepay, pause or renegotiate something specific, naming the party or category) and say how much it " +
-  "would free up each month; do not just restate a total. Suggest a believable partial cut, such as a quarter or a third of a " +
-  "category, or one subscription out of several; never cutting a whole category or a whole payment. Each tip has text and amount: write it as \"save {amount} a month\" where that " +
-  "monthly rupee figure goes and give it as a plain number in amount. Do not write any other numbers in the text. Do not invent entries.";
+  "the totals are only a cross-check. Below is one month of SPENDING, one line per category: debit | category | total in rupees. " +
+  "There are no names, no single payments and no income. Savings, unrecognised lines and a few fixed-price items (such as " +
+  "streaming subscriptions and phone recharges) are deliberately left out. Using ONLY these lines, return JSON with: 3 tips (the advice), and for the cross-check: " +
+  "income: 0 and savings_rate: 0 (income is not given), spend (sum of the lines), " +
+  "breakdown (spend per category, as numbers), rent_emi_share (rent plus emi divided by " +
+  "spend, a fraction between 0 and 1). Make the tips specific to this month: pick the categories where a change matters most, and " +
+  "give the reason in a few words. Each tip must start with one concrete action (cut, cancel, switch, move, set, prepay, pause or " +
+  "renegotiate something specific, naming the category) and say how much it would free up each month; do not just restate a total. " +
+  "Suggest a believable partial cut, such as a quarter or a third of a category; never cutting a whole category or a whole payment. " +
+  "Each tip has text and amount: write it as \"save {amount} a month\" where that monthly rupee figure goes and give it as a plain " +
+  "number in amount. Do not write any other numbers in the text. Do not invent categories.";
 
 export const RESPONSE_JSON_SCHEMA = {
   type: "object",
@@ -623,7 +646,7 @@ export const RESPONSE_JSON_SCHEMA = {
   required: ["income", "spend", "breakdown", "rent_emi_share", "savings_rate", "tips"],
 };
 
-/** The disclosure payload (purpose "ghost_math"): stand-ins and scaled numbers only. */
+/** The disclosure payload (purpose "ghost_math"): category totals, scaled; no names, no single payments. */
 export function buildPayload(lines) {
   return { instructions: INSTRUCTIONS, entries: lines.slice(0, MAX_ENTRIES) };
 }

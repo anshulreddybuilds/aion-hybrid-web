@@ -4,7 +4,7 @@
 <title>Ghost-Math — the cloud does your money maths on fake numbers</title>
 <meta name="author" content="Anshul Reddy"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<meta content="Paste bank or UPI SMS alerts or a budget. Rules on your device scale every rupee by a secret factor and swap names for stand-ins before Gemini sees anything." name="description"/>
+<meta content="Paste bank or UPI SMS alerts or a budget. Rules on your device turn them into category totals scaled by a secret factor, with no names, before Gemini sees anything." name="description"/>
 <meta content="#050608" name="theme-color"/>
 <meta content="dark" name="color-scheme"/>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23050608%22/%3E%3Crect x=%2230%22 y=%2210%22 width=%224%22 height=%2244%22 fill=%22%23ECE6DA%22/%3E%3Ctext x=%2216%22 y=%2240%22 font-family=%22Georgia%22 font-size=%2218%22 fill=%22%23A9BCFF%22 text-anchor=%22middle%22%3E%E2%82%B9%3C/text%3E%3Ctext x=%2248%22 y=%2240%22 font-family=%22monospace%22 font-size=%2216%22 fill=%22%23FF6A2B%22 text-anchor=%22middle%22%3Ek%3C/text%3E%3C/svg%3E"/>
@@ -170,7 +170,7 @@
   <header class="top">
     <div>
       <h1>Ghost-<em>Math</em></h1>
-      <p class="lede">A private money lens. Rules on this device scale every rupee by a secret number and swap every name for a stand-in, so Gemini can still do your maths without seeing your money.</p>
+      <p class="lede">A private money lens. Rules on this device turn your month into category totals, scale them by a secret number and drop every name, so Gemini can advise on the shape of your spending without seeing your names or real amounts.</p>
       <div class="demo-row">
         <button type="button" class="demo" id="ghostDemoBtn" aria-describedby="gDemoNote">Play the demo</button>
         <span class="hint" id="gDemoNote">About a minute, with captions. Uses the invented sample and sends only its disguised lines.</span>
@@ -216,10 +216,10 @@
 
   <section class="step" id="gReceiptStep" hidden aria-labelledby="s3">
     <h2 id="s3"><span class="n">03</span>What you see, what Gemini gets</h2>
-    <p class="hint">Line by line. The left stays in this tab. The right is the only thing a model receives.</p>
+    <p class="hint">Category by category. The left stays in this tab. The right is the only thing a model receives: one scaled total per spending category, no names. Income, savings, unrecognised lines and fixed-price items like Netflix never leave.</p>
     <div class="lens">
       <table aria-describedby="gWhy">
-        <caption class="sr">Each entry: your real name and amount, next to the stand-in and scaled number Gemini receives</caption>
+        <caption class="sr">Each category: your payees and real total, next to the one scaled total Gemini receives</caption>
         <colgroup><col class="c-who"/><col class="c-amt"/><col class="c-gap"/><col class="c-who"/><col class="c-amt"/></colgroup>
         <thead>
           <tr><th scope="colgroup" colspan="2" class="h-you">What you see</th><th aria-hidden="true"></th><th scope="colgroup" colspan="2" class="h-gem">What Gemini gets</th></tr>
@@ -250,15 +250,15 @@
 
   <section class="step" id="gAnswer" hidden aria-labelledby="s4">
     <h2 id="s4"><span class="n">04</span>Gemini's advice, in real rupees</h2>
-    <p class="hint">What Gemini suggests for your month, worked out on the disguised lines, then divided back and given real names here. A figure that matches one the rules already know is shown exactly; any other is marked “about”.</p>
+    <p class="hint">What Gemini suggests for your month, worked out on the scaled category totals, then divided back into real rupees here. A figure that matches one the rules already know is shown exactly; any other is marked “about”.</p>
     <p class="recorded" id="gRecorded" hidden></p>
     <div class="answered" id="gWho"></div>
     <ol class="advice" id="aTips"></ol>
     <div class="mathcheck" aria-labelledby="gCheckH">
-      <p class="mathcheck-h" id="gCheckH">Gemini's maths on the fake numbers, checked against the rules</p>
+      <p class="mathcheck-h" id="gCheckH">Gemini's maths on the fake numbers, checked against the rules on the same totals (savings, unrecognised lines and fixed-price items kept on this device are not in them)</p>
       <div class="kpis mini">
         <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend">-</div><div class="s" id="aSpendS"></div></div>
-        <div class="kpi"><div class="l">Rent + EMI share</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
+        <div class="kpi"><div class="l">Rent + EMI share of spending</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
         <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave">-</div><div class="s" id="aSaveS"></div></div>
       </div>
       <p class="agree" id="aAgree"></p>
@@ -273,7 +273,7 @@
 
   <footer>
     Ghost-Math · Created by Anshul Reddy · #BuildHybridAI 2026 · Firebase AI Logic (Gemini Nano on this device, Gemini in the cloud) with App Check.
-    Scaling hides the size of your money and the names, not the shape of your spending: categories and proportions are sent. Not financial advice.
+    Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending (category totals and proportions are sent, scaled). Not financial advice.
   </footer>
 </main>
 <div class="cap" id="gCap" hidden>

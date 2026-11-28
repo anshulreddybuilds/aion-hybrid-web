@@ -57,7 +57,7 @@ export const PURPOSES = {
    * already multiplied by the session's secret factor, built on the device by
    * src/ghostMath.js. No SMS text, account number, date or real name. */
   ghost_math: {
-    label: "Money lens (scaled, stand-in names)",
+    label: "Money lens (scaled category totals, no names)",
     fields: {
       instructions: str(2400),
       entries: strList(90, 200),

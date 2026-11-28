@@ -17,13 +17,13 @@
 2. [ ] The top pill says **App Check: on (reCAPTCHA)**. If it says *debug* or *error*, screenshot it. Everything after this needs it.
 3. [ ] Set the route menu to **Prefer cloud**. Click **Use sample SMS**.
 4. [ ] Step 02 shows **Spent ₹46,777**, **Rent + EMI share 43%**, **Savings rate 45%**.
-5. [ ] Step 03: 12 rows, real names on the left, stand-ins (Person_A, Merchant_B…) and other numbers on the right. Click a row and both halves light up.
+5. [ ] Step 03: one row per category, your payees and real total on the left, one scaled total on the right (no names). Money in, savings and Netflix show as *kept on this device*. Click a row and both halves light up.
 6. [ ] Click **Send fake numbers to cloud Gemini**. Step 04 says **Answered by cloud Gemini (gemini-3.5-flash-lite)**, a time in seconds, and **real names in it: 0 of 12 checked**. Note the time: ______ s
 7. [ ] Tips are in ₹, say "a month", start with a capital letter and suggest a *partial* cut. The check line says **agrees** four times, or shows the gap.
 8. [ ] Open **Show the request Gemini actually received**. Search it (Ctrl+F) for `rameshkumar`, `NETFLIX`, `24000`, `85000`. **None should be found.**
 
 ## B. Demo, and save the recording (5 min)
-1. [ ] Keep **Prefer cloud**. Click **Play the demo** and watch it through (about a minute). Six numbered captions, then "Ghost-Math: the cloud does the maths, and never sees your money."
+1. [ ] Keep **Prefer cloud**. Click **Play the demo** and watch it through (about a minute). Six numbered captions, then "Ghost-Math: Gemini gives the advice without your names or real rupees."
 2. [ ] When it ends, click **Save this answer as the demo recording**. A file `ghost-demo-recording.json` downloads.
 3. [ ] **Bring that file back** (email it to yourself or use a USB stick) and put it in the laptop's **Downloads** folder. Claude will check it, move it into `public/` and commit it. This is the recording the demo plays when no model can be reached.
 

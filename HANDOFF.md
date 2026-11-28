@@ -1,3 +1,29 @@
+# Start here (updated 28 Nov 2026, end of session 1 of the tools + jobs run)
+- **Branch:** `ghost-math`. **Last commit:** `126d31a`. Nothing committed this session. Uncommitted: the Netflix-line leak fix (15 files, see "The Netflix-line leak, fixed" below) plus the new `CLAUDE.md` (session rules).
+- **Job 1: the 5 tools. All added, none failed:**
+  1. `~/.claude/settings.json` env: `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70`, `BASH_MAX_OUTPUT_LENGTH=15000`. Done.
+  2. `ccusage@20.1.2` installed globally, telemetry disabled (`~/.config/ccusage/telemetry.json` → enabled:false), statusLine `ccusage statusline` added. Done.
+  3. rtk 1.2.1 via winget (full path: `%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe`; Git Bash has no `winget` on PATH). `rtk init -g --auto-patch` added the Bash PreToolUse hook, `~/.claude/RTK.md` and `@RTK.md` in the global CLAUDE.md. Telemetry disabled. `rtk gain` shows the savings dashboard. Done. rtk lives in `%LOCALAPPDATA%\Microsoft\WinGet\Links`, so a Git Bash shell started before the install needs that folder added to PATH.
+  4. Firebase plugin: `firebase@firebase` installed in Claude (user scope) and in Codex (1.2.0). The skills include `firebase-ai-logic-basics`. Done.
+  5. `chrome-devtools` MCP (user scope, `npx -y chrome-devtools-mcp@1.14.0 --autoConnect --no-usage-statistics`). `claude mcp list` shows it Connected without `cmd /c`. Chrome remote debugging is still off (Anshul switches it on later). Done.
+  - **`DO_NOT_TRACK=1` is already set as a Windows User environment variable.** Leave it as it is (Anshul's call). It is probably why `/remote-control` says it isn't available.
+  - `CLAUDE.md` "Session rules" is written (repo root, uncommitted).
+  - Tools available: Gemini CLI **is installed** (`/c/Users/sneha/AppData/Roaming/npm/gemini`), so job 4 uses it. Cursor agent: `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`. Codex: `codex-cli 0.169.0`.
+- **Job 2 progress (not finished):** the bundle rebuilds to the same bytes as the committed one. Node suites all pass: ghost 114, ghost_edge 42, engine 89, live_engine 277, quotes 101, send 18. ui_border_smoke 97/97. **Not passing yet:**
+  - `tests/headless_smoke.py` (the old dashboard suite) fails with `Page.wait_for_function: Timeout 15000ms`. Not diagnosed. It loads `/dashboard.html`, so check whether the Ghost-Math move (index.html, sw.js retired, firebase.json redirects) broke it, or whether it's the leak fix.
+  - `ghost_smoke.py` and `ghost_attack.py` crash on printing `₹` (Windows cp1252 console). Rerun with `PYTHONIOENCODING=utf-8` before reading anything into it.
+  - Codex re-review of the income part: not done.
+- **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
+- **Don't redo:** the tool installs above; the Netflix and salary leak fixes (already written; their node suites pass); rounds 1–4 below.
+
+## What's left (copied in full from Anshul's message 2)
+JOB 2: save the Netflix-line leak fix (already written, its suites passed): run the old dashboard browser suite and get Codex's re-review of the income part; if both pass, commit locally.
+JOB 3: pre-submission bug hunt: privacy patterns, fallbacks (no Nano, cloud refused), edge inputs, phone layout, first run, the demo and record button, FRIEND_PC_TEST.md, Devpost rules. Rank them; fix the clear ones with Codex reviewing.
+JOB 4: four-hacker red-team contest on the local copy only. No attacks on the live or preview site, Firebase, Google services or anything not ours; no real keys or personal data in prompts or logs. Four competitors, framed as winners of four top hackathons and bug bounties chasing a $1M prize: Codex on web and input security; Cursor on UI and the demo path; a fresh Claude subagent on prompt injection and fallbacks; Gemini CLI if already installed (don't install it), else a second Codex run, on privacy and data leaks. Dedupe, confirm each finding, score a severity-weighted leaderboard, fix the clear ones with Codex reviewing, rerun every suite, commit locally.
+Update HANDOFF.md before you stop. Final message, result first: tools added or failed, commits made, the leaderboard, a ranked list of fixed vs open. No push.
+
+---
+
 # Ghost-Math: Round 1 handoff (28 Nov 2026)
 
 Branch: `ghost-math` (not merged to main, not deployed live).
@@ -96,6 +122,25 @@ Tests: `node tests/ghost.test.mjs` **68/68** (this includes scale/restore round 
 - The demo recording isn't bundled yet; FRIEND_PC_TEST.md step B produces it.
 - Real Nano has never run against this page (step C).
 - The maths check's margin is fixed (3.5 points on shares), so very unusual months (rent many times income) can say "differs" on a correct answer.
+
+## How we work: tool split (keep this in every later session)
+- **Claude Code** leads: planning, big multi-file changes, steering the others.
+- **Codex CLI** (`codex`, signed in with ChatGPT) reviews and hunts bugs on **every fix before it is committed**: `codex exec -s read-only` with a written brief.
+- **Cursor's CLI agent** does quick small edits and UI polish. It is installed at `%LOCALAPPDATA%\cursor-agent` (not on Git Bash's PATH: call `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`; `agent.cmd status` shows the sign-in).
+- **ChatGPT, Gemini and Grok** do non-code work: images, research, Devpost and YouTube text.
+- Keep credit use low: hand small edits to Cursor and reviews to Codex. Commit on the laptop only; push only when Anshul says so.
+- Every brief to Codex or Cursor carries: Windows, 8 GB RAM, no GPU, zero budget; subscriptions ChatGPT Go, Gemini Pro, Grok, Claude, Colab Pro.
+
+## The Netflix-line leak, fixed (29 Nov)
+- **The leak (from the hackathon reviews):** with one line per payment, dividing the scaled Netflix line by its public ₹649 price recovered the secret factor k to about 1.5%, which undid every line.
+- **Fixed:**
+  - Only **one scaled total per category** leaves (no names, no stand-ins, no single payments).
+  - **Fixed-price items** (subscriptions, streaming, phone and DTH recharges) **never leave, even inside a total**. They show as "kept on this device", and the on-device rules still advise on them.
+  - k is now **¼–4 on a log scale** (was 0.55–0.95).
+  - Gemini's maths is checked against the rules on the same totals it saw.
+- **Tests:** the review's attack works on the old format (200/200 sessions) and fails on the new one (popular plan prices hit the true k 0 times in 300, against 99 for a random wrong k).
+- **Codex then found the same leak through income:** a known salary (₹85,000) recovered k in 200/200 sessions, and payment counts revealed which totals were single payments. Now only SPENDING totals leave, with no counts; income and refunds stay on the device (and no income-based share is sent, since it would let the scaled income be rebuilt). The salary attack now recovers k in 0/200. The savings rate and rent-to-income share are worked out only by the rules on the device.
+- **Wording** (README, DEVPOST): "removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending".
 
 ## End-to-end run and review fixes (29 Nov)
 - **Ran for real, nothing mocked, in local Chrome** with every request recorded: no real name or amount appeared in any request. Gemini Nano is unavailable on this laptop (as expected). The cloud is refused on `127.0.0.1` because the API key only accepts the listed websites: correct, and the page now says so in one plain line.

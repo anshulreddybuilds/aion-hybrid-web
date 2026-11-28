@@ -90,7 +90,7 @@
   }
 
   function renderReceipt(p) {
-    /* One row per entry: the real side and exactly what Gemini receives for it. */
+    /* One row per category: the real side and exactly what Gemini receives for it. */
     var body = $("gLens"); clear(body);
     var cell = function (cls, name, sub) {
       var td = el("td", null, cls);
@@ -100,23 +100,35 @@
     p.rows.forEach(function (r) {
       var cr = r.direction === "credit";
       var tr = el("tr");
-      tr.setAttribute("data-id", r.id);
-      if (r.sentId) tr.setAttribute("data-sent-id", r.sentId);
+      tr.setAttribute("data-id", r.key);
+      tr.setAttribute("data-category", r.category);
+      if (r.withheld) tr.className = "withheld";
       tr.tabIndex = 0;
-      tr.setAttribute("aria-label", (r.party || "no name") + ", " + H.ghost.rupees(r.real) + ": Gemini gets " + r.standIn + ", " + r.sent);
-      tr.appendChild(cell("you", r.party || "(no name)", (CAT[r.category] || r.category) + (cr ? " · in" : "")));
+      var who = (r.parties || []).slice(0, 3).join(", ") + ((r.parties || []).length > 3 ? " +" + (r.parties.length - 3) : "");
+      var kept = { incoming: "Money in (salary, refunds)", saved: "Savings", unclear: "Unrecognised lines", withheld: "Fixed-price items" };
+      var label = r.withheld ? kept[r.key] : (CAT[r.category] || r.category);
+      tr.setAttribute("aria-label", label + ", " + H.ghost.rupees(r.real) + ": " + (r.withheld ? "kept on this device" : "Gemini gets " + r.category + " " + r.sent));
+      tr.appendChild(cell("you", label + (cr ? " · in" : ""), (who || "no names") + " · " + r.count + (r.count === 1 ? " payment" : " payments")));
       tr.appendChild(el("td", (cr ? "+" : "") + H.ghost.rupees(r.real), "amt you-amt" + (cr ? " cr" : "")));
       var gap = el("td", null, "gap"); gap.setAttribute("aria-hidden", "true"); tr.appendChild(gap);
-      tr.appendChild(cell("gem", r.standIn, r.category + (cr ? " · credit" : "")));
-      tr.appendChild(el("td", (cr ? "+" : "") + String(r.sent), "amt gem-amt"));
+      if (r.withheld) {
+        tr.appendChild(cell("gem", "kept on this device", r.reason || "known prices could reveal the secret number"));
+        tr.appendChild(el("td", "—", "amt gem-amt"));
+      } else {
+        tr.appendChild(cell("gem", r.direction + " · " + r.category, "one scaled total"));
+        tr.appendChild(el("td", (cr ? "+" : "") + String(r.sent), "amt gem-amt"));
+      }
       body.appendChild(tr);
     });
     renderWhy(p);
     var facts = $("gFacts"); clear(facts);
+    var fixed = p.rows.reduce(function (n, r) { return n + (r.key === "withheld" ? r.count : 0); }, 0);
     [
       p.count + " entries read on this device" + (p.skipped.length ? "; " + p.skipped.length + " line(s) not understood and left out" : "") + ". " +
-        p.leak.namesChecked + " real names replaced; " + p.leak.nameHits.length + " found in the text Gemini receives.",
-      "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
+        "Gemini gets one total per category: no names (" + p.leak.namesChecked + " checked, " + p.leak.nameHits.length + " found) and no single payments.",
+      "Money in, savings and unrecognised lines stay on this device. " +
+      (fixed ? fixed + " fixed-price item" + (fixed === 1 ? "" : "s") + " (subscriptions, recharges) also kept here: a known price could reveal the secret number. " : "") +
+        "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
     ].forEach(function (t) { facts.appendChild(el("li", t)); });
     $("gOutSummary").textContent = "The exact text Gemini receives (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
     $("gOut").textContent = p.outgoing;
@@ -128,17 +140,16 @@
   function renderWhy(p) {
     var sum = function (pick, key) { return p.rows.reduce(function (a, r) { return a + (pick(r) ? r[key] : 0); }, 0); };
     var housing = function (r) { return r.direction === "debit" && (r.category === "rent" || r.category === "emi"); };
-    var credit = function (r) { return r.direction === "credit"; };
-    var spent = function (r) { return r.direction === "debit" && r.category !== "savings"; };
-    var base = sum(credit, "real") > 0 ? credit : spent;
-    var you = sum(base, "real") ? sum(housing, "real") / sum(base, "real") : null;
-    var gem = sum(base, "sent") ? sum(housing, "sent") / sum(base, "sent") : null;
-    $("gWhyLabel").textContent = "Rent + EMI ÷ " + (base === credit ? "income" : "spending");
+    /* Gemini only ever gets spending, so the share it can work out is of spending. */
+    var spent = function (r) { return r.direction === "debit" && !r.withheld; };
+    var you = sum(spent, "real") ? sum(housing, "real") / sum(spent, "real") : null;
+    var gem = sum(spent, "sent") ? sum(housing, "sent") / sum(spent, "sent") : null;
+    $("gWhyLabel").textContent = "Rent + EMI ÷ spending";
     $("gWhyYou").textContent = pct(you);
     $("gWhyGem").textContent = pct(gem);
     $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked for this tab, " +
-      "between 0.55 and 0.95, never shown or sent), plus a little noise per line. Multiplying everything by one number keeps every " +
-      "proportion, so Gemini can still work out your shares and savings rate. We divide its answer by the same factor here.";
+      "between a quarter and four times, never shown or sent), plus a little noise per category. Multiplying everything by one number keeps every " +
+      "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here.";
     var gap = you != null && gem != null ? Math.abs(Math.round(you * 100) - Math.round(gem * 100)) : 0;
     $("gWhyNoise").textContent = gap ? gap + " point" + (gap === 1 ? "" : "s") + " apart: that is the small per-line noise, added so a known price can't reveal the secret factor." : "";
     $("gWhyNoise").hidden = !gap;
@@ -236,7 +247,8 @@
     var x = r.restored;
     /* A model figure that is not one of the rules' exact figures is marked
      * "about" and shown next to the rules figure. */
-    var rules = prepared.summary;
+    /* compared with the rules on the SAME totals Gemini saw (fixed-price items stay on the device) */
+    var rules = prepared.sentSummary || prepared.summary;
     var money = function (id, v, exact, rulesV) {
       $(id).textContent = v == null ? "-" : (exact ? "" : "about ") + H.ghost.rupees(v);
       $(id + "S").textContent = v == null || exact ? (v == null ? "" : "matches the rules") : "rules: " + H.ghost.rupees(rulesV);
@@ -248,7 +260,8 @@
     };
     money("aSpend", x.spend, x.spendExact, rules.spend);
     ratio("aRent", x.rentEmiShare, rules.rentEmiShare);
-    ratio("aSave", x.savingsRate, rules.savingsRate);
+    if (rules.income > 0 || !prepared.summary.income) ratio("aSave", x.savingsRate, rules.savingsRate);
+    else { $("aSave").textContent = "on this device"; $("aSaveS").textContent = "income never leaves, so only the rules work this out: " + pct(prepared.summary.savingsRate); }
     var tips = $("aTips"); clear(tips);
     x.tips.forEach(function (t) {
       var li = el("li", t.text);
@@ -264,15 +277,19 @@
     var mark = function (k, unit) { return (a[k] ? "agrees" : "differs") + " (" + one(g[k]) + unit + ")"; };
     /* With no income in the month, there is no percentage to give: say so. */
     var incomeMark = rules.income > 0 ? mark("income", "%") : (a.income ? "agrees (none in the month)" : "differs (the model found income the rules did not)");
+    /* Income never leaves (a known salary would reveal the secret number), so the
+     * model's maths can only be checked on spending. */
+    var incomeKept = !rules.income && prepared.summary.income > 0;
     $("aAgree").textContent = "Checked against the rules: amounts within " + one(lim) + "%, shares within " + one(lim) +
-      " points. Spend " + mark("spend", "%") + " · income " + incomeMark + " · rent+EMI share " + mark("rentEmiShare", " pts") +
-      " · savings rate " + mark("savingsRate", " pts") + ". Where they differ, trust step 02.";
+      " points. Spend " + mark("spend", "%") + " · rent+EMI share of spending " + mark("rentEmiShare", " pts") +
+      (incomeKept ? " · income and savings rate stay on this device" : " · income " + incomeMark + " · savings rate " + mark("savingsRate", " pts")) +
+      ". Where they differ, trust step 02.";
     show("gAnswer", true);
     if (!(opts && opts.noScroll)) scrollTo($("gAnswer"));
   }
 
   /* The live request body (what the page's own fetch() sent), pretty-printed.
-   * It holds only stand-ins and scaled numbers. */
+   * It holds only scaled category totals: no names, no single payments. */
   function renderBody(r) {
     var raw = r.evidence && r.evidence.body;
     var box = $("gBodyBox");
@@ -366,9 +383,9 @@
 
       /* 3. The disguise */
       scrollTo($("gReceiptStep"));
-      caption(3, "Before anything leaves, every name becomes a stand-in and every amount is multiplied by a <b>secret number</b>.");
+      caption(3, "Before anything leaves, payments become one total per category, each multiplied by a <b>secret number</b>. Money in, savings and fixed-price items like Netflix stay here.");
       await wait(3000);
-      var ids = ["T2", "T5", "T7"];
+      var ids = ["debit|rent", "debit|food", "withheld"];
       for (var j = 0; j < ids.length; j++) {
         var tr = light(ids[j], true);
         if (tr) tr.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
@@ -389,7 +406,7 @@
       if (out.r && out.r.ok) {
         renderAnswer(out.r, { noScroll: true });
         caption(5, out.r.source === "in_cloud"
-          ? "<em>Cloud Gemini</em> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. It worked only on stand-ins and fake numbers."
+          ? "<em>Cloud Gemini</em> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. It saw only category totals in fake numbers: no names."
           : "<b>Gemini Nano on this device</b> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. Nothing left the device.");
       } else {
         var played = false;
@@ -417,7 +434,7 @@
           await wait(7000);
         }
       }
-      caption(0, "Ghost-Math: the cloud does the maths, and never sees your money.");
+      caption(0, "Ghost-Math: Gemini gives the advice without your names or real rupees.");
       await wait(5000);
     } catch (e) {
       /* stopped, or a step failed: leave the page as it is */

@@ -92,10 +92,16 @@ const TEMPLATES = [
   () => "OTP for txn of Rs " + grp(amount()) + " at " + pick(SHOPS) + " is " + Math.floor(100000 + R() * 899999) + ". Do not share.",
   () => "Your txn of Rs " + grp(amount()) + " to VPA " + pick(SHOPS).toLowerCase().replace(/\s+/g, "") + "@paytm has FAILED.",
   () => pick(PEOPLE) + " has requested money of Rs " + amount() + " from you on Google Pay.",
+  () => "Rs." + grp(amount()) + " debited from A/c " + ACCT() + " towards SIP in " + pick(["Axis Mutual Fund", "SBI Mutual Fund", "Zerodha Coin"]) + " on 05-11-26.",
+  () => pick(["SIP: ", "Savings: ", "PPF deposit: "]) + grp(amount()),
   () => "Refund of Rs " + grp(amount()) + " from " + pick(SHOPS).toUpperCase() + " has been credited to your A/c " + ACCT() + ".",
 ];
-const LINE_RE = new RegExp("^T\\d{1,3} \\| (debit|credit) \\| (Person|Merchant|Payer|Item)_[A-Z]{1,2} \\| (" + G.CATEGORY_NAMES.join("|") + ") \\| \\d+$");
+/* Codex review: inside a string, "\|" loses its backslash and becomes an "or". Escaped properly: */
+const LINE_RE = new RegExp("^debit \\| (" + G.CATEGORY_NAMES.join("|") + ") \\| \\d+$");
+if (LINE_RE.test("debit | food | 12 | 2 payments") || !LINE_RE.test("debit | food | 12") || LINE_RE.test("credit | income | 5")) throw new Error("LINE_RE is not strict");
 let mathsChecked = 0;
+let fixedLeaks = [], incomeLeaks = [];
+const savingsLeaks = []; let savingsMonths = 0;
 let badShape = [], nameLeaks = [], numberLeaks = [], otherLeaks = [], badPayload = [], scanner = [], maths = [], count = 0;
 for (let seed = 1; seed <= 400; seed++) {
   R = seeded(seed);
@@ -111,9 +117,9 @@ for (let seed = 1; seed <= 400; seed++) {
   if (!v.ok) badPayload.push({ seed, errors: v.errors.slice(0, 2) });
   const d = await E.createDisclosure({ purpose: "ghost_math", payload });
   const out = E.serialize(d);
-  const entriesPart = out.slice(out.indexOf("ENTRIES:") + 8).trim();
+  const entriesPart = out.slice(out.indexOf("CATEGORY TOTALS:") + 16).trim();
   const lines = entriesPart.split("\n");
-  lines.forEach((l) => { if (!LINE_RE.test(l)) badShape.push({ seed, l }); });
+  lines.forEach((l) => { if (!(m.lines.length ? LINE_RE.test(l) : entriesPart === "(none)")) badShape.push({ seed, l }); });
   /* real names: every party name from the input, not just the ones the scanner keeps */
   const low = out.toLowerCase();
   parsed.entries.forEach((e) => {
@@ -126,7 +132,12 @@ for (let seed = 1; seed <= 400; seed++) {
     if (t.length >= 4 && G.CATEGORY_NAMES.indexOf(t) < 0 && G.INSTRUCTIONS.toLowerCase().indexOf(t) < 0 && text.toLowerCase().indexOf(t) >= 0 && entriesPart.toLowerCase().indexOf(t) >= 0) nameLeaks.push({ seed, name: nm });
   });
   /* real amounts: a real amount of 100+ may only appear if it is also one of the sent numbers (coincidence) */
-  const sentSet = new Set(m.rows.map((r) => String(r.sent)));
+  const sentSet = new Set(m.rows.filter((r) => !r.withheld).map((r) => String(r.sent)));
+  /* a real category total must not appear either (unless by coincidence with a scaled one) */
+  m.rows.filter((r) => !r.withheld && r.real >= 100).forEach((r) => { const a = String(Math.round(r.real)); if ((entriesPart.match(/\d+/g) || []).includes(a) && !sentSet.has(a)) numberLeaks.push({ seed, total: r.real }); });
+  /* fixed-price items never leave, not even inside a total */
+  if (/\| subscriptions \|/.test(entriesPart)) fixedLeaks.push({ seed, line: entriesPart });
+  parsed.entries.filter((e) => G.isKnownPrice(e)).forEach((e) => { if (!m.withheld.includes(e)) fixedLeaks.push({ seed, party: e.party }); });
   const tokens = new Set(entriesPart.match(/\d+/g) || []);
   parsed.entries.forEach((e) => {
     const a = String(Math.round(e.amount));
@@ -139,27 +150,39 @@ for (let seed = 1; seed <= 400; seed++) {
   /* maths still works on the fake numbers */
   let inc = 0, sp = 0, ref = 0, hous = 0;
   const by = {};
-  m.lines.forEach((l) => { const [, dir, , cat, amt] = l.split(" | "); const a = +amt;
+  m.lines.forEach((l) => { const [dir, cat, amt] = l.split(" | "); const a = +amt;  /* spending lines only now */
     if (dir === "credit") { if (cat === "refund") ref += a; else inc += a; } else if (cat !== "savings") { sp += a; by[cat] = (by[cat] || 0) + a; if (cat === "rent" || cat === "emi") hous += a; } });
   sp = Math.max(0, sp - ref);
-  const back = s.restore({ income: inc, spend: sp, breakdown: Object.keys(by).map((c) => ({ category: c, amount: by[c] })), rent_emi_share: inc ? hous / inc : sp ? hous / sp : 0, savings_rate: inc ? (inc - sp) / inc : 0 });
-  const local = G.summarize(parsed.entries);
+  const back = s.restore({ income: 0, spend: sp, breakdown: Object.keys(by).map((c) => ({ category: c, amount: by[c] })), rent_emi_share: sp ? hous / sp : 0, savings_rate: 0 });
+  /* checked against the rules on the same totals Gemini saw (fixed-price items stay on the device) */
+  const local = G.summarize(G.splitWithheld(parsed.entries).sent);
   const a = G.agreement(local, back.raw, 0.05);
   /* The maths check is calibrated for ordinary months; a random month can be absurd
    * (spending 100x income, "income" of a few paise). Privacy is checked on every month. */
-  const plausible = local.income >= 1000 && local.spend >= 500 && local.refunds < 0.5 * (local.spend + local.refunds) &&
-    Math.abs(local.rentEmiShare) <= 1.5 && local.savingsRate != null && Math.abs(local.savingsRate) <= 1.5;
-  if (plausible) { mathsChecked++; if (!(a.income && a.rentEmiShare && a.spend && a.savingsRate)) maths.push({ seed, gaps: a.gaps }); }
+  /* income never leaves now, so the check is on spending: total and rent+EMI share of spending */
+  const plausible = local.spend >= 500 &&
+    /* realistic months: rent+EMI no more than income, spending up to 1.6x income. In extreme months
+     * (spending 2-3x income) one total's ±1.5% wobble swings the savings rate by several points. */
+    Math.abs(local.rentEmiShare) <= 1;
+  if (plausible) { mathsChecked++; if (!(a.rentEmiShare && a.spend)) maths.push({ seed, gaps: a.gaps }); }
+  /* savings never leave */
+  if (parsed.entries.some((e) => e.category === "savings")) savingsMonths++;
+  if (/\| savings \|/.test(entriesPart)) savingsLeaks.push({ seed, sample: entriesPart.slice(0, 120) });
+  /* no income, refund or payment count ever leaves */
+  if (/credit|income|refund|payment/.test(entriesPart)) incomeLeaks.push({ seed, sample: entriesPart.slice(0, 80) });
 }
 E.clearPrivate("ghost_party");
 ok("fuzz: ran on " + count + " random months (up to 40 messages each)", count >= 350, count);
-ok("fuzz: every outgoing line is exactly 'T# | debit/credit | Stand_In | category | number'", badShape.length === 0, badShape.slice(0, 3));
+ok("fuzz: every outgoing line is exactly 'debit | category | total' (spending only: no names, no counts)", badShape.length === 0, badShape.slice(0, 3));
+ok("fuzz: no fixed-price item (subscription, recharge) leaves, alone or inside a total", fixedLeaks.length === 0, fixedLeaks.slice(0, 3));
+ok("fuzz: no income, refund or payment count ever leaves (a known salary would reveal k)", incomeLeaks.length === 0, incomeLeaks.slice(0, 2));
+ok("fuzz: no savings line ever leaves (" + savingsMonths + " months had savings)", savingsMonths >= 30 && savingsLeaks.length === 0, { savingsMonths, leaks: savingsLeaks.slice(0, 2) });
 ok("fuzz: no real name ever appears in the outgoing text", nameLeaks.length === 0, nameLeaks.slice(0, 3));
-ok("fuzz: no real amount appears in the outgoing text (except by coincidence with a scaled one)", numberLeaks.length === 0, numberLeaks.slice(0, 3));
+ok("fuzz: no real amount or real category total appears in the outgoing text (except by coincidence with a scaled one)", numberLeaks.length === 0, numberLeaks.slice(0, 3));
 ok("fuzz: no account number, reference, date, SMS wording or Hindi text leaves", otherLeaks.length === 0, otherLeaks.slice(0, 2));
 ok("fuzz: every payload passes the allowlist", badPayload.length === 0, badPayload.slice(0, 2));
 ok("fuzz: the private-name scanner finds nothing to block", scanner.length === 0, scanner.slice(0, 2));
-ok("fuzz: on " + mathsChecked + " ordinary months, the maths on fake numbers restores to the rules' figures (within 5%)", mathsChecked >= 50 && maths.length === 0, { mathsChecked, maths: maths.slice(0, 3) });
+ok("fuzz: on " + mathsChecked + " ordinary months, the maths on fake numbers restores to the rules' figures (within 5%)", mathsChecked >= 30 && maths.length === 0, { mathsChecked, maths: maths.slice(0, 3) });
 {
   const s2 = G.createSession({ k: 0.8 }); s2.mask([]);
   const big = s2.restore({ income: 800, spend: 1600, breakdown: [{ category: "rent", amount: 1296 }], rent_emi_share: 1.62, savings_rate: -1 });

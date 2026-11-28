@@ -18,28 +18,23 @@ srv = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(Q, directory
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{PORT}/"
 
-LINE = re.compile(r"(T\d+) \| (debit|credit) \| ((?:Person|Merchant|Payer|Item)_[A-Z]+) \| (\w+) \| (\d+)")
+LINE = re.compile(r"debit \| ([a-z]+) \| (\d+)(?![\d ])")
 def maths(lines):
     inc = sp = hous = 0; by = {}
-    for _id, d, who, cat, amt in lines:
+    for cat, amt in lines:
         a = int(amt)
-        if d == "credit": inc += a
-        elif cat != "savings":
+        if cat != "savings":
             sp += a; by[cat] = by.get(cat, 0) + a
             if cat in ("rent", "emi"): hous += a
-    rent_who = next((w for _i, d, w, c, _a in lines if c == "rent"), "Person_A")
-    # stand-in letters are handed out in a secret order: name the biggest food line, as a model would
-    food_who = max(((int(a), w) for _i, d, w, c, a in lines if c == "food"), default=(0, "Merchant_B"))[1]
-    subs_who, subs_amt = next(((w, int(a)) for _i, d, w, c, a in lines if c == "subscriptions"), ("Merchant_C", 0))
-    shop_who = next((w for _i, d, w, c, _a in lines if c == "shopping"), "Merchant_G")
-    cloud["sent"] = [int(a) for *_x, a in lines]
+    cloud["sent"] = [int(a) for _c, a in lines]
+    # Gemini sees category totals only, so its advice names categories
     return {"income": inc, "spend": sp, "breakdown": [{"category": c, "amount": v} for c, v in by.items()],
-            "rent_emi_share": hous / inc if inc else 0, "savings_rate": (inc - sp) / inc if inc else 0,
-            "tips": [{"text": "Renegotiate rent with " + rent_who + " to save {amount} a month.", "amount": by.get("rent", 0) * 0.1},
-                     {"text": cloud["tip2"].replace("{FOOD}", food_who), "amount": by.get("food", 0) / 3},
+            "rent_emi_share": hous / sp if sp else 0, "savings_rate": 0,
+            "tips": [{"text": "Renegotiate rent to save {amount} a month.", "amount": by.get("rent", 0) * 0.1},
+                     {"text": cloud["tip2"], "amount": by.get("food", 0) / 3},
                      {"text": "Your total spend is {amount}.", "amount": sp},
-                     {"text": "cancel subscriptions with " + subs_who + " to save " + str(subs_amt) + " a month", "amount": 0},
-                     {"text": "Cut " + shop_who + " shopping to save {amount} a month.", "amount": by.get("shopping", 0)}]}
+                     {"text": "cancel some transport rides to save " + str(by.get("transport", 0)) + " a month", "amount": 0},
+                     {"text": "Cut shopping to save {amount} a month.", "amount": by.get("shopping", 0)}]}
 
 FAKE_NANO = r"""
 window.__nanoAvail = 'unavailable';
@@ -48,16 +43,16 @@ window.LanguageModel = {
   availability: async () => window.__nanoAvail,
   create: async () => ({
     prompt: async (m) => { window.__nanoCalls++; const s = JSON.stringify(m);
-      const re = /(T\d+) \| (debit|credit) \| (\w+) \| (\w+) \| (\d+)/g; let x, inc = 0, sp = 0, h = 0, by = {};
-      while ((x = re.exec(s))) { const a = +x[5]; if (x[2] === 'credit') inc += a; else if (x[4] !== 'savings') { sp += a; by[x[4]] = (by[x[4]] || 0) + a; if (x[4] === 'rent' || x[4] === 'emi') h += a; } }
+      const re = /debit \| ([a-z]+) \| (\d+)/g; let x, inc = 0, sp = 0, h = 0, by = {};
+      while ((x = re.exec(s))) { const a = +x[2]; if (x[1] !== 'savings') { sp += a; by[x[1]] = (by[x[1]] || 0) + a; if (x[1] === 'rent' || x[1] === 'emi') h += a; } }
       return JSON.stringify({ income: inc, spend: sp, breakdown: Object.keys(by).map((c) => ({ category: c, amount: by[c] })),
-        rent_emi_share: h / inc, savings_rate: (inc - sp) / inc, tips: [{ text: 'On-device tip: food is {amount}.', amount: by.food || 0 }] }); },
+        rent_emi_share: h / sp, savings_rate: 0, tips: [{ text: 'On-device tip: food is {amount}.', amount: by.food || 0 }] }); },
     promptStreaming: () => new ReadableStream({ start(c) { c.enqueue('x'); c.close(); } }),
     destroy() {} }),
 };
 """
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
-cloud = {"mode": "ok", "bodies": [], "tip2": "Cut {FOOD} orders, which cost {amount}."}
+cloud = {"mode": "ok", "bodies": [], "tip2": "Cut food delivery orders, which cost {amount}."}
 def vertex(route):
     r = route.request
     if r.method == "OPTIONS": return route.fulfill(status=204, headers=CORS)
@@ -89,7 +84,9 @@ html = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
 ok("static: the home page (Ghost-Math) loads no external script or font", not re.search(r'(href|src)="https?://', html))
 
 with sync_playwright() as p:
-    b = p.chromium.launch(channel="chrome", headless=True)
+    # No test traffic leaves this machine: Chrome cannot resolve any host but the local server (routed fakes still answer).
+    b = p.chromium.launch(channel="chrome", headless=True,
+                          args=["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     def ctx_page(recording=None, **kw):
         ctx = b.new_context(**kw)
         ctx.route("**/ghost-demo-recording.json", (lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(recording)))
@@ -112,23 +109,33 @@ with sync_playwright() as p:
     ok("rules: rent+EMI share 43%", pg.text_content("#kRent") == "43%", pg.text_content("#kRent"))
     ok("rules: savings rate 45%", pg.text_content("#kSave") == "45%", pg.text_content("#kSave"))
     rows = pg.evaluate("""[...document.querySelectorAll('#gLens tr')].map(tr => ({
-        id: tr.dataset.id, sentId: tr.dataset.sentId, you: tr.querySelector('td.you .nm').textContent, youAmt: tr.querySelector('td.you-amt').textContent,
+        id: tr.dataset.id, you: tr.querySelector('td.you .nm').textContent, youSub: tr.querySelector('td.you .ct').textContent, youAmt: tr.querySelector('td.you-amt').textContent,
         gem: tr.querySelector('td.gem .nm').textContent, gemCat: tr.querySelector('td.gem .ct').textContent,
         gemAmt: tr.querySelector('td.gem-amt').textContent }))""")
     out_lines = pg.text_content("#gOut").split("\n")
-    ok("lens: one aligned row per entry (12)", len(rows) == 12)
-    ok("lens: row T2 pairs rameshkumar ₹24,000 with a person stand-in", rows[1]["you"] == "rameshkumar" and rows[1]["youAmt"] == "₹24,000" and rows[1]["gem"].startswith("Person_"), rows[1])
-    def sent_line(r): return " | ".join([r["sentId"], "credit" if r["gemAmt"].startswith("+") else "debit", r["gem"], r["gemCat"].split(" · ")[0], r["gemAmt"].lstrip("+")])
-    ok("lens: every right-hand side is exactly a line of the text Gemini receives", all(sent_line(r) in out_lines for r in rows), [sent_line(r) for r in rows][:2])
-    ok("lens: no real name on the right-hand side", not [r for r in rows if r["you"] in r["gem"] or r["gem"] in r["you"]])
+    out_lines_entries = [l for l in out_lines if LINE.fullmatch(l)]
+    kept = [r for r in rows if r["gem"] == "kept on this device"]
+    sent_rows = [r for r in rows if r["gem"] != "kept on this device"]
+    ok("lens: one row per spending category, plus money in, savings and fixed-price items kept on the device",
+       len(sent_rows) == len(out_lines_entries) == 8 and [r["you"].split(" (")[0] for r in kept] == ["Money in", "Savings", "Fixed-price items"] and all(r["gemAmt"] == "—" for r in kept),
+       (len(rows), len(out_lines_entries), [r["you"] for r in kept]))
+    after = [l for l in pg.text_content("#gOut").split("CATEGORY TOTALS:", 1)[1].split("\n") if l.strip()]
+    ok("lens: nothing but those eight lines follows CATEGORY TOTALS", after == out_lines_entries and len(after) == 8, after)
+    ok("lens: income (₹85,000) is kept on this device, not sent", any(r["you"].startswith("Money in") and r["youAmt"] == "+₹85,000" for r in kept) and not re.search(r"income|credit", "\n".join(out_lines_entries)))
+    rent = next(r for r in rows if r["id"] == "debit|rent")
+    ok("lens: the rent row pairs the real ₹24,000 (rameshkumar) with one scaled rent total", rent["you"] == "Rent" and rent["youAmt"] == "₹24,000" and "rameshkumar" in rent["youSub"] and rent["gem"] == "debit · rent", rent)
+    def sent_line(r): return " | ".join([r["gem"].split(" · ")[0], r["gem"].split(" · ")[1], r["gemAmt"].lstrip("+")])
+    ok("lens: every right-hand side is exactly a line of the text Gemini receives (no counts shown or sent)", all(sent_line(r) in out_lines for r in sent_rows) and all(r["gemCat"] == "one scaled total" for r in sent_rows), [sent_line(r) for r in sent_rows][:2])
+    ok("lens: no real name anywhere on the right-hand side", not [r for r in rows if re.search(r"rameshkumar|NETFLIX|swiggy|Priya|ACME|HDFC", r["gem"] + r["gemCat"])])
+    ok("lens: Netflix is kept on this device, not sent", any("NETFLIX" in r["youSub"] for r in kept) and not re.search(r"\| subscriptions \|", pg.text_content("#gOut")))
     ok("lens: column headings say what you see / what Gemini gets", "What you see" in pg.text_content("#gReceiptStep thead") and "What Gemini gets" in pg.text_content("#gReceiptStep thead"))
     wy, wg = pg.text_content("#gWhyYou"), pg.text_content("#gWhyGem")
-    ok("why: your rent+EMI share (43%) is the rules figure", wy == "43%" and pg.text_content("#kRent") == wy, (wy, pg.text_content("#kRent")))
+    ok("why: the share Gemini can see is of spending (rent+EMI ÷ spending, 79%)", wy == "79%" and "spending" in pg.text_content("#gWhyLabel"), (wy, pg.text_content("#gWhyLabel")))
     ok("why: the same share from Gemini's numbers is within 2 points", abs(int(wy.rstrip("%")) - int(wg.rstrip("%"))) <= 2, (wy, wg))
     ok("why: a plain-English line explains it", "same secret factor" in pg.text_content("#gWhyText") and "who you pay" in pg.text_content("#gWhy"))
     out = pg.text_content("#gOut")
     ok("receipt: outgoing text has no real name, account or real amount", not [x for x in REAL if x in out], [x for x in REAL if x in out])
-    ok("receipt: says 0 real names found", "12 real names replaced; 0 found in the text Gemini receives" in pg.text_content("#gFacts"), pg.text_content("#gFacts"))
+    ok("receipt: says 0 real names found", "no names (12 checked, 0 found)" in pg.text_content("#gFacts"), pg.text_content("#gFacts"))
     ok("button: cloud route says it sends to cloud Gemini", "cloud Gemini" in pg.text_content("#ghostSendBtn"))
     n0 = len(cloud["bodies"])
     pg.evaluate("document.getElementById('ghostSendBtn').click()")
@@ -143,15 +150,16 @@ with sync_playwright() as p:
     ok("label: answered by cloud Gemini, body observed, 0 real names", "cloud Gemini" in who and "real names in it: 0" in who and "observed: no" not in who, who)
     ok("restore: model spend back near real rupees", pg.text_content("#aSpend") in ("₹46,777",) or abs(int(re.sub(r"\D", "", pg.text_content("#aSpend"))) - 46777) <= 46777 * 0.02, pg.text_content("#aSpend"))
     tips = pg.text_content("#aTips")
-    ok("restore: stand-in names in tips become real names", "rameshkumar" in tips and not re.search(r"(Person|Merchant|Payer)_[A-Z]", tips) and "swiggy" in tips, tips)
-    ok("partial: the rent tip is a partial cut (about ₹2,400), named and in real rupees", re.search(r"rameshkumar to save about ₹2,\d{3} a month", tips) is not None, tips)
+    ok("restore: the advice is about categories, in real rupees, with no names or stand-ins", "₹" in tips and "rent" in tips.lower() and not re.search(r"(Person|Merchant|Payer)_[A-Z]", tips), tips)
+    ok("partial: the rent tip is a partial cut (about ₹2,400) in real rupees", re.search(r"rent to save about ₹2,\d{3} a month", tips) is not None, tips)
     ok("partial: a tip cutting all shopping (the whole category) is left out", "AMAZON" not in tips and "left out" in tips, tips)
-    ok("restore: spend card shows the exact rules figure", pg.text_content("#aSpend") == "₹46,777", pg.text_content("#aSpend"))
+    # the check compares Gemini's maths with the rules on the SAME totals it saw (₹46,777 less the ₹649 Netflix kept on the device)
+    ok("restore: spend card shows the exact rules figure on the totals Gemini saw (₹46,128)", pg.text_content("#aSpend") == "₹46,128", pg.text_content("#aSpend"))
     ok("tips: the statement tip with no action is left out and says so", "Your total spend" not in tips and "left out" in tips, tips)
-    ok("screen: the bare-number tip from the model shows the real ₹649 a month", "NETFLIX to save ₹649 a month" in tips, tips)
+    ok("screen: a bare number the model writes for a category shows its real total (₹620 transport)", "transport rides to save ₹620 a month" in tips, tips)
     # Real figures on this page (each entry and the rules' totals); any other number from the request is a leak.
     ok("tips: every tip starts with a capital letter", all(li[:1].isupper() for li in pg.locator("#aTips li").all_text_contents() if "left out" not in li), pg.locator("#aTips li").all_text_contents())
-    ok("tips: a lowercase model tip is capitalised", "Cancel subscriptions with NETFLIX" in tips, tips)
+    ok("tips: a lowercase model tip is capitalised", "Cancel some transport rides" in tips, tips)
     reals = {int(re.sub(r"\D", "", t)) for t in pg.locator("#gLens td.you-amt").all_text_contents()}
     reals |= {46777, 85000, 36450, 5000, 38223}
     flat = tips.replace(",", "")
@@ -159,7 +167,8 @@ with sync_playwright() as p:
     ok("screen: no scaled number from the request appears in the tips (with or without ₹)", not leaked, (leaked, tips))
     bare = [d for d in re.findall(r"(?<![₹\d,.])\d[\d,]*(?![\d,]|\s*%)", tips) if int(d.replace(",", "")) >= 10]
     ok("screen: every number of 10+ in the tips has a ₹ sign (or is a %)", not bare, (bare, tips))
-    ok("check: model's maths agrees with the rules", pg.text_content("#aAgree").count("agrees") == 4, pg.text_content("#aAgree"))
+    ok("check: model's maths agrees with the rules on spending; income and savings rate stay on this device", pg.text_content("#aAgree").count("agrees") == 2 and "income and savings rate stay on this device" in pg.text_content("#aAgree"), pg.text_content("#aAgree"))
+    ok("check: the savings-rate card says it is worked out on this device only", pg.text_content("#aSave") == "on this device" and "45%" in pg.text_content("#aSaveS"), (pg.text_content("#aSave"), pg.text_content("#aSaveS")))
     rc = pg.evaluate("AionHybrid.telemetry.getReceipts().filter(r => r.route === 'cloud-ghost-math')")
     ok("receipt: one frozen cloud-ghost-math receipt, body observed, 0 private hits", len(rc) == 1 and rc[0]["egressAudit"]["bodyObserved"] is True and rc[0]["egressAudit"]["privateValueHits"] == 0, rc)
     # Send again: a fresh approval, still one body per click.
@@ -170,40 +179,40 @@ with sync_playwright() as p:
     ok("body: the request-body toggle appears after a send", pg.is_visible("#gBodyBox") and "actually received" in pg.text_content("#gBodySum"))
     pg.click("#gBodySum")
     body_txt = pg.text_content("#gBody")
-    ok("body: it shows the real request (JSON with the stand-in lines), opened by the toggle", pg.evaluate("document.getElementById('gBodyBox').open") and re.search(r"Person_[A-Z]", body_txt) and '"contents"' in body_txt)
+    ok("body: it shows the real request (JSON with the stand-in lines), opened by the toggle", pg.evaluate("document.getElementById('gBodyBox').open") and "CATEGORY TOTALS" in body_txt and not re.search(r"Person_[A-Z]", body_txt) and '"contents"' in body_txt)
     ok("body: no real name, account or real amount in the shown request", not [x for x in REAL if x in body_txt], [x for x in REAL if x in body_txt])
-    pg.click("#gLens tr[data-id='T5']")
+    pg.click("#gLens tr[data-id='debit|food']")
     pg.wait_for_timeout(450)  # let the 0.25 s highlight transition finish
     lit = pg.evaluate("[...document.querySelectorAll('#gLens tr.is-lit')].map(t => t.dataset.id)")
-    shade = pg.evaluate("(() => { const tr = document.querySelector('#gLens tr[data-id=T5]'); return [getComputedStyle(tr.querySelector('td.you')).backgroundColor, getComputedStyle(tr.querySelector('td.gem-amt')).boxShadow]; })()")
-    ok("highlight: clicking a row lights that entry on both sides", lit == ["T5"] and shade[0] != "rgba(0, 0, 0, 0)" and "inset" in shade[1], (lit, shade))
-    pg.click("#gLens tr[data-id='T5']")
+    shade = pg.evaluate("(() => { const tr = document.querySelector('#gLens tr[data-id=\"debit|food\"]'); return [getComputedStyle(tr.querySelector('td.you')).backgroundColor, getComputedStyle(tr.querySelector('td.gem-amt')).boxShadow]; })()")
+    ok("highlight: clicking a row lights that entry on both sides", lit == ["debit|food"] and shade[0] != "rgba(0, 0, 0, 0)" and "inset" in shade[1], (lit, shade))
+    pg.click("#gLens tr[data-id='debit|food']")
     ok("highlight: clicking it again clears it", pg.evaluate("document.querySelectorAll('#gLens tr.is-lit').length") == 0)
-    pg.focus("#gLens tr[data-id='T2']")
-    ok("highlight: rows are reachable by keyboard and named for screen readers", pg.evaluate("document.activeElement.dataset.id") == "T2" and "Gemini gets Person_" in pg.evaluate("document.activeElement.getAttribute('aria-label')"))
+    pg.focus("#gLens tr[data-id='debit|rent']")
+    ok("highlight: rows are reachable by keyboard and named for screen readers", pg.evaluate("document.activeElement.dataset.id") == "debit|rent" and "Gemini gets rent" in pg.evaluate("document.activeElement.getAttribute('aria-label')"))
     ok("recording: a real cloud answer for the sample offers 'save as the demo recording'", pg.is_visible("#gSaveRec"))
     with pg.expect_download() as dl:
         pg.click("#gSaveRec")
     saved = json.loads(open(dl.value.path(), encoding="utf8").read())
-    ok("recording: the saved file is a valid recording of the sample's disguised request", saved.get("schema") == "ghost-demo-recording.v1" and "Person_" in saved["requestText"] and not [x for x in REAL if x in saved["requestText"]] and 0.55 <= saved["k"] <= 0.95, {k: saved.get(k) for k in ("schema", "k", "model")})
+    ok("recording: the saved file is a valid recording of the sample's disguised request", saved.get("schema") == "ghost-demo-recording.v2" and "CATEGORY TOTALS" in saved["requestText"] and not [x for x in REAL if x in saved["requestText"]] and 0.25 <= saved["k"] <= 4 and "standIns" not in saved, {k: saved.get(k) for k in ("schema", "k", "model")})
     RECORDING["data"] = saved
 
     # ---------- hostile cloud: HTML in a tip ----------
-    cloud["tip2"] = "Cut <img src=x onerror=\"window.__pwned=1\"> {FOOD} to free {amount}."
+    cloud["tip2"] = "Cut <img src=x onerror=\"window.__pwned=1\"> food delivery to free {amount}."
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(1500)
     ok("hostile: HTML from the model is shown as text", pg.locator("#aTips img").count() == 0 and "<img" in pg.text_content("#aTips") and not pg.evaluate("window.__pwned"))
-    cloud["tip2"] = "Cut {FOOD} orders, which cost {amount}."
+    cloud["tip2"] = "Cut food delivery orders, which cost {amount}."
 
     # ---------- a model figure that matches no rules figure ----------
     cloud["skew"] = 0.965
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(1500)
     sp, sps = pg.text_content("#aSpend"), pg.text_content("#aSpendS")
-    ok("about: an off spend is marked 'about' with the rules figure beside it", sp.startswith("about ₹") and sps == "rules: ₹46,777", (sp, sps))
-    sv, svs = pg.text_content("#aSave"), pg.text_content("#aSaveS")
-    ok("about: an off savings rate is marked 'about' with the rules rate beside it", sv.startswith("about ") and svs == "rules: 45%", (sv, svs))
+    ok("about: an off spend is marked 'about' with the rules figure beside it", sp.startswith("about ₹") and sps == "rules: ₹46,128", (sp, sps))
+    rv, rvs = pg.text_content("#aRent"), pg.text_content("#aRentS")
+    ok("about: the rent share is shown against the rules' share of spending", rvs in ("matches the rules", "rules: 79%"), (rv, rvs))
     ag = pg.text_content("#aAgree")
     marks = re.findall(r"(agrees|differs) \((\d+\.\d)(?:%| pts)\)", ag)
-    ok("check: wording states 3.5 and each verdict matches its printed gap", "within 3.5%" in ag and len(marks) == 4 and all((v == "agrees") == (float(n) <= 3.5) for v, n in marks), ag)
+    ok("check: wording states 3.5 and each verdict matches its printed gap", "within 3.5%" in ag and len(marks) == 2 and all((v == "agrees") == (float(n) <= 3.5) for v, n in marks), ag)
     ok("per month: model tips say 'a month'", all("month" in li for li in pg.locator("#aTips li").all_text_contents() if "left out" not in li), pg.locator("#aTips li").all_text_contents())
     cloud["skew"] = None
 
@@ -234,11 +243,11 @@ with sync_playwright() as p:
     pg.select_option("#gRoute", "prefer_in_cloud")
     n0 = len(cloud["bodies"])
     caps = run_demo(pg)
-    ok("demo: plays six numbered captions, then a closing line", all(any(c.startswith(str(i) + " / 6") for c in caps) for i in range(1, 7)) and "never sees your money" in caps[-1], caps)
-    ok("demo: types the sample, reads it on the device and shows the disguise", pg.input_value("#gInput") == pg.evaluate("AionHybrid.ghost.samples.sms") and pg.is_visible("#gLocal") and pg.locator("#gLens tr").count() == 12)
+    ok("demo: plays six numbered captions, then a closing line", all(any(c.startswith(str(i) + " / 6") for c in caps) for i in range(1, 7)) and "without your names or real rupees" in caps[-1], caps)
+    ok("demo: types the sample, reads it on the device and shows the disguise", pg.input_value("#gInput") == pg.evaluate("AionHybrid.ghost.samples.sms") and pg.is_visible("#gLocal") and pg.locator("#gLens tr").count() == 11)
     ok("demo: the demo click approves exactly one send of the sample", len(cloud["bodies"]) == n0 + 1, len(cloud["bodies"]) - n0)
     ok("demo: a live cloud answer is shown and labelled live (not recorded)", "Answered by cloud Gemini" in pg.text_content("#gWho") and pg.is_hidden("#gRecorded") and any("Cloud Gemini" in c and "answered in" in c for c in caps), caps)
-    ok("demo: ends with the privacy receipt open (the real request)", pg.evaluate("document.getElementById('gBodyBox').open") and "Person_" in pg.text_content("#gBody"))
+    ok("demo: ends with the privacy receipt open (the real request)", pg.evaluate("document.getElementById('gBodyBox').open") and "CATEGORY TOTALS" in pg.text_content("#gBody"))
     ok("demo: no page errors", not errs, errs)
     ctx.close()
 
@@ -252,8 +261,8 @@ with sync_playwright() as p:
     ok("fallback: the caption says it is a recorded real Gemini answer", any("recorded real Gemini answer" in c for c in caps), caps)
     ok("fallback: the source line says recorded, with the model", pg.text_content("#gWho").startswith("Recorded Gemini answer (gemini-3.5-flash-lite)"), pg.text_content("#gWho"))
     tips3 = pg.text_content("#aTips")
-    ok("fallback: recorded tips are in real rupees with real names", "₹" in tips3 and "swiggy" in tips3 and "Merchant_" not in tips3 and "Person_" not in tips3, tips3)
-    ok("fallback: recorded figures agree with the rules", pg.text_content("#aAgree").count("agrees") == 4, pg.text_content("#aAgree"))
+    ok("fallback: recorded tips are in real rupees, about categories, with no stand-ins", "₹" in tips3 and "rent" in tips3.lower() and "Merchant_" not in tips3 and "Person_" not in tips3, tips3)
+    ok("fallback: recorded figures agree with the rules", pg.text_content("#aAgree").count("agrees") == 2, pg.text_content("#aAgree"))
     ok("fallback: the receipt shows the recording's request, labelled", "when this was recorded" in pg.text_content("#gBodySum"))
     ok("fallback: no page errors", not errs, errs)
     ctx.close()
@@ -302,6 +311,10 @@ with sync_playwright() as p:
     ok("phone: the lens fits the screen (no table wider than 390 px)", pg.evaluate("document.querySelector('.lens').scrollWidth <= document.querySelector('.lens').clientWidth + 1"))
     pg.screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "ghost_shot.png"), full_page=True)
     ctx.close()
+    # every request the cloud mock ever received: each line after the heading is a spending total
+    sent = [l for body in cloud["bodies"] for l in json.loads(body)["contents"][0]["parts"][0]["text"].split("CATEGORY TOTALS:", 1)[1].split("\n") if l.strip()]
+    stray = [l for l in sent if not LINE.fullmatch(l) or LINE.fullmatch(l).group(1) in ("savings", "subscriptions", "income", "refund")]
+    ok("every request: only spending category totals follow the heading (no credit, savings or fixed-price line)", sent and not stray, stray[:3])
     b.close()
 
 srv.shutdown()

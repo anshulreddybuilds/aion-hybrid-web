@@ -192,7 +192,7 @@ export function serialize(d) {
     return p.instructions + "\n\nGOAL:\n" + p.goal + "\n\nTASK REFERENCES:\n" + refs + "\n\nCONSTRAINTS:\n" + cons;
   }
   if (d.purpose === "ghost_math") {
-    return p.instructions + "\n\nENTRIES:\n" + ((p.entries || []).join("\n") || "(none)");
+    return p.instructions + "\n\nCATEGORY TOTALS:\n" + ((p.entries || []).join("\n") || "(none)");
   }
   if (d.purpose === "case_research") {
     const passages = (p.shared_passages || []).map((x) => "[" + x.id + "] " + x.text).join("\n") || "(none shared)";

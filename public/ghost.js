@@ -77,9 +77,9 @@
       ac.title = s.appCheck.detail || "";
     }
     var n = $("gNano");
-    var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "unavailable", unsupported: "not on this browser" }[s.nano] || s.nano;
+    var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "desktop Chrome only · cloud active", unsupported: "desktop Chrome only · cloud active" }[s.nano] || s.nano;
     n.textContent = "Gemini Nano: " + label;
-    n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" ? "warn" : "bad");
+    n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" || s.nano === "unavailable" || s.nano === "unsupported" ? "warn" : "bad");
     n.title = s.nanoDetail || "";
     /* Gemini Nano can be downloaded from here (Chrome asks for a click to start it). */
     var nb = $("gNanoBtn");

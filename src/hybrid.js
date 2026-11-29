@@ -268,7 +268,9 @@ async function checkNano() {
     else detail = "Chrome's Prompt API is off. See README (chrome://flags).";
   } else {
     try {
-      const a = await window.LanguageModel.availability(NANO_OPTS);
+      /* Some browsers expose the API but never answer: give up after 4 s, so the pill never hangs on "checking". */
+      const a = await Promise.race([window.LanguageModel.availability(NANO_OPTS),
+        new Promise((_, no) => setTimeout(() => no(new Error("no answer from Chrome in 4 s")), 4000))]);
       next = a === "available" ? "ready" : a === "downloadable" ? "downloadable"
         : a === "downloading" ? "downloading" : "unavailable";
       if (next === "unavailable") detail = "This device cannot run Gemini Nano (needs enough storage and a supported computer).";

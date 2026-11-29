@@ -81,10 +81,11 @@ Firebase (project `aion-hybrid-ai`; use your own project for a fork):
 | Command | What it covers | Result |
 |---|---|---|
 | `node tests/ghost.test.mjs` | parser, rules, k range (¼–4, 300 real sessions), the Netflix-price and known-salary attacks (both work on the old per-payment format, both fail on spending totals), scale/restore round trips (k = ¼…4 and 40 random sessions), hostile replies, snapping, partial-cut tips, no scaled amount on screen (30 sessions × 5 writing styles), the allowlist and serializer | 122/122 |
-| `node tests/ghost_edge.test.mjs` | 42 real-world edge cases (money sent to the reader, plans named only in the alert, OTP, failed, refunds, crore, Hindi, Hinglish, duplicates, 200+ messages, empty input) and a **fuzz test of 400 random months**: every outgoing line is exactly `debit \| category \| total` (spending only: no names, no counts, no income, no savings), no fixed-price item leaves even inside a total, and no real amount, account, reference, date or Hindi text appears | 55/55 |
+| `node tests/ghost_edge.test.mjs` | 42 real-world edge cases (money sent to the reader, plans named only in the alert, OTP, failed, refunds, crore, Hindi, Hinglish, duplicates, 200+ messages, empty input) and a **fuzz test of 400 random months**: every outgoing line is exactly `debit \| category \| total` (spending only: no names, no counts, no income, no savings), no fixed-price item leaves even inside a total, and no real amount, account, reference, date or Hindi text appears | 71/71 |
 | `python tests/ghost_smoke.py` | the page in headless Chrome: rules, the side-by-side view, sending, restoring, the check, the request body, the demo (live, recorded fallback, no recording), saving a recording, a slow or failing cloud, 320 px, a missing main script | 94/94 |
 | `python tests/ghost_attack.py` | a hostile month (HTML, emoji, Hindi in names); **every request the page makes** searched for real names and amounts; nothing in browser storage or the console; cloud down / hanging / prose; Nano download and answers; keyboard + reduced motion; 320 px to tablet sizes | 49/49 |
-| `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 18 |
+| `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 23 |
+| `node tests/ghost_nov29.test.mjs`, `firstuser_nov29.test.mjs` | fixes from the 29 Nov real-PC and first-time-user tests (bank "Cr" not read as crore, loan spam not counted as income, dates without a year, fresh pages after an update) | 33/33, 29/29 |
 
 In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. The mock cloud does honest maths on exactly the lines in the request body it receives.
 
@@ -92,7 +93,9 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 
 **Done for real (author's Chrome, preview channel, Nov 2026):** cloud Gemini answered through App Check (gemini-3.5-flash-lite, 2.7–4.0 s, 0 of 12 real names in the request; restored figures agree with the rules; tips in real rupees). Several real checks found bugs that were then fixed (tips shown in scaled numbers; a 3.5% gap reported as "differs").
 
-**Not yet done for real:** Gemini Nano answering on this page (the author's 8 GB laptop can't run it; a test on another PC is planned, see `FRIEND_PC_TEST.md`), and the demo's recorded-answer fallback with a bundled recording.
+**Also done for real (29 Nov 2026):** Gemini Nano answered on this page on a friend's desktop PC in Chrome (the author's 8 GB laptop can't run it). `FRIEND_PC_TEST.md` has the steps used.
+
+**Not yet done for real:** the demo's recorded-answer fallback with a bundled recording.
 
 ## Honest limits
 

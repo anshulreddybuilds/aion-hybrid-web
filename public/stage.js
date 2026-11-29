@@ -36,7 +36,7 @@
     only_on_device: "Only device: nothing on this page is sent to the cloud.",
   };
   var ROUTE_SHORT = { prefer_on_device: "prefer device", only_on_device: "only device", prefer_in_cloud: "prefer cloud", only_in_cloud: "only cloud" };
-  var SHORT_TITLE = { brightline: "LED wall", savita: "Kirana restock", scam: "Scam call" };
+  var SHORT_TITLE = { brightline: "LED wall", savita: "Kirana restock", scam: "Scam" };
   var NANO_TEXT = { checking: "checking", ready: "ready", downloadable: "needs download", downloading: "downloading", unavailable: "unavailable", unsupported: "not here" };
   var NANO_WHY = {
     checking: "Checking for Gemini Nano in this browser.",

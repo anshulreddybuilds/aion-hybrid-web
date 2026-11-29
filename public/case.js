@@ -796,10 +796,10 @@
         '<div class="case-actions"><button type="button" class="pill hy-btn" id="caseResetBtn">RESET SAMPLE CASE</button></div>' +
       '</section>' +
       '<section class="card wide case-card" id="caseIntakeCard">' +
-        '<div class="card-head"><div class="card-title">Add a supplier quote</div></div>' +
-        '<div class="card-sub">Paste the quote text, or drop a PNG/JPEG screenshot. Text is sorted by plain code; an image is read by Gemini Nano on this device. ' +
+        '<div class="card-head"><div class="card-title">' + (c.caseKind === "scam" ? "Add what the caller said" : "Add a supplier quote") + '</div></div>' +
+        '<div class="card-sub">' + (c.caseKind === "scam" ? "Paste what the caller or message said, or drop a PNG/JPEG screenshot." : "Paste the quote text, or drop a PNG/JPEG screenshot.") + ' Text is sorted by plain code; an image is read by Gemini Nano on this device. ' +
         'Neither is uploaded. This replaces the proposal below; your private requirements stay. RESET SAMPLE CASE brings the sample back.</div>' +
-        '<textarea class="case-ta" rows="3" id="caseIntakeText" placeholder="Paste a supplier quote here"></textarea>' +
+        '<textarea class="case-ta" rows="3" id="caseIntakeText" placeholder="' + (c.caseKind === "scam" ? "Paste what the caller said here" : "Paste a supplier quote here") + '"></textarea>' +
         '<div class="case-actions">' +
           '<button type="button" class="pill hy-btn" id="caseIntakeTextBtn">SORT PASTED TEXT</button>' +
           '<label class="pill hy-btn case-file-btn">READ SCREENSHOT ON DEVICE<input type="file" id="caseIntakeFile" accept="image/png,image/jpeg" hidden></label>' +

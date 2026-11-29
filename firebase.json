@@ -5,17 +5,70 @@
       "npm --prefix \"$PROJECT_DIR\" run build",
       "node \"$PROJECT_DIR/scripts/write_firebase_config.mjs\" --require-keys"
     ],
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
     "cleanUrls": true,
     "redirects": [
-      { "source": "/ghost", "destination": "/", "type": 302 },
-      { "source": "/mobile", "destination": "/", "type": 302 },
-      { "source": "/approve", "destination": "/", "type": 302 }
+      {
+        "source": "/ghost",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/mobile",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/approve",
+        "destination": "/",
+        "type": 302
+      }
     ],
     "headers": [
-      { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "Service-Worker-Allowed", "value": "/" }] },
-      { "source": "/manifest.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] },
-      { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/sw.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
+          {
+            "key": "Service-Worker-Allowed",
+            "value": "/"
+          }
+        ]
+      },
+      {
+        "source": "/manifest.webmanifest",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/manifest+json"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(js|css)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
     ]
   }
 }

@@ -78,5 +78,10 @@ ok("dashboard greeting is not fixed to \"Good morning\"", !/>Good morning,</.tes
 const index = readFileSync(join(here, "..", "public", "index.html"), "utf8");
 ok("the backdrop line is hidden on phone widths", /@media \(max-width: 900px\) \{ \.gsky-line \{ display: none; \} \}/.test(index));
 
+/* 5. An old cached page with this newer script reloads once instead of breaking. */
+ok("ghost.js reloads once when the page HTML is older than the script", /function freshPage\(\)/.test(ghostSrc) && /"kRentL"/.test(ghostSrc) && /location\.reload\(\)/.test(ghostSrc));
+const fb = JSON.parse(readFileSync(join(here, "..", "firebase.json"), "utf8"));
+ok("every page is served no-cache, so a deploy reaches phones at once", fb.hosting.headers.some((h) => h.source === "**" && h.headers.some((x) => x.key === "Cache-Control" && x.value === "no-cache")));
+
 console.log("FIRST-USER TESTS: " + passed + " passed, " + failed + " failed");
 if (failed) process.exitCode = 1;

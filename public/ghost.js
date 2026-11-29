@@ -5,6 +5,18 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
+  /* A browser can keep an older copy of this page (HTML) while it loads this
+   * newer script. Then some boxes the script fills do not exist, and reading a
+   * month fails. If that happens, reload the page once to get the matching HTML. */
+  (function freshPage() {
+    var need = ["kRentL", "aRentL", "gSendRetry", "gWhyNoise", "gFacts", "gLens"];
+    var missing = need.filter(function (id) { return !$(id); });
+    var key = "ghost_stale_reload";
+    if (!missing.length) { try { sessionStorage.removeItem(key); } catch (e) { /* private mode */ } return; }
+    var done = false;
+    try { done = sessionStorage.getItem(key) === "1"; sessionStorage.setItem(key, "1"); } catch (e) { done = true; }
+    if (!done) location.reload();
+  })();
   var H = null;
   var prepared = null;
   var pct = function (x) { return x == null || !isFinite(x) ? "-" : Math.round(x * 100) + "%"; };

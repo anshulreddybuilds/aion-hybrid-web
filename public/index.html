@@ -17,7 +17,7 @@
 
 body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 
-/* ---------- the sky: one dark page, a light line down the middle ---------- */
+/* ---------- the sky: one dark page (the device/cloud line lives only in the split box) ---------- */
 .gsky { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; }
 .gsky::before {
   content: ""; position: absolute; inset: 0;
@@ -26,18 +26,8 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
     radial-gradient(58vw 70vh at 96% 74%, rgba(255, 168, 64, .13), transparent 62%),
     linear-gradient(180deg, var(--page), var(--ink));
 }
-.gsky-line {
-  position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-.5px);
-  background: linear-gradient(180deg, transparent, var(--hair-2) 12%, var(--bone) 50%, var(--hair-2) 88%, transparent);
-  opacity: .5;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .gsky-line { animation: gbreathe 9s var(--ease) infinite alternate; }
-}
 /* On a phone the page is one column, so the backdrop line would run straight
  * through the text. Keep it for wide screens only. */
-@media (max-width: 900px) { .gsky-line { display: none; } }
-@keyframes gbreathe { from { opacity: .32; } to { opacity: .62; } }
 
 /* ---------- the bar: wordmark, two tabs, live status ---------- */
 .gbar {
@@ -320,7 +310,7 @@ body.demo-on { padding-bottom: 104px; }
 </head>
 <body class="ln" data-app="ghost" data-motion="full">
 <a class="skip" href="#main">Skip to Ghost-Math</a>
-<div class="gsky" aria-hidden="true"><span class="gsky-line"></span></div>
+<div class="gsky" aria-hidden="true"></div>
 
 <header class="bar gbar">
   <p class="mark"><span class="wordmark">AION</span><span class="tagline">Ghost-Math · your month, never your name</span></p>
@@ -373,7 +363,7 @@ body.demo-on { padding-bottom: 104px; }
     <div class="hd"><span class="gnum">02</span><h2>What the rules find, here</h2></div>
     <p class="gnote">Calculated by local rules on this device. No AI.</p>
     <div class="kpis">
-      <div class="kpi"><div class="l" id="kSpendL">Spent</div><div class="v" id="kSpend"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kSpendS"></div></div>
+      <div class="kpi"><div class="l" id="kSpendL">Net spending</div><div class="v" id="kSpend"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kSpendS"></div></div>
       <div class="kpi"><div class="l" id="kRentL">Rent + EMI share</div><div class="v" id="kRent"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kRentS"></div></div>
       <div class="kpi"><div class="l">Savings rate</div><div class="v" id="kSave"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kSaveS"></div></div>
     </div>
@@ -436,7 +426,7 @@ body.demo-on { padding-bottom: 104px; }
       <div class="hd"><span class="answered" id="gWho"></span><p class="recorded" id="gRecorded" hidden></p></div>
       <div class="bodypad">
         <div class="kpis">
-          <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aSpendS"></div></div>
+          <div class="kpi"><div class="l">Net spending</div><div class="v" id="aSpend"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aSpendS"></div></div>
           <div class="kpi"><div class="l" id="aRentL">Rent + EMI share</div><div class="v" id="aRent"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aRentS"></div></div>
           <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aSaveS"></div></div>
         </div>

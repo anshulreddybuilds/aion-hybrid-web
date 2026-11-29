@@ -8,6 +8,12 @@
 - Tools (laptop only, when it is back): rtk, Codex `codex exec -s read-only`, Cursor agent. `DO_NOT_TRACK=1` stays. Run Python suites with `PYTHONIOENCODING=utf-8`.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
 
+## 30 Nov, 1:10 AM IST: fixes are on the combined preview (Devpost link)
+- `fixes-cloud-nov29` (9fdc1f9) was deployed from the cloud to the `combined` channel: https://aion-hybrid-ai--combined-ae2g581a.web.app, now expires 29 Dec 2026. Live site untouched.
+- Anshul checked it on his phone: cloud Gemini (gemini-3.5-flash-lite) answered in 2.7 s, App Check on, and the fixed figures show (spent ₹46,777, Rent + EMI of income 43%, savings 45%).
+- A separate `fixes` channel (https://aion-hybrid-ai--fixes-awyppx8y.web.app, until 6 Dec) also has the fixes, but its cloud calls fail: 403 API_KEY_HTTP_REFERRER_BLOCKED, because that address is not on the Firebase browser API key's website list (or the reCAPTCHA key's domains). Don't use it; any new preview address needs adding in both places.
+- Deploying from a cloud session works with `gcloud auth application-default login --no-launch-browser` (Anshul approves on his phone and pastes the code), then `firebase hosting:channel:deploy <channel> --project aion-hybrid-ai`; revoke with `gcloud auth application-default revoke` after. `firebase login` itself is blocked there.
+
 ## 29 Nov (evening): real-PC bugs, fixed in the cloud (branch fixes-cloud-nov29)
 All 8 reported bugs reproduced; new tests in `tests/ghost_nov29.test.mjs` (33 checks; 24 of them fail on 8583e37).
 1. **"FLIPKART INTERNET" was a bill and fixed-price.** Shops now match before the leftover utility words; bare "internet" no longer makes a bill (broadband, fibre, JioFiber, Airtel Xstream, ACT, or "internet bill/plan" does). An electricity bill paid via Amazon Pay stays a bill.

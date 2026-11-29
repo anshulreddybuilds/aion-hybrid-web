@@ -101,7 +101,7 @@ ok("static: quote.html has no external font/CDN links", not re.search(r'(href|sr
 home = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
 ok("static: the home page index.html is Ghost-Math, does not load app.js, has no external links and credits Anshul Reddy",
    "Ghost-" in home and "ghost.js" in home and "app.js" not in home and not re.search(r'(href|src)="https?://', home) and "Anshul Reddy" in home)
-ok("static: footer credits Anshul Reddy, Apache 2.0, repo and classic dashboard", "Anshul Reddy" in idx and "Apache 2.0" in idx and "github.com/anshulreddybuilds/aion-hybrid-web" in idx and 'href="/dashboard"' in idx)
+ok("static: footer credits Anshul Reddy, Apache 2.0, repo and classic dashboard", "Anshul Reddy" in idx and "Apache 2.0" in idx and "github.com/anshulreddybuilds/aion-hybrid-web" in idx and ('href="/dashboard"' in idx or 'href="./dashboard.html"' in idx))
 dash = open(os.path.join(ROOT, "dashboard.html"), encoding="utf8").read()
 ok("static: dashboard.html loads app.js and links back to /", "/app.js" in dash and 'href="/"' in dash)
 sw = open(os.path.join(ROOT, "sw.js"), encoding="utf8").read()

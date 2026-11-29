@@ -32,10 +32,19 @@
   function status() {
     var s = H.state;
     var ac = $("gAppCheck");
+    /* A pill may only claim "on" while nothing has just failed: one refusal is
+     * enough to make both pills say what went wrong instead of what is set up. */
+    var failText = lastFail ? String(lastFail.code || "") + " " + String(lastFail.message || "") : "";
+    var refused = !!lastFail && /app.?check|401|403|permission|unauthenticated/i.test(failText);
+    var nanoLost = !!lastFail && /nano/i.test(failText);
     /* "on (reCAPTCHA)" alone would claim the browser is verified even when the
      * background token fetch already failed and a cloud call will be refused. */
     var warm = s.appCheckWarm;
-    if (s.appCheck.status === "recaptcha" && warm === "failed") {
+    if (refused) {
+      ac.textContent = "App Check: refused a cloud call just now";
+      ac.className = "pill bad";
+      ac.title = "The last cloud call was refused before Gemini answered. The page shows a plain sentence, never the raw code.";
+    } else if (s.appCheck.status === "recaptcha" && warm === "failed") {
       ac.textContent = "App Check: set up, but verifying this browser failed";
       ac.className = "pill bad";
       ac.title = "App Check is configured, but the token request failed, so a cloud call from this page may be refused (401). " + (s.appCheck.detail || "");
@@ -49,9 +58,9 @@
       ac.title = s.appCheck.detail || "";
     }
     var n = $("gNano");
-    var label = { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "unavailable", unsupported: "not on this browser" }[s.nano] || s.nano;
+    var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "unavailable", unsupported: "not on this browser" }[s.nano] || s.nano;
     n.textContent = "Gemini Nano: " + label;
-    n.className = "pill " + (s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" ? "warn" : "bad");
+    n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" ? "warn" : "bad");
     n.title = s.nanoDetail || "";
     /* Gemini Nano can be downloaded from here (Chrome asks for a click to start it). */
     var nb = $("gNanoBtn");
@@ -68,6 +77,9 @@
   }
   /* Requests not yet answered; the send button waits for all of them. */
   var inFlight = 0;
+  /* The last send that failed, if any: the status pills read it so nothing can
+   * keep claiming "on" or "ready" after a refusal. Cleared by a good answer. */
+  var lastFail = null;
   function sendLabel() {
     var b = $("ghostSendBtn");
     if (!b) return;
@@ -221,7 +233,27 @@
     if (/refused|blocked|private_value/i.test(s)) return String(e.message).split("\n")[0];
     return "Gemini returned an error.";
   }
+  /* A cloud attempt that failed, as opposed to an answer from this device. The
+   * page never shows the code behind it: one plain sentence, and a Retry. */
+  function cloudDown(e) {
+    if (!e || e.code === "nano_unavailable") return false;
+    if (e.attemptedRoute === "only_on_device") return false;
+    var s = String(e.message || "") + " " + String(e.code || "");
+    /* The line is down, not the text: a refusal from App Check or a permission
+     * check, a quota, a timeout, no network, or an endpoint error. A model that
+     * answered with junk is a different problem and keeps its own sentence. */
+    return /app.?check|401|403|permission|unauthenticated|allowed list|quota|429|resource_exhausted|rate.?limit|timeout|timed out|failed to fetch|network|internet|offline|ERR_|unavailable|internal|50[0234]|not initialised|not initialized/i.test(s);
+  }
   function sendError(e) {
+    if (cloudDown(e)) {
+      /* A 401 from App Check, a quota, a timeout or a dead network all read the
+       * same way: the line to the cloud is down, the text is not at fault. */
+      var stayed = e && e.bodyObserved
+        ? " The disguised text had already left for the cloud before it failed."
+        : " Your data stayed on this device.";
+      var again = e && e.approvalKept ? " Your approval is kept; press Retry." : "";
+      return "No model answer: Cloud check unavailable right now." + stayed + again + " The rules' figures above are complete without it.";
+    }
     var kept = e && e.approvalKept ? " Your approval is kept; press the button to try again." : "";
     var reason = plainReason(e);
     /* A network failure means the request was started but may never have left this device. */
@@ -231,11 +263,14 @@
     return "No model answer: " + reason + gone + kept + " The rules' figures above are complete without it.";
   }
   function showSendError(e) {
+    lastFail = { code: e && e.code, message: e && e.message };
     msg("gSendMsg", sendError(e), true);
     $("gSendErr").textContent = String((e && e.message) || e || "").slice(0, 4000);
     $("gSendErrBox").hidden = false; $("gSendErrBox").open = false;
+    $("gSendRetry").hidden = !cloudDown(e);
+    status();
   }
-  function clearSendError() { msg("gSendMsg", ""); $("gSendErrBox").hidden = true; }
+  function clearSendError() { msg("gSendMsg", ""); $("gSendErrBox").hidden = true; $("gSendRetry").hidden = true; }
 
   async function send(event) {
     clearSendError();
@@ -254,6 +289,8 @@
 
   function renderAnswer(r, opts) {
     var who = $("gWho");
+    /* A good answer clears whatever the last failure left on the pills. */
+    lastFail = null; status();
     var cloud = r.source === "in_cloud";
     var rec = $("gRecorded");
     rec.hidden = !r.recorded;
@@ -267,6 +304,7 @@
     } else {
       who.className = "answered " + (cloud ? "cloud" : "device");
       who.textContent = (cloud ? "Answered by cloud Gemini (" + r.model + ")" : "Answered by Gemini Nano on this device") +
+        (r.fallbackFrom === "cloud" ? " · the cloud check failed, so Nano answered here" : "") +
         (r.sourceVerified ? "" : " (reported by route, not by the SDK)") + " · " + (r.latencyMs / 1000).toFixed(1) + " s" +
         (cloud ? " · disguised text seen leaving: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
           " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
@@ -517,6 +555,8 @@
     $("gSampleBudget").addEventListener("click", function () { $("gInput").value = H.ghost.samples.budget; read(); });
     $("gRead").addEventListener("click", read);
     $("ghostSendBtn").addEventListener("click", send);
+    /* Retry is the same click as send: a fresh user gesture for the model call. */
+    $("gSendRetry").addEventListener("click", send);
     $("ghostDemoBtn").addEventListener("click", runDemo);
     $("gCapStop").addEventListener("click", function () { demo.stop = true; });
     $("gSaveRec").addEventListener("click", saveRecording);
@@ -534,14 +574,28 @@
     setInterval(status, 2000);
   }
 
-  /* If the main script never arrives, say so instead of leaving dead buttons. */
-  var bootTimer = 0, bootWarned = false;
-  if (window.AionHybrid) start(window.AionHybrid);
+  /* If the main script never arrives, say so instead of leaving dead buttons.
+     The bundle is a module and may still be parsing when this file runs, so
+     wait for it rather than assuming it is already there. */
+  var bootTimer = 0, bootPoller = 0, booted = false, bootWarned = false;
+  function boot(H) {
+    if (booted) return;
+    booted = true;
+    if (bootTimer) { clearTimeout(bootTimer); bootTimer = 0; }
+    if (bootPoller) { clearInterval(bootPoller); bootPoller = 0; }
+    start(H);
+  }
+  if (window.AionHybrid) boot(window.AionHybrid);
   else {
     bootTimer = setTimeout(function () {
-      bootWarned = true;
+      bootTimer = 0; bootWarned = true;
       msg("gReadMsg", "The app has not finished loading, so the buttons do not work yet. If this stays, check your connection and reload the page.", true);
     }, 8000);
-    window.AionHybridReady.then(start);
+    if (window.AionHybridReady) window.AionHybridReady.then(boot);
+    bootPoller = setInterval(function () {
+      if (!window.AionHybrid) return;
+      clearInterval(bootPoller);
+      boot(window.AionHybrid);
+    }, 50);
   }
 })();

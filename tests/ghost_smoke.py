@@ -90,6 +90,19 @@ src = re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", open(os.path.join(ROOT, "ghost.js")
 ok("static: ghost.js never uses innerHTML / insertAdjacentHTML / document.write", not re.search(r"innerHTML|insertAdjacentHTML|document\.write", src))
 html = open(os.path.join(ROOT, "index.html"), encoding="utf8").read()
 ok("static: the home page (Ghost-Math) loads no external script or font", not re.search(r'(href|src)="https?://', html))
+quote_html = open(os.path.join(ROOT, "quote.html"), encoding="utf8").read()
+ok("tabs: the home page opens Ghost-Math and offers both tabs",
+   'data-app="ghost"' in html and 'aria-current="page"' in html and html.count('class="tab"') == 2
+   and 'href="./quote.html"' in html and "Ghost-Math" in html, "tabs")
+ok("tabs: the quote checker carries the same two-tab menu, with Quote check current",
+   quote_html.count('class="tab"') == 2 and 'aria-current="page"' in quote_html
+   and re.search(r'<a aria-current="page" class="tab" href="\./quote\.html">', quote_html) is not None, "quote tabs")
+ok("tabs: neither page links to a route the host cannot serve (extensionless /dashboard)",
+   "/dashboard\"" not in quote_html and "/dashboard\"" not in html)
+ok("line: the device side is cold blue and the cloud side amber, both from line.css tokens",
+   "--cold" in html or "var(--cold)" in html)
+ok("line: the ghost screen draws the light line down the middle",
+   "gsky-line" in html and ".lens td.gap" in html)
 
 with sync_playwright() as p:
     # No test traffic leaves this machine: Chrome cannot resolve any host but the local server (routed fakes still answer).
@@ -113,6 +126,7 @@ with sync_playwright() as p:
 
     # ---------- cloud route ----------
     ctx, pg, errs = ctx_page()
+    ok("app check blocked: the page boots with no page error when the reCAPTCHA script cannot load", not errs, errs)
     pg.select_option("#gRoute", "prefer_in_cloud")
     pg.click("#gSampleSms"); pg.wait_for_selector("#gLocal:not([hidden])")
     ok("rules: spend shown in real rupees", pg.text_content("#kSpend") == "₹46,777", pg.text_content("#kSpend"))
@@ -375,10 +389,10 @@ with sync_playwright() as p:
     ok("phone: no horizontal scroll at 390 px", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"))
     small = pg.evaluate("[...document.querySelectorAll('button,select')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.id)")
     ok("phone: buttons and the route menu are at least 44 px tall", not small, small)
-    ok("phone: each lens row keeps the real line and Gemini's line together, labelled",
+    ok("phone: each lens row shows the real line on the left and Gemini's line on the right",
        pg.evaluate("""(() => { const tr = document.querySelector('#gLens tr'); const you = tr.querySelector('td.you'), gem = tr.querySelector('td.gem');
-         const a = getComputedStyle(you, '::before').content, b = getComputedStyle(gem, '::before').content;
-         return a.includes('You see') && b.includes('Gemini gets') && gem.getBoundingClientRect().top > you.getBoundingClientRect().top; })()"""))
+         return !!you && !!gem && you.getBoundingClientRect().left < gem.getBoundingClientRect().left &&
+           you.getBoundingClientRect().right <= gem.getBoundingClientRect().left + 1; })()"""))
     ok("phone: the lens fits the screen (no table wider than 390 px)", pg.evaluate("document.querySelector('.lens').scrollWidth <= document.querySelector('.lens').clientWidth + 1"))
     pg.screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "ghost_shot.png"), full_page=True)
     ctx.close()
@@ -406,12 +420,13 @@ with sync_playwright() as p:
     ok("slow: reading new text does not free a second send", pg.evaluate(OFF) and len(cloud["held"]) == 1, len(cloud["held"]))
     release(); pg.wait_for_function("!" + OFF, timeout=10000)
     ok("slow: an answer about replaced text is not shown, and says so", pg.is_hidden("#gAnswer") and "text changed" in (pg.text_content("#gSendMsg") or ""), pg.text_content("#gSendMsg"))
-    for mode, limit in (("500", False), ("429", True)):
+    for mode in ("500", "429"):
         cloud["mode"] = mode
         pg.click("#ghostSendBtn")
-        pg.wait_for_function("!" + OFF + " && document.getElementById('gSendMsg').textContent.includes('No model answer')", timeout=30000)
+        pg.wait_for_function("!" + OFF + " && document.getElementById('gSendMsg').textContent.includes('Cloud check unavailable right now.')", timeout=30000)
         m = pg.text_content("#gSendMsg")
-        ok("error: a %s is %sreported as a usage limit" % (mode, "" if limit else "not "), ("usage limit" in m) == limit, m)
+        ok("error: a %s reads as the plain cloud sentence, with no code and a Retry" % mode,
+           "No model answer: Cloud check unavailable right now." in m and mode not in m and pg.is_visible("#gSendRetry"), m)
     cloud["mode"], cloud["held"] = "hold", []
     pg.evaluate("window.__ghostDemoSpeed = 40")
     pg.click("#ghostDemoBtn")

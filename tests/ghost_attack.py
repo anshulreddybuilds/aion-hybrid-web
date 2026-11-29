@@ -171,14 +171,19 @@ with sync_playwright() as p:
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(2500)
     msg = pg.text_content("#gSendMsg") or ""
     ok("down: a network failure is one line, the approval is kept, the rules stand", "No model answer" in msg and "approval is kept" in msg and pg.is_visible("#gLocal"), msg)
+    ok("down: the sentence is the plain one, and a Retry is offered",
+       msg.startswith("No model answer: Cloud check unavailable right now.") and pg.is_visible("#gSendRetry"), msg)
+    ok("down: no raw error code or host reaches the sentence", "401" not in msg and "fetch" not in msg.lower() and "http" not in msg.lower(), msg)
     cloud["mode"] = "junk"
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(2500)
     msg = pg.text_content("#gSendMsg") or ""
     ok("junk answer: prose instead of JSON is reported, nothing is restored", "not in the JSON shape" in msg, msg)
     cloud["mode"] = "hang"
     pg.click("#ghostSendBtn")
-    pg.wait_for_function("(document.getElementById('gSendMsg').textContent || '').includes('timeout')", timeout=25000)
-    ok("hang: a cloud that never answers is stopped by the 15 s watchdog, with the approval kept", "approval is kept" in pg.text_content("#gSendMsg"), pg.text_content("#gSendMsg"))
+    pg.wait_for_function("(document.getElementById('gSendMsg').textContent || '').includes('Cloud check unavailable')", timeout=25000)
+    hung_msg = pg.text_content("#gSendMsg")
+    ok("hang: a cloud that never answers is stopped by the 15 s watchdog, with the approval kept", "approval is kept" in hung_msg, hung_msg)
+    ok("hang: the timeout reads as the same plain sentence, with a Retry", "Cloud check unavailable right now." in hung_msg and pg.is_visible("#gSendRetry"), hung_msg)
     ok("hang: the send button is usable again", pg.is_enabled("#ghostSendBtn"))
     cloud["mode"] = "ok"
     for r in HUNG:
@@ -241,7 +246,7 @@ with sync_playwright() as p:
         over = pg.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         small = pg.evaluate("[...document.querySelectorAll('button,select,summary')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.id || e.textContent.trim().slice(0, 20))")
         pg.click("#ghostDemoBtn"); pg.wait_for_function("!document.getElementById('gCap').hidden", timeout=5000)
-        cap = pg.evaluate("(() => { const r = document.querySelector('.cap-in').getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom, h: r.height, vw: innerWidth, vh: innerHeight }; })()")
+        cap = pg.evaluate("(() => { const r = document.querySelector('.cap').getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom, h: r.height, vw: innerWidth, vh: innerHeight }; })()")
         pg.click("#gCapStop")
         ok(f"size {w}x{h}: no sideways scrolling", over <= 1, over)
         ok(f"size {w}x{h}: every button and the route menu is at least 44 px tall", not small, small)

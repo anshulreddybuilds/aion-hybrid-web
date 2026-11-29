@@ -8,6 +8,13 @@
 - **Incident:** job 2's first `headless_smoke` run sent real requests to Google (App Check debug exchange and Vertex, both 403; web API key showed in console URLs). All 4 browser suites now block outside DNS.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
 
+## 29 Nov: `combined` preview, "AI Logic is not initialised" fixed
+- URL: https://aion-hybrid-ai--combined-ae2g581a.web.app, **expires 29 Dec 16:44** (extended on Anshul's yes; judging ends 16 Dec). `DEVPOST.md`'s live-app link now points here; `ghost-math` still expires 13 Dec.
+- Cause: it was deployed before `.env.local` and `public/firebase-config.js` existed (live config was 404). The provider (`ReCaptchaEnterpriseProvider`) and site key in code were already right.
+- Fix: `firebase.json` predeploy builds, then `write_firebase_config.mjs --require-keys` stops a deploy if the API key or site key is blank. Redeployed `combined` only.
+- Checked live: one real send answered by cloud Gemini (3.0 s) with the pill on "App Check: on (reCAPTCHA)". The very first load after deploy got an App Check 403; two later loads passed. Cause of that 403 not established.
+- Committed locally on `combined` with the rest of that work, after a Codex read-only review (PASS); not pushed. Codex noted the guard needs Node 20.12+ for `.env.local` (older Node: deploy stops).
+
 ## 29 Nov: round 1 (savings leak), deployed to the preview
 - Commit `68ccb55`: savings-named debits (SIP, MF, PPF, NPS, RD/FD, brokers, etc.) are never sent, even when the alert reads like an EMI or bill. The last small APY/school-fee fix was not re-reviewed by Codex.
 - Suites: engine 89/0, ghost 122/0, ghost_edge 71/0, live_engine 277/0, quotes 101/0, send 18/0, attack 49/0, ghost smoke 94/0, headless 198/198 (one 15 s timeout flake, passed on rerun), ui_border 97/97.

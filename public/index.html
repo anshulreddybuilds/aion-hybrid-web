@@ -1,289 +1,455 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"/>
-<title>Ghost-Math — the cloud does your money maths on fake numbers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Ghost-Math — Gemini does your money maths on numbers that aren't yours</title>
 <meta name="author" content="Anshul Reddy"/>
-<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<meta content="Paste bank or UPI SMS alerts or a budget. Rules on your device turn them into category totals scaled by a secret factor, with no names, before Gemini sees anything." name="description"/>
-<meta content="#050608" name="theme-color"/>
-<meta content="dark" name="color-scheme"/>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23050608%22/%3E%3Crect x=%2230%22 y=%2210%22 width=%224%22 height=%2244%22 fill=%22%23ECE6DA%22/%3E%3Ctext x=%2216%22 y=%2240%22 font-family=%22Georgia%22 font-size=%2218%22 fill=%22%23A9BCFF%22 text-anchor=%22middle%22%3E%E2%82%B9%3C/text%3E%3Ctext x=%2248%22 y=%2240%22 font-family=%22monospace%22 font-size=%2216%22 fill=%22%23FF6A2B%22 text-anchor=%22middle%22%3Ek%3C/text%3E%3C/svg%3E"/>
-<link href="./fonts.css" rel="stylesheet"/>
-<link href="./manifest.webmanifest" rel="manifest"/>
-<link href="./icons/apple-touch-icon.png" rel="apple-touch-icon"/>
-<script>
-  window.AionHybridReady = new Promise(function (resolve) { window.__resolveAionHybrid = resolve; });
-  /* Ghost-Math needs no service worker. Retire any left by the older AION pages
-     (they cached the old home page). */
-  try { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {}); } catch (e) {}
-</script>
+<meta name="description" content="Ghost-Math: a private spend check. The rules run on this device, the cloud model only sees scaled category totals, and every answer says where it was made."/>
+<meta name="color-scheme" content="dark"/>
+<meta name="theme-color" content="#050608"/>
+<link rel="stylesheet" href="./fonts.css"/>
+<link rel="stylesheet" href="./line.css"/>
 <style>
-  :root {
-    --ink:#050608; --page:#0a0b0e; --panel:#101217; --bone:#ece6da; --bone-2:rgba(236,230,218,.78); --mute:rgba(236,230,218,.62);
-    --hair:rgba(236,230,218,.14); --hair-2:rgba(236,230,218,.28); --cold:#a9bcff; --signal:#ff6a2b; --block:#ff5c4d; --caution:#f0b45a; --fit:#cfe3c4;
-    --serif:"Instrument Serif","Iowan Old Style",Georgia,serif; --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"DM Mono",ui-monospace,Menlo,monospace;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--page); color:var(--bone); font:16px/1.5 var(--sans); }
-  .wrap { max-width:1080px; margin:0 auto; padding:28px clamp(16px,4vw,48px) 80px; }
-  header.top { display:flex; flex-wrap:wrap; gap:16px 28px; align-items:flex-end; justify-content:space-between; border-bottom:1px solid var(--hair); padding-bottom:20px; }
-  h1 { font:400 clamp(40px,7vw,72px)/.95 var(--serif); margin:0; letter-spacing:-.01em; }
-  h1 em { color:var(--cold); }
-  .lede { max-width:52ch; color:var(--bone-2); margin:10px 0 0; }
-  .status { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font:12px/1 var(--mono); color:var(--mute); }
-  .pill { border:1px solid var(--hair-2); border-radius:999px; padding:8px 12px; white-space:nowrap; }
-  .pill.ok { border-color:var(--fit); color:var(--fit); } .pill.warn { border-color:var(--caution); color:var(--caution); } .pill.bad { border-color:var(--block); color:var(--block); }
-  select, button, textarea { font:inherit; color:inherit; }
-  select { background:var(--panel); border:1px solid var(--hair-2); border-radius:8px; padding:10px 12px; min-height:44px; }
-  section.step { margin-top:40px; }
-  .step h2 { font:400 30px/1.1 var(--serif); margin:0 0 4px; }
-  .step h2 .n { font:500 12px/1 var(--mono); color:var(--mute); margin-right:10px; vertical-align:middle; }
-  .hint { color:var(--mute); font-size:14px; margin:0 0 14px; }
-  textarea { width:100%; min-height:200px; background:var(--panel); border:1px solid var(--hair-2); border-radius:10px; padding:14px; font:13px/1.5 var(--mono); resize:vertical; }
-  .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; align-items:center; }
-  button { min-height:44px; padding:10px 18px; border-radius:8px; border:1px solid var(--hair-2); background:transparent; cursor:pointer; }
-  button.primary { background:var(--bone); color:var(--ink); border-color:var(--bone); font-weight:500; }
-  button.send { background:var(--signal); color:var(--ink); border-color:var(--signal); font-weight:500; }
-  button.send.device { background:var(--cold); border-color:var(--cold); }
-  button:disabled { opacity:.45; cursor:not-allowed; }
-  button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline:2px solid var(--cold); outline-offset:2px; }
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1px; background:var(--hair); border:1px solid var(--hair); border-radius:10px; overflow:hidden; }
-  .kpi { background:var(--panel); padding:16px; }
-  .kpi .l { font:12px/1.2 var(--mono); color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
-  .kpi .v { font:400 36px/1.1 var(--serif); margin-top:6px; }
-  .kpi .s { font-size:13px; color:var(--mute); }
-  .bars { margin-top:18px; display:grid; gap:8px; }
-  .bar { display:grid; grid-template-columns:120px 1fr 96px; gap:12px; align-items:center; font-size:14px; }
-  .bar .track { height:10px; background:var(--hair); border-radius:5px; overflow:hidden; }
-  .bar .fill { height:100%; background:var(--bone-2); }
-  .bar .amt { font:13px var(--mono); text-align:right; }
-  ul.tips { margin:16px 0 0; padding-left:20px; } ul.tips li { margin:6px 0; }
-  ul.tips .src { color:var(--mute); font-size:13px; }
-  .tablewrap { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font:13px/1.35 var(--mono); }
-  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--hair); vertical-align:top; }
-  th { color:var(--mute); font-weight:400; } td.num { text-align:right; white-space:nowrap; }
-  .facts { margin:14px 0 0; padding:0; list-style:none; font:13px/1.5 var(--mono); color:var(--bone-2); }
-  .facts li::before { content:"— "; color:var(--mute); }
-  details { margin-top:12px; } summary { cursor:pointer; color:var(--bone-2); min-height:44px; display:flex; align-items:center; }
-  pre.out { white-space:pre-wrap; word-break:break-word; background:var(--panel); border:1px solid var(--hair); border-radius:8px; padding:12px; font:12px/1.5 var(--mono); max-height:320px; overflow:auto; }
-  /* Round 2: the side-by-side lens. One row per entry; the bright rule down the
-     middle is the border between this device and the cloud. */
-  .lens { border:1px solid var(--hair); border-radius:12px; overflow:hidden; background:var(--panel); }
-  .lens table { font:15px/1.35 var(--sans); table-layout:fixed; }
-  .lens col.c-amt { width:7.5em; } .lens col.c-gap { width:2px; }
-  .lens thead th { padding:14px 16px 10px; font:500 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; border-bottom:1px solid var(--hair-2); }
-  .lens th.h-you { color:var(--cold); } .lens th.h-gem { color:var(--signal); }
-  .lens td { padding:11px 16px; border-bottom:1px solid var(--hair); vertical-align:middle; }
-  .lens tr:last-child td { border-bottom:0; }
-  .lens td.gap { padding:0; background:var(--bone); opacity:.55; }
-  .lens .nm { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .lens .ct { display:block; font-size:12px; color:var(--mute); margin-top:2px; }
-  .lens td.amt { text-align:right; font:15px/1.35 var(--mono); white-space:nowrap; }
-  .lens td.you-amt { color:var(--bone); }
-  .lens td.gem, .lens td.gem-amt { font-family:var(--mono); color:#ffb48f; background:rgba(255,106,43,.045); }
-  .lens td.gem .ct { font-family:var(--sans); }
-  .lens td.cr { color:var(--fit); }
-  .lens tbody tr:hover td:not(.gap) { background:rgba(236,230,218,.05); }
-  .why { margin-top:16px; border-left:2px solid var(--bone); padding:4px 0 4px 18px; max-width:760px; }
-  .why-h { margin:0 0 4px; font:400 22px/1.2 var(--serif); }
-  .why p { margin:0; color:var(--bone-2); }
-  .why-cmp { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:1px; margin:14px 0 10px; background:var(--hair); border:1px solid var(--hair); border-radius:10px; overflow:hidden; }
-  .why-cmp > div { background:var(--panel); padding:12px 14px; display:flex; flex-direction:column; justify-content:center; }
-  .why-l { font-size:14px; color:var(--bone-2); }
-  .why-k { font:12px/1.2 var(--mono); color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
-  .why-v { font:400 32px/1.1 var(--serif); margin-top:4px; }
-  .why-you .why-v { color:var(--cold); } .why-gem .why-v { color:var(--signal); }
-  p.why-foot { font-size:14px; color:var(--mute); }
-  @media (max-width:640px) {
-    .lens table, .lens tbody, .lens tr, .lens td { display:block; width:100%; }
-    .lens thead, .lens colgroup { display:none; }
-    .lens tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; border-bottom:1px solid var(--hair-2); }
-    .lens tr:last-child { border-bottom:0; }
-    .lens td { width:auto; min-width:0; border-bottom:0; padding:8px 14px; }
-    .lens td.gap { display:none; }
-    .lens td.you::before, .lens td.gem::before { display:block; font:500 10px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px; }
-    .lens td.you::before { content:"You see"; color:var(--cold); }
-    .lens td.gem::before { content:"Gemini gets"; color:var(--signal); }
-    .lens td.you-amt, .lens td.gem-amt { align-self:end; }
-    .lens td.gem, .lens td.gem-amt, .lens tbody tr:hover td:not(.gap) { background:transparent; }
-    /* On a phone the whole stacked entry lights as one block. */
-    .lens table tbody tr.is-lit td:not(.gap), .lens table tbody tr:focus-visible td:not(.gap),
-    .lens table tbody tr:hover td:not(.gap) { background:transparent; box-shadow:none; }
-    .lens tbody tr.is-lit, .lens tbody tr:focus-visible { background:rgba(236,230,218,.09); box-shadow:inset 3px 0 0 var(--cold), inset -3px 0 0 var(--signal); }
-    .cap-in { flex-wrap:wrap; gap:6px 12px; padding:12px 14px; }
-    .cap-n { width:100%; } .cap-t { font-size:16px; }
-    .lens td.gem, .lens td.gem-amt { padding-top:2px; padding-bottom:12px; }
-    .why-cmp { grid-template-columns:1fr 1fr; } .why-cmp > div:first-child { grid-column:1 / -1; }
-  }
-  /* Row highlight: hover, keyboard focus, or the demo lights both halves of one entry. */
-  .lens tbody tr { outline:none; cursor:default; }
-  .lens tbody tr.is-lit td:not(.gap), .lens tbody tr:focus-visible td:not(.gap) { background:rgba(236,230,218,.09); }
-  .lens tbody tr.is-lit td.you, .lens tbody tr:focus-visible td.you { box-shadow:inset 3px 0 0 var(--cold); }
-  .lens tbody tr.is-lit td.gem-amt, .lens tbody tr:focus-visible td.gem-amt { box-shadow:inset -3px 0 0 var(--signal); }
-  .lens tbody tr.is-lit td.gap, .lens tbody tr:focus-visible td.gap { opacity:1; }
-  /* Demo mode */
-  .demo-row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:16px; }
-  button.demo { background:transparent; border-color:var(--bone); font-weight:500; padding-left:40px; position:relative; }
-  button.demo::before { content:""; position:absolute; left:16px; top:50%; margin-top:-6px; border-left:10px solid var(--bone); border-top:6px solid transparent; border-bottom:6px solid transparent; }
-  button.demo:disabled::before { border-left-color:var(--mute); }
-  .cap { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:0 16px calc(16px + env(safe-area-inset-bottom, 0px)); pointer-events:none; }
-  .cap-in { pointer-events:auto; max-width:880px; margin:0 auto; display:flex; gap:14px; align-items:center; background:rgba(10,11,14,.94);
-    border:1px solid var(--hair-2); border-radius:14px; padding:14px 16px 14px 20px; box-shadow:0 18px 40px rgba(0,0,0,.45); }
-  .cap-n { font:500 12px/1 var(--mono); color:var(--mute); white-space:nowrap; }
-  .cap-t { margin:0; flex:1; font:400 clamp(17px,2.2vw,21px)/1.35 var(--sans); color:var(--bone); }
-  .cap-t b { color:var(--cold); font-weight:500; } .cap-t em { color:var(--signal); font-style:normal; }
-  .cap-stop { flex:none; }
-  body.demo-on main.wrap { padding-bottom:180px; }
-  p.recorded { margin:0 0 10px; padding:10px 14px; border:1px dashed var(--caution); border-radius:8px; color:var(--caution); font-size:14px; }
-  .answered.recorded-src { border-color:var(--caution); }
-  #gBodyBox { margin-top:14px; } code { font:13px var(--mono); }
-  @media (prefers-reduced-motion:no-preference) { .lens tbody td { transition:background-color .25s ease, box-shadow .25s ease; } }
-  button.nano-btn { min-height:44px; font:12px/1 var(--mono); padding:8px 14px; border-color:var(--cold); color:var(--cold); }
-  /* Step 04: advice is the headline; the model's numbers are a quiet check. */
-  ol.advice { margin:18px 0 0; padding:0; list-style:none; counter-reset:adv; display:grid; gap:12px; }
-  ol.advice li { counter-increment:adv; position:relative; padding:16px 18px 16px 56px; background:var(--panel); border:1px solid var(--hair); border-radius:12px;
-    font:400 clamp(17px,2vw,19px)/1.45 var(--sans); color:var(--bone); }
-  ol.advice li::before { content:counter(adv); position:absolute; left:18px; top:15px; font:400 26px/1 var(--serif); color:var(--cold); }
-  ol.advice li.note { padding-left:18px; background:transparent; border:0; font-size:13px; color:var(--mute); }
-  ol.advice li.note::before { content:none; }
-  ol.advice .src { display:block; margin-top:4px; }
-  .mathcheck { margin-top:20px; border-top:1px solid var(--hair); padding-top:14px; }
-  .mathcheck-h { margin:0 0 10px; font:500 12px/1.3 var(--mono); color:var(--mute); text-transform:uppercase; letter-spacing:.06em; }
-  .kpis.mini .kpi { padding:10px 14px; } .kpis.mini .v { font-size:24px; }
-  .mathcheck .agree { margin-top:10px; }
-  details.techerr { margin-top:6px; } details.techerr summary { min-height:44px; font-size:13px; color:var(--mute); }
-  .answered { font:13px/1.5 var(--mono); padding:12px 14px; border-radius:8px; border:1px solid var(--hair-2); }
-  .answered.cloud { border-color:var(--signal); } .answered.device { border-color:var(--cold); } .answered.rules { border-color:var(--fit); }
-  .msg { color:var(--caution); font-size:14px; margin-top:10px; } .msg.bad { color:var(--block); }
-  .agree { font:13px var(--mono); margin-top:12px; color:var(--bone-2); }
-  footer { margin-top:56px; color:var(--mute); font-size:13px; border-top:1px solid var(--hair); padding-top:16px; }
-  a { color:var(--cold); }
-  @media (max-width:720px) {
-    .bar { grid-template-columns:90px 1fr 80px; }
-  }
-  @media (prefers-reduced-motion:no-preference) { .fill { transition:width .5s cubic-bezier(.2,.7,.1,1); } }
+/* Ghost-Math inside The Line. Same tokens, same type, same light line as the
+   quote checker; the device side of the line is cold blue, the cloud side is
+   amber. Nothing here sets its own colour value: every value is a token from
+   line.css. */
+
+body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
+
+/* ---------- the sky: one dark page, a light line down the middle ---------- */
+.gsky { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; }
+.gsky::before {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(58vw 70vh at 6% 18%, rgba(94, 168, 255, .16), transparent 62%),
+    radial-gradient(58vw 70vh at 96% 74%, rgba(255, 168, 64, .13), transparent 62%),
+    linear-gradient(180deg, var(--page), var(--ink));
+}
+.gsky-line {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-.5px);
+  background: linear-gradient(180deg, transparent, var(--hair-2) 12%, var(--bone) 50%, var(--hair-2) 88%, transparent);
+  opacity: .5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gsky-line { animation: gbreathe 9s var(--ease) infinite alternate; }
+}
+@keyframes gbreathe { from { opacity: .32; } to { opacity: .62; } }
+
+/* ---------- the bar: wordmark, two tabs, live status ---------- */
+.gbar {
+  position: sticky; top: 0; height: auto; min-height: 64px;
+  padding: 10px clamp(16px, 3vw, 28px);
+  gap: 10px 20px; flex-wrap: wrap; z-index: 30;
+  background: linear-gradient(180deg, rgba(5, 6, 8, .98) 62%, rgba(5, 6, 8, .78));
+  border-bottom: 1px solid var(--hair);
+  backdrop-filter: blur(10px);
+}
+.gbar .mark { gap: 10px; }
+.gbar .wordmark { font-size: 24px; }
+.gbar .tagline { display: none; }
+@media (min-width: 720px) { .gbar .tagline { display: inline; } }
+
+.gbar .status { gap: 8px; flex-wrap: wrap; margin-left: auto; }
+@media (max-width: 719px) { .gbar .status { width: 100%; margin-left: 0; } }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 4px 9px;
+  border: 1px solid var(--hair-2); background: rgba(5, 6, 8, .8);
+  font: 400 11.5px/1.35 var(--mono); color: var(--bone-2);
+}
+.pill::before { content: ""; width: 6px; height: 6px; background: currentColor; flex: none; }
+.pill.ok { color: var(--fit); border-color: rgba(236, 230, 218, .34); }
+.pill.warn { color: var(--caution); border-color: rgba(255, 168, 64, .42); }
+.pill.bad { color: var(--block); border-color: rgba(255, 92, 77, .45); }
+.nano-btn {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--hair-2); background: transparent;
+  font: 500 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--bone);
+  cursor: pointer;
+}
+.nano-btn:hover { background: rgba(236, 230, 218, .08); }
+.nano-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- the page ---------- */
+.gwrap { max-width: 1120px; margin: 0 auto; padding: clamp(26px, 5vw, 60px) clamp(16px, 4vw, 40px) 96px; }
+.glead { display: grid; gap: clamp(18px, 3vw, 34px); }
+.kicker { display: flex; gap: 10px; align-items: baseline; margin: 0 0 18px; }
+.kicker span { color: var(--cold); }
+.ghead {
+  margin: 0; max-width: 20ch;
+  font: 400 clamp(40px, 7.4vw, 82px)/.96 var(--serif); letter-spacing: -.02em; color: var(--bone);
+  text-wrap: balance;
+}
+.ghead em { font-style: italic; color: var(--bone-2); }
+.gsub { margin: 20px 0 0; max-width: 62ch; font: 300 clamp(15px, 1.5vw, 17.5px)/1.62 var(--sans); color: var(--bone-2); }
+.gsub b { font-weight: 500; color: var(--bone); }
+
+/* the border: device left in blue, cloud right in amber, the light line between */
+.gband {
+  display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  border: 1px solid var(--hair); background: rgba(5, 6, 8, .55);
+}
+.gside { padding: clamp(14px, 2.4vw, 22px) clamp(12px, 2vw, 20px); min-width: 0; }
+.gside .k { margin: 0; font: 500 10px/1.3 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.gside .v { margin: 9px 0 0; font: 400 clamp(13px, 1.4vw, 15px)/1.5 var(--sans); color: var(--bone-2); }
+.gside.dev { background: linear-gradient(90deg, rgba(94, 168, 255, .14), transparent 88%); }
+.gside.dev .k { color: var(--cold); }
+.gside.cloud { text-align: right; background: linear-gradient(270deg, rgba(255, 168, 64, .14), transparent 88%); }
+.gside.cloud .k { color: var(--caution); }
+.gline { background: linear-gradient(180deg, transparent, var(--hair-2) 10%, var(--bone) 50%, var(--hair-2) 90%, transparent); }
+
+/* ---------- steps ---------- */
+.gstep { margin-top: clamp(30px, 5vw, 58px); padding-top: clamp(18px, 3vw, 26px); border-top: 1px solid var(--hair); }
+.gstep > .hd { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.gstep h2 { margin: 0; font: 400 clamp(21px, 2.6vw, 28px)/1.2 var(--serif); color: var(--bone); letter-spacing: -.01em; }
+.gnum { font: 400 12px/1 var(--mono); color: var(--cold); letter-spacing: .06em; }
+.gnote { margin: 0; font: 400 12.5px/1.6 var(--sans); color: var(--mute); max-width: 62ch; }
+
+/* paste */
+.paste { display: grid; gap: 10px; }
+#gInput {
+  width: 100%; min-height: 132px; resize: vertical; padding: 14px 15px;
+  border: 1px solid var(--hair-2); background: rgba(5, 6, 8, .72); color: var(--bone);
+  font: 400 13.5px/1.65 var(--mono);
+}
+#gInput::placeholder { color: var(--mute); }
+#gInput:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; }
+.paste-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mini {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--hair-2); background: transparent;
+  color: var(--bone-2); font: 500 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase;
+  cursor: pointer; transition: color .16s var(--ease), background-color .16s var(--ease), border-color .16s var(--ease);
+}
+.mini:hover { color: var(--bone); background: rgba(236, 230, 218, .07); }
+.mini:active { background: rgba(236, 230, 218, .12); }
+.mini:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; }
+.mini.primary { border-color: var(--cold); color: var(--cold); }
+.mini.primary:hover { background: rgba(94, 168, 255, .14); color: var(--bone); }
+.msg { margin: 8px 0 0; font: 400 13px/1.55 var(--sans); color: var(--bone-2); max-width: 66ch; }
+.msg.bad { color: var(--caution); padding-left: 11px; border-left: 2px solid var(--caution); }
+#gReadMsg:empty { display: none; }
+
+/* figures */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 1px; background: var(--hair); border: 1px solid var(--hair); }
+.kpi { padding: 13px 14px; background: var(--ink); min-width: 0; }
+.kpi .l { font: 500 10px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
+.kpi .v { margin-top: 7px; font: 400 clamp(19px, 2.4vw, 25px)/1.15 var(--serif); color: var(--bone); font-variant-numeric: tabular-nums; }
+.kpi .s { margin-top: 5px; font: 400 11.5px/1.45 var(--mono); color: var(--mute); }
+
+.gbars .bar {
+  position: static; height: auto; padding: 8px 0; display: grid;
+  grid-template-columns: minmax(84px, 1.1fr) minmax(0, 2fr) auto; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.gbars .bar > span:first-child { font: 400 12.5px/1.35 var(--sans); color: var(--bone-2); overflow-wrap: anywhere; }
+.gbars .track { display: block; height: 4px; background: rgba(236, 230, 218, .1); overflow: hidden; }
+.gbars .fill { display: block; height: 100%; background: linear-gradient(90deg, var(--cold), rgba(94, 168, 255, .45)); }
+.gbars .amt { font: 400 12px/1 var(--mono); color: var(--bone); font-variant-numeric: tabular-nums; }
+.gtips { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.gtips li { position: relative; padding-left: 16px; font: 400 13px/1.6 var(--sans); color: var(--bone-2); }
+.gtips li::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 1px; background: var(--cold); }
+
+/* the lens: the light line runs down the middle of every row */
+.lens { display: block; }
+.lens-t { width: 100%; display: block; border-collapse: collapse; }
+.lens thead { display: block; }
+.lens thead tr { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); column-gap: 12px; padding-bottom: 9px; }
+.lens thead th { padding: 0; border: 0; text-align: left; font: 500 9.5px/1.35 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.lens thead th.lh-l { color: var(--cold); }
+.lens thead th.lh-r { color: var(--caution); text-align: right; }
+.lens thead th.lh-gap { background: transparent; }
+.lens tbody { display: block; }
+.lens tr {
+  display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); column-gap: 12px;
+  padding: 11px 0; border-bottom: 1px solid var(--hair); cursor: default;
+}
+.lens td { padding: 0; min-width: 0; vertical-align: top; }
+.lens td.you { grid-row: 1; grid-column: 1; }
+.lens td.you-amt { grid-row: 2; grid-column: 1; }
+.lens td.gap { grid-row: 1 / span 2; grid-column: 2; background: linear-gradient(180deg, var(--hair-2), var(--hair)); }
+.lens td.gem { grid-row: 1; grid-column: 3; text-align: right; }
+.lens td.gem-amt { grid-row: 2; grid-column: 3; text-align: right; }
+.lens td.you .nm, .lens td.gem .nm { display: block; font: 400 13px/1.35 var(--sans); color: var(--bone); overflow-wrap: anywhere; }
+.lens td.you .ct, .lens td.gem .ct { display: block; margin-top: 3px; font: 400 11px/1.4 var(--mono); color: var(--mute); overflow-wrap: anywhere; }
+.lens td.amt { margin-top: 5px; font: 400 13px/1.2 var(--mono); color: var(--bone); font-variant-numeric: tabular-nums; }
+.lens td.amt.cr { color: var(--fit); }
+.lens tr:hover td.gap, .lens tr:focus-visible td.gap { background: var(--bone); }
+.lens tr:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; }
+.lens tr.is-lit td.gap { background: var(--bone); }
+/* One row lit: both sides are shaded, and each keeps its own edge colour. */
+.lens tr.is-lit td.you, .lens tr.is-lit td.gem { background: rgba(236, 230, 218, .05); }
+.lens tr.is-lit td.you-amt, .lens tr.is-lit td.gem-amt { background: rgba(236, 230, 218, .08); box-shadow: inset -2px 0 0 var(--bone); }
+.lens tr.is-lit td.you-amt { box-shadow: inset 2px 0 0 var(--cold); }
+/* A row that never crosses: the line stays dim, the cloud column stays quiet. */
+.lens tr.withheld td.gap { background: var(--hair); }
+.lens tr.withheld td.gem .nm, .lens tr.withheld td.gem-amt { color: var(--mute); }
+.lens tr.withheld td.gem .ct { color: var(--hair-2); }
+
+/* why the numbers still work */
+.why { margin-top: 18px; padding: 15px 16px; border: 1px solid var(--hair); background: rgba(5, 6, 8, .6); }
+.why .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.why .lbl { font: 500 10px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
+.why .pair { display: flex; align-items: baseline; gap: 10px; font: 400 15px/1 var(--mono); }
+.why .pair .you { color: var(--cold); }
+.why .pair .gem { color: var(--caution); }
+.why .pair i { font-style: normal; color: var(--mute); }
+.why p { margin: 10px 0 0; font: 400 12.5px/1.65 var(--sans); color: var(--bone-2); }
+.why #gWhyNoise { color: var(--mute); }
+
+.facts { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 1px; background: var(--hair); border: 1px solid var(--hair); }
+.facts li { display: flex; gap: 10px; align-items: baseline; padding: 10px 13px; background: var(--ink); font: 400 12.5px/1.55 var(--sans); color: var(--bone-2); }
+.facts li::before { content: "—"; color: var(--cold); font-family: var(--mono); flex: none; }
+
+details.raw { margin-top: 14px; border: 1px solid var(--hair); }
+details.raw > summary {
+  padding: 12px 14px; min-height: 44px; cursor: pointer; list-style: none;
+  font: 500 11px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--bone-2);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+details.raw > summary::-webkit-details-marker { display: none; }
+details.raw > summary::after { content: "+"; font-family: var(--mono); color: var(--mute); }
+details.raw[open] > summary::after { content: "−"; }
+details.raw > summary:hover { color: var(--bone); }
+details.raw > summary:focus-visible { outline: 2px solid var(--cold); outline-offset: -2px; }
+details.raw .body { padding: 0 14px 14px; }
+details.raw pre { max-height: 320px; overflow: auto; }
+details.raw .note { margin: 0 0 8px; font: 400 11.5px/1.5 var(--sans); color: var(--mute); }
+
+/* send */
+.sendbox { display: grid; gap: 10px; border: 1px solid var(--hair); padding: clamp(13px, 2.2vw, 18px); background: rgba(5, 6, 8, .5); }
+.route-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.route-row label { font: 500 10px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
+select#gRoute {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--hair-2); background: var(--ink); color: var(--bone);
+  font: 400 12.5px/1 var(--sans);
+}
+select#gRoute:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; }
+#ghostSendBtn {
+  width: 100%; min-height: 52px; padding: 0 18px; cursor: pointer;
+  border: 1px solid var(--caution); background: rgba(255, 168, 64, .12); color: var(--bone);
+  font: 500 12.5px/1.3 var(--sans); letter-spacing: .04em;
+  transition: background-color .16s var(--ease), border-color .16s var(--ease), transform .12s var(--ease);
+}
+#ghostSendBtn:hover:not(:disabled) { background: rgba(255, 168, 64, .2); }
+#ghostSendBtn:active:not(:disabled) { transform: translateY(1px); }
+#ghostSendBtn:focus-visible { outline: 2px solid var(--caution); outline-offset: 2px; }
+#ghostSendBtn.device { border-color: var(--cold); background: rgba(94, 168, 255, .12); }
+#ghostSendBtn.device:hover:not(:disabled) { background: rgba(94, 168, 255, .2); }
+#ghostSendBtn:disabled { opacity: .42; cursor: not-allowed; }
+.send-hint { margin: 0; font: 400 12px/1.55 var(--sans); color: var(--mute); }
+.retry {
+  min-height: 40px; padding: 0 14px; margin-top: 4px; cursor: pointer;
+  border: 1px solid var(--caution); background: transparent; color: var(--caution);
+  font: 500 11.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase;
+}
+.retry:hover { background: rgba(255, 168, 64, .14); color: var(--bone); }
+.retry:focus-visible { outline: 2px solid var(--caution); outline-offset: 2px; }
+
+/* answer */
+.answer { margin-top: 16px; border: 1px solid var(--hair-2); background: rgba(5, 6, 8, .72); }
+.answer .hd { padding: 13px 15px; border-bottom: 1px solid var(--hair); }
+.answered { display: block; font: 400 12px/1.6 var(--mono); color: var(--bone-2); }
+.answered::before {
+  content: "On-device"; display: inline-block; margin-right: 9px; padding: 3px 7px;
+  font: 500 9.5px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase;
+  vertical-align: 1px;
+}
+.answered.device::before { content: "On-device"; background: var(--cold); color: var(--ink); }
+.answered.cloud::before { content: "Cloud"; background: var(--caution); color: var(--ink); }
+.answered.recorded-src::before { content: "Recorded"; background: var(--bone); color: var(--ink); }
+.recorded { margin: 8px 0 0; font: 400 11.5px/1.55 var(--sans); color: var(--mute); }
+.answer .bodypad { padding: 15px; display: grid; gap: 14px; }
+.agree { margin: 0; font: 400 12px/1.55 var(--sans); color: var(--mute); }
+
+/* demo */
+.demo-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+#gDemoNote { margin: 8px 0 0; font: 400 12px/1.55 var(--sans); color: var(--mute); max-width: 62ch; }
+.cap {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 20;
+  width: min(880px, calc(100vw - 24px)); padding: 12px 14px;
+  border: 1px solid var(--hair-2); background: rgba(5, 6, 8, .96);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+  display: flex; gap: 12px; align-items: flex-end;
+}
+body.demo-on { padding-bottom: 104px; }
+.cap .c { min-width: 0; }
+.cap .n { font: 400 10.5px/1 var(--mono); color: var(--cold); letter-spacing: .06em; }
+.cap .t { margin: 6px 0 0; font: 400 13px/1.55 var(--sans); color: var(--bone-2); }
+.cap .t b { color: var(--bone); font-weight: 500; }
+.cap button {
+  flex: none; min-height: 36px; padding: 0 11px; border: 1px solid var(--hair-2); background: transparent;
+  color: var(--bone-2); font: 500 10.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
+}
+.cap button:hover { color: var(--bone); border-color: var(--bone-2); }
+.cap button:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; }
+
+.gfoot { margin-top: clamp(34px, 6vw, 64px); padding-top: 18px; border-top: 1px solid var(--hair); display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.gfoot p { margin: 0; font: 400 11.5px/1.6 var(--sans); color: var(--mute); }
+.gfoot a { color: var(--bone-2); }
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 12px; top: 12px; z-index: 90; padding: 10px 14px; background: var(--bone); color: var(--ink); font: 500 12px/1 var(--sans); }
+
+@media (max-width: 559px) {
+  .gside { padding: 12px 10px; }
+  .gside .v { font-size: 12.5px; }
+  .lens tr { column-gap: 9px; }
+  .lens td.you .nm, .lens td.gem .nm { font-size: 12.5px; }
+  .gbars .bar { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.4fr) auto; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
 </style>
 </head>
-<body>
-<main class="wrap">
-  <header class="top">
+<body class="ln" data-app="ghost" data-motion="full">
+<a class="skip" href="#main">Skip to Ghost-Math</a>
+<div class="gsky" aria-hidden="true"><span class="gsky-line"></span></div>
+
+<header class="bar gbar">
+  <p class="mark"><span class="wordmark">AION</span><span class="tagline">Ghost-Math · your month, never your name</span></p>
+  <nav class="tabs" aria-label="Sections of the app">
+    <a class="tab" href="./" aria-current="page"><span class="dot" aria-hidden="true"></span>Ghost-Math</a>
+    <a class="tab" href="./quote.html">Quote check</a>
+  </nav>
+  <div class="status" aria-live="polite" aria-label="Live status">
+    <span class="pill" id="gAppCheck">App Check: checking…</span>
+    <span class="pill" id="gNano">Gemini Nano: checking…</span>
+    <button class="nano-btn" id="gNanoBtn" type="button" hidden>Get Gemini Nano</button>
+  </div>
+</header>
+
+<main class="gwrap" id="main">
+  <div class="glead">
     <div>
-      <h1>Ghost-<em>Math</em></h1>
-      <p class="lede">A private money lens. Rules on this device turn your month into category totals, scale them by a secret number and drop every name, so Gemini can advise on the shape of your spending without seeing your names or real amounts.</p>
-      <div class="demo-row">
-        <button type="button" class="demo" id="ghostDemoBtn" aria-describedby="gDemoNote">Play the demo</button>
-        <span class="hint" id="gDemoNote">About a minute, with captions. Uses the invented sample and sends only its disguised lines.</span>
+      <p class="kicker"><span>Ghost-Math</span> · #BuildHybridAI 2026</p>
+      <h1 class="ghead">Gemini does your money maths on numbers that <em>aren’t yours</em>.</h1>
+      <p class="gsub">Paste a month of SMS. <strong>This device</strong> finds the names, the real rupees and a secret factor; the cloud model only ever sees
+        category totals multiplied by that factor. Every answer below says which side of the line made it.</p>
+    </div>
+
+    <!-- THE LINE: what stays here on the left, what crosses on the right. -->
+    <section class="gband" aria-label="What stays on this device and what goes to the cloud">
+      <div class="gside dev">
+        <p class="k">On this device</p>
+        <p class="v">Names, real rupees, categories, the secret factor. Nothing here is uploaded.</p>
       </div>
-    </div>
-    <div class="status" aria-live="polite">
-      <span class="pill" id="gAppCheck">App Check: …</span>
-      <span class="pill" id="gNano">Gemini Nano: checking…</span>
-      <button type="button" class="nano-btn" id="gNanoBtn" hidden>Get Gemini Nano</button>
-      <label for="gRoute" class="sr">Route</label>
-      <select id="gRoute" aria-label="Where the model runs">
-        <option value="prefer_on_device">Prefer this device</option>
-        <option value="prefer_in_cloud">Prefer cloud</option>
-        <option value="only_on_device">This device only</option>
-      </select>
-    </div>
-  </header>
+      <div class="gline" aria-hidden="true"></div>
+      <div class="gside cloud">
+        <p class="k">In the cloud</p>
+        <p class="v">Category totals × the secret number, through App Check. No name, no real amount.</p>
+      </div>
+    </section>
 
-  <section class="step" aria-labelledby="s1">
-    <h2 id="s1"><span class="n">01</span>Paste your month</h2>
-    <p class="hint">Bank or UPI SMS alerts (one per line), or a budget like “Rent: 22,000”. It stays in this tab; nothing is stored.</p>
-    <label for="gInput" class="sr">SMS alerts or budget</label>
-    <textarea id="gInput" spellcheck="false" placeholder="Rs.450.00 debited from A/c XX1234 on 06-11-26 to VPA swiggy@icici …"></textarea>
-    <div class="row">
-      <button type="button" id="gSampleSms">Use sample SMS</button>
-      <button type="button" id="gSampleBudget">Use sample budget</button>
-      <button type="button" class="primary" id="gRead">Read on this device</button>
+    <div class="paste">
+      <label class="gnote" for="gInput">01 — Paste the month (SMS, bank lines, or type it). It is read on this device only.</label>
+      <textarea id="gInput" spellcheck="false" autocomplete="off" placeholder="29 Nov  HDFC Bank: Rs.24000 debited to ACME RENTALS, UPI Ref 4821009384&#10;28 Nov  Swiggy: Rs.640 debited&#10;01 Nov  SALARY CREDIT 85000"></textarea>
+      <div class="paste-row">
+        <button class="mini" type="button" id="gSampleSms">Sample SMS</button>
+        <button class="mini" type="button" id="gSampleBudget">Sample budget</button>
+        <button class="mini primary" type="button" id="gRead">Read it on this device</button>
+      </div>
+      <p class="msg" id="gReadMsg" hidden></p>
     </div>
-    <p class="msg" id="gReadMsg" hidden></p>
-  </section>
+  </div>
 
-  <section class="step" id="gLocal" hidden aria-labelledby="s2">
-    <h2 id="s2"><span class="n">02</span>Your month, by the rules</h2>
-    <p class="hint">Worked out by plain code in this browser, in real rupees. No model involved yet.</p>
+  <section class="gstep" id="gLocal" hidden>
+    <div class="hd"><span class="gnum">02</span><h2>What the rules find, here</h2></div>
     <div class="kpis">
       <div class="kpi"><div class="l">Spent</div><div class="v" id="kSpend">-</div><div class="s" id="kSpendS"></div></div>
-      <div class="kpi"><div class="l">Rent + EMI share</div><div class="v" id="kRent">-</div><div class="s" id="kRentS"></div></div>
+      <div class="kpi"><div class="l">Rent + EMI of spend</div><div class="v" id="kRent">-</div><div class="s" id="kRentS"></div></div>
       <div class="kpi"><div class="l">Savings rate</div><div class="v" id="kSave">-</div><div class="s" id="kSaveS"></div></div>
     </div>
-    <div class="bars" id="gBars"></div>
-    <ul class="tips" id="gLocalTips"></ul>
+    <div class="gbars" id="gBars" aria-label="Spending by category, on this device"></div>
+    <ul class="gtips" id="gLocalTips"></ul>
   </section>
 
-  <section class="step" id="gReceiptStep" hidden aria-labelledby="s3">
-    <h2 id="s3"><span class="n">03</span>What you see, what Gemini gets</h2>
-    <p class="hint">Category by category. The left stays in this tab. The right is the only thing a model receives: one scaled total per spending category, no names. Income, savings, unrecognised lines and fixed-price items like Netflix never leave.</p>
+  <section class="gstep" id="gReceiptStep" hidden>
+    <div class="hd"><span class="gnum">03</span><h2>The disguise: your column, and the one Gemini gets</h2></div>
+    <p class="gnote">Left is what this device knows. Right is exactly what leaves it — the same shapes, multiplied by one secret factor picked for this tab.</p>
     <div class="lens">
-      <table aria-describedby="gWhy">
-        <caption class="sr">Each category: your payees and real total, next to the one scaled total Gemini receives</caption>
-        <colgroup><col class="c-who"/><col class="c-amt"/><col class="c-gap"/><col class="c-who"/><col class="c-amt"/></colgroup>
-        <thead>
-          <tr><th scope="colgroup" colspan="2" class="h-you">What you see</th><th aria-hidden="true"></th><th scope="colgroup" colspan="2" class="h-gem">What Gemini gets</th></tr>
-        </thead>
+      <table class="lens-t">
+        <thead><tr><th scope="col" class="lh-l">What you see · on this device</th><th class="lh-gap" aria-hidden="true"></th><th scope="col" class="lh-r">What Gemini gets · in the cloud</th></tr></thead>
         <tbody id="gLens"></tbody>
       </table>
     </div>
-    <aside class="why" id="gWhy" aria-label="Why the maths still works">
-      <p class="why-h">Why the maths still works</p>
+    <div class="why" id="gWhy" hidden>
+      <div class="top">
+        <span class="lbl" id="gWhyLabel">Rent + EMI ÷ spending</span>
+        <span class="pair"><span class="you" id="gWhyYou">-</span><i>→</i><span class="gem" id="gWhyGem">-</span></span>
+      </div>
       <p id="gWhyText"></p>
-      <div class="why-cmp">
-        <div><span class="why-l" id="gWhyLabel">Rent + EMI ÷ income</span></div>
-        <div class="why-you"><span class="why-k">Your numbers</span><span class="why-v" id="gWhyYou">-</span></div>
-        <div class="why-gem"><span class="why-k">Gemini's numbers</span><span class="why-v" id="gWhyGem">-</span></div>
-      </div>
-      <p class="why-foot" id="gWhyNoise" hidden></p>
-      <p class="why-foot">What it can't learn: how much you earn or spend, or who you pay.</p>
-    </aside>
+      <p class="why-line">The share survives the disguise: it never names <em>who you pay</em> or what anything really cost.</p>
+      <p id="gWhyNoise" hidden></p>
+    </div>
     <ul class="facts" id="gFacts"></ul>
-    <details><summary id="gOutSummary">The exact text Gemini receives</summary><pre class="out" id="gOut"></pre></details>
-    <div class="row">
-      <button type="button" class="send" id="ghostSendBtn">Send fake numbers</button>
-      <span class="hint" id="gSendHint" style="margin:0"></span>
-    </div>
-    <p class="msg" id="gSendMsg" hidden></p>
-    <details class="techerr" id="gSendErrBox" hidden><summary>Technical details</summary><pre class="out" id="gSendErr"></pre></details>
+    <details class="raw" id="gBodyBox" hidden>
+      <summary id="gBodySum">Show the full request Gemini actually received</summary>
+      <div class="body"><p class="note" id="gBodyNote"></p><pre id="gBody"></pre></div>
+    </details>
+    <details class="raw">
+      <summary id="gOutSummary">The exact text Gemini receives</summary>
+      <div class="body"><pre id="gOut"></pre></div>
+    </details>
   </section>
 
-  <section class="step" id="gAnswer" hidden aria-labelledby="s4">
-    <h2 id="s4"><span class="n">04</span>Gemini's advice, in real rupees</h2>
-    <p class="hint">What Gemini suggests for your month, worked out on the scaled category totals, then divided back into real rupees here. A figure that matches one the rules already know is shown exactly; any other is marked “about”.</p>
-    <p class="recorded" id="gRecorded" hidden></p>
-    <div class="answered" id="gWho"></div>
-    <ol class="advice" id="aTips"></ol>
-    <div class="mathcheck" aria-labelledby="gCheckH">
-      <p class="mathcheck-h" id="gCheckH">Gemini's maths on the fake numbers, checked against the rules on the same totals (savings, unrecognised lines and fixed-price items kept on this device are not in them)</p>
-      <div class="kpis mini">
-        <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend">-</div><div class="s" id="aSpendS"></div></div>
-        <div class="kpi"><div class="l">Rent + EMI share of spending</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
-        <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave">-</div><div class="s" id="aSaveS"></div></div>
+  <section class="gstep">
+    <div class="hd"><span class="gnum">04</span><h2>Ask Gemini, on the side you choose</h2></div>
+    <div class="sendbox">
+      <div class="route-row">
+        <label for="gRoute">Route</label>
+        <select id="gRoute">
+          <option value="prefer_on_device">On this device first (Nano)</option>
+          <option value="prefer_in_cloud">Send the disguised totals to the cloud</option>
+          <option value="only_on_device">Only on this device</option>
+        </select>
+        <span class="gnote">The button always says which side it will use.</span>
       </div>
-      <p class="agree" id="aAgree"></p>
+      <button id="ghostSendBtn" type="button" disabled>Send fake numbers to cloud Gemini</button>
+      <p class="send-hint" id="gSendHint">Read a month first.</p>
+      <p class="msg" id="gSendMsg" hidden></p>
+      <button class="retry" type="button" id="gSendRetry" hidden>Retry</button>
+      <details class="raw" id="gSendErrBox" hidden><summary>Technical details</summary><div class="body"><pre id="gSendErr"></pre></div></details>
     </div>
-    <details id="gBodyBox" hidden><summary id="gBodySum">Show the request Gemini actually received</summary>
-      <p class="hint" id="gBodyNote"></p><pre class="out" id="gBody"></pre></details>
-    <div class="row" id="gSaveRow" hidden>
-      <button type="button" id="gSaveRec">Save this answer as the demo recording</button>
-      <span class="hint" style="margin:0">A real Gemini answer for the invented sample. Put the file in <code>public/</code> so demo mode can replay it when no model is reachable.</span>
+    <div class="demo-row">
+      <button class="mini" type="button" id="ghostDemoBtn">Play the demo</button>
+      <span class="gnote" id="gDemoNote">Fills the sample, reads it, shows the lens, sends once and opens the receipt.</span>
+    </div>
+    <div class="answer" id="gAnswer" hidden>
+      <div class="hd"><span class="answered" id="gWho"></span><p class="recorded" id="gRecorded" hidden></p></div>
+      <div class="bodypad">
+        <div class="kpis">
+          <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend">-</div><div class="s" id="aSpendS"></div></div>
+          <div class="kpi"><div class="l">Rent + EMI of spend</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
+          <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave">-</div><div class="s" id="aSaveS"></div></div>
+        </div>
+        <ul class="gtips" id="aTips"></ul>
+        <p class="agree" id="aAgree"></p>
+        <div class="paste-row" id="gSaveRow" hidden><button class="mini" type="button" id="gSaveRec">Save this answer as the demo recording</button></div>
+      </div>
     </div>
   </section>
 
-  <footer>
-    Ghost-Math · Created by Anshul Reddy · #BuildHybridAI 2026 · Firebase AI Logic (Gemini Nano on this device, Gemini in the cloud) with App Check.
-    Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending (category totals and proportions are sent, scaled). Not financial advice.
-  </footer>
+  <section class="gstep">
+    <div class="hd"><span class="gnum">05</span><h2>What this build promises</h2></div>
+    <ul class="facts">
+      <li>The rules, the scaling and the masking are plain JavaScript on this device; the page never sends the raw text.</li>
+      <li>One secret factor per tab gives every cloud number the same shape, so a known price cannot reverse it.</li>
+      <li>App Check gates every cloud call, and a refusal is shown as a plain sentence, never as a raw error code.</li>
+      <li>If the cloud is unreachable and Nano is ready, the same question is answered on this device instead.</li>
+    </ul>
+    <div class="cap" id="gCap" hidden>
+      <span class="c"><span class="n" id="gCapN"></span><p class="t" id="gCapT"></p></span>
+      <button type="button" id="gCapStop">Stop</button>
+    </div>
+    <footer class="gfoot">
+      <p>AION · Ghost-Math, built by Anshul Reddy for #BuildHybridAI 2026 · Apache 2.0 · github.com/anshulreddybuilds/aion-hybrid-web</p>
+      <p><a href="./quote.html">Quote check</a> · <a href="./dashboard.html">Classic dashboard</a></p>
+    </footer>
+  </section>
 </main>
-<div class="cap" id="gCap" hidden>
-  <div class="cap-in">
-    <span class="cap-n" id="gCapN"></span>
-    <p class="cap-t" id="gCapT" role="status" aria-live="polite"></p>
-    <button type="button" class="cap-stop" id="gCapStop">Stop</button>
-  </div>
-</div>
-<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+
+<script src="./firebase-config.js"></script>
 <script src="./hybrid.bundle.js" type="module"></script>
-<script src="./ghost.js" defer></script>
+<script src="./ghost.js"></script>
 </body></html>

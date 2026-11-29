@@ -1,6 +1,10 @@
 {
   "hosting": {
     "public": "public",
+    "predeploy": [
+      "npm --prefix \"$PROJECT_DIR\" run build",
+      "node \"$PROJECT_DIR/scripts/write_firebase_config.mjs\" --require-keys"
+    ],
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "cleanUrls": true,
     "redirects": [

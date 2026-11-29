@@ -35,19 +35,17 @@ import { caseRules } from "./caseRules.js";
  * installed before the SDK makes any call. Used by the leak test. */
 egress.installOutboundMonitor();
 
-const firebaseConfig = {
-  apiKey: "AIzaSyDHK53_j09cnCJfGhtdjleUBn654JJe2xM",
-  authDomain: "aion-hybrid-ai.firebaseapp.com",
-  projectId: "aion-hybrid-ai",
-  storageBucket: "aion-hybrid-ai.firebasestorage.app",
-  messagingSenderId: "55910897023",
-  appId: "1:55910897023:web:cb220aba6e2da44f20f64a",
-};
-
-/* Paste a reCAPTCHA v3 site key here (Firebase console > App Check > Apps >
- * reCAPTCHA) to switch from the debug provider to real attestation. Site keys
- * are public by design. Leave empty for local/judge testing. */
-const RECAPTCHA_SITE_KEY = "6LdmoCouAAAAAF9w5FhIjQOyP6q3VtKIm3aM3QeQ"; // public reCAPTCHA Enterprise site key
+/* The Firebase config is not kept in this file. public/firebase-config.js is
+ * generated from the environment by scripts/write_firebase_config.mjs (names in
+ * .env.example) and is git-ignored, so no key is ever checked in. The page
+ * loads that file before this bundle.
+ *   - Without it (no key configured) the page still runs: cloud calls are
+ *     refused, the status pill says so, and everything stays on this device.
+ *   - The reCAPTCHA Enterprise site key travels with the config for App Check;
+ *     a site key is public by design, but it is not stored here either. */
+const runtimeConfig = (typeof self !== "undefined" && self.AION_FIREBASE_CONFIG) || null;
+const firebaseConfig = runtimeConfig && runtimeConfig.apiKey ? runtimeConfig : null;
+const RECAPTCHA_SITE_KEY = (runtimeConfig && runtimeConfig.recaptchaSiteKey) || "";
 
 /* Cloud models, tried in order. `gemini-4-hydrogen` is listed as stable and
  * not billing-gated on Firebase's models page (checked 20 Nov 2026), so it
@@ -101,7 +99,13 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* pri
 let app;
 let ai = null;
 try {
-  app = initializeApp(firebaseConfig);
+  if (firebaseConfig) app = initializeApp(firebaseConfig);
+  else
+    state.appCheck = {
+      status: "error",
+      detail:
+        "No Firebase config was loaded (public/firebase-config.js), so cloud calls stay off. Everything runs on this device.",
+    };
 } catch (e) {
   console.error("[hybrid] Firebase init failed", e);
   state.appCheck = { status: "error", detail: "Firebase init failed: " + e.message };
@@ -161,13 +165,23 @@ if (app) {
     if (!window.AION_OFFLINE_DEMO && lsGet(OFFLINE_KEY) !== "1") {
       const t0 = performance.now();
       state.appCheckWarm = "warming";
-      getToken(appCheck, false).then(
-        (r) => {
-          if (r && r.error) { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", r.error && r.error.message); return; }
-          state.appCheckWarm = "ready"; state.appCheckWarmMs = Math.round(performance.now() - t0);
-        },
-        (e) => { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", e && e.message); }
-      );
+      /* The reCAPTCHA script is a third-party file: if the browser blocks it, or
+       * the SDK hands back nothing, there is no promise to wait on. Say so and
+       * carry on; the page keeps working on this device. */
+      let pending = null;
+      try { pending = appCheck ? getToken(appCheck, false) : null; } catch (e) { pending = null; }
+      if (pending && typeof pending.then === "function") {
+        pending.then(
+          (r) => {
+            if (r && r.error) { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", r.error && r.error.message); return; }
+            state.appCheckWarm = "ready"; state.appCheckWarmMs = Math.round(performance.now() - t0);
+          },
+          (e) => { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", e && e.message); }
+        );
+      } else {
+        state.appCheckWarm = "failed";
+        console.warn("[hybrid] App Check is not available (the reCAPTCHA script did not load); cloud calls will be refused and the page stays on-device.");
+      }
     }
     state.appCheck = useDebug
       ? { status: "debug", detail: "App Check debug provider. The debug token must be registered in Firebase console (App Check > Apps > Manage debug tokens)." }
@@ -798,7 +812,23 @@ async function ghostReplay(rec) {
   };
 }
 
+/** One send. The cloud is tried first when the route says so; if that attempt
+ * fails (App Check, quota, timeout, no network) and Nano is ready, the same
+ * prepared text is answered on this device instead and the answer says so.
+ * Nothing else is sent: the cloud body was already the disguised one. */
 async function ghostSend(modeKey) {
+  try {
+    return await ghostAttempt(modeKey);
+  } catch (e) {
+    /* Only a failed cloud attempt is retried, and only when Nano can answer. */
+    if (!e || !e.attemptedRoute || e.attemptedRoute === "only_on_device" || e.code === "nano_unavailable" || state.nano !== "ready") throw e;
+    const r = await ghostAttempt("only_on_device");
+    r.fallbackFrom = "cloud";
+    return r;
+  }
+}
+
+async function ghostAttempt(modeKey) {
   const p = ghostPrepared;
   if (!p || !p.disclosure) throw refused("ghost_nothing", "there is nothing prepared to send.");
   if (!ai) throw new Error("Firebase AI Logic is not initialised.");
@@ -897,6 +927,7 @@ async function ghostSend(modeKey) {
         const obs = egress.observation(d.requestId);
         const local = expected === SOURCE.on_device && !obs.bodyObserved;
         err.bodyObserved = !!obs.bodyObserved;
+        err.attemptedRoute = route;
         err.approvalKept = keepApproval(d, err.code);
         try { telemetry.recordReceipt({ route: local ? "on-device-nano" : "cloud-ghost-math",
           status: err.code === "timeout" ? "timed_out" : "failed", model: local ? "Gemini Nano" : cloudModel,
@@ -1029,7 +1060,12 @@ function wireBar() {
   window.addEventListener("offline", checkNano);
   window.addEventListener("aion:backend-mode", (e) => renderBackendPill(e.detail));
   if (window.AionBackendMode) renderBackendPill(window.AionBackendMode);
-  else if (window.AionStandalone) window.AionStandalone.detectMode().then(renderBackendPill);
+  else if (window.AionStandalone) {
+    try {
+      const mode = window.AionStandalone.detectMode();
+      if (mode && typeof mode.then === "function") mode.then(renderBackendPill);
+    } catch (e) { /* a detector that cannot run leaves the pill as it is */ }
+  }
 }
 
 /* ------------------------------ border engine ------------------------------ */
@@ -1143,7 +1179,7 @@ function boot() {
       lastRecording: () => (ghostLastRecording ? JSON.parse(JSON.stringify(ghostLastRecording)) : null),
       /* A real click on Send, or on the demo button (which says it sends the sample's
        * disguised lines) - the demo click approves a send of the bundled sample only. */
-      sendFromClick: (event, modeKey) => (trustedBorderAction(event, ["ghostSendBtn"]) ||
+      sendFromClick: (event, modeKey) => (trustedBorderAction(event, ["ghostSendBtn", "gSendRetry"]) ||
           (trustedBorderAction(event, ["ghostDemoBtn"]) && ghostPrepared && ghostPrepared.isSample))
         ? ghostSend(modeKey)
         : Promise.reject(Object.assign(new Error("Sending needs a direct click on the send button."), { code: "user_gesture_required" })),

@@ -5,6 +5,8 @@ dist/
 # secrets - never commit
 .env
 .env.*
+!/.env.example
+public/firebase-config.js
 *.pem
 *.key
 service-account*.json

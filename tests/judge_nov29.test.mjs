@@ -27,6 +27,9 @@ ok(!arch.some((e) => !isNano(e) && e.status !== "online"), "sample: no Nano is n
 ok(arch.some((e) => isNano(e) && e.status !== "online"), "sample: no Nano is noticed");
 ok([{ name: "App Check", module: "firebase/app-check", status: "unavailable" }].some((e) => !isNano(e) && e.status !== "online"), "sample: App Check down is still critical");
 
+const sa = read("public/standalone.js");
+ok(sa.includes('severity: H.nano === "ready" || navigator.onLine ? "OK" : "WARN"') && sa.includes("Not on this computer, so questions use the cloud route."), "Guardian: no Nano is OK while online");
+
 // 2. Header link says where it goes.
 ok(!dash.includes("BORDER INSTRUMENT"), "old Border Instrument link name gone");
 ok(dash.includes(">OPEN GHOST-MATH</a>"), "link says Open Ghost-Math");

@@ -652,8 +652,14 @@
         message: memoryOnly ? "IndexedDB unavailable - data lives only until this tab closes." : "Data is saved in this browser only." },
       { name: "App Check", severity: H.appCheck && (H.appCheck.status === "recaptcha" || H.appCheck.status === "debug") ? "OK" : "WARN",
         message: H.appCheck ? H.appCheck.detail || H.appCheck.status : "Not initialised yet." },
-      { name: "Gemini Nano", severity: H.nano === "ready" ? "OK" : "WARN",
-        message: "On-device model status: " + (H.nano || "checking") + "." },
+      /* Gemini Nano is optional: most computers do not have it and the
+         cloud route covers them, so a missing Nano is not a warning.
+         It only warns when the browser is offline and Nano is not ready,
+         because then no AI can answer at all. */
+      { name: "Gemini Nano", severity: H.nano === "ready" || navigator.onLine ? "OK" : "WARN",
+        message: H.nano === "ready" ? "Ready on this device."
+          : (H.nano === "unavailable" || H.nano === "unsupported") ? "Not on this computer, so questions use the cloud route."
+          : "On-device model status: " + (H.nano || "checking") + "." },
       { name: "Network", severity: navigator.onLine ? "OK" : "WARN",
         message: window.AION_OFFLINE_DEMO ? "Offline Demo Mode: fetch() calls from this page's code to other sites are blocked (not a firewall)."
           : (navigator.onLine ? "Online." : "Browser is offline - only on-device AI will work.") },

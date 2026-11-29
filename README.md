@@ -109,7 +109,7 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 
 | Path | What it is |
 |---|---|
-| `public/index.html`, `public/ghost.js` | the Ghost-Math page, now the home page (the earlier quote checker moved to `public/quote.html`, linked from the top tabs; `/ghost`, `/dashboard`, `/mobile` and `/approve` redirect to `/`) (UI only; every value from input or a model is shown with `textContent`) |
+| `public/index.html`, `public/ghost.js` | the Ghost-Math page, now the home page (the earlier quote checker moved to `public/quote.html`, linked from the top tabs; `/ghost`, `/mobile` and `/approve` redirect to `/`) (UI only; every value from input or a model is shown with `textContent`) |
 | `src/ghostMath.js` | parser, rules, disguise (category totals, k, wobble, fixed-price items kept on the device), restore, checks; no network, DOM, clock or `Math.random` |
 | `src/ghostSamples.js` | the invented sample SMS and budget |
 | `src/hybrid.js` → `public/hybrid.bundle.js` | Firebase, App Check, Firebase AI Logic routing, the Ghost-Math send and replay |

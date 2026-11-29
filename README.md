@@ -8,7 +8,7 @@ Paste a month of Indian bank or UPI SMS alerts, or a simple budget. Plain code o
 
 Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server, no sign-in, nothing stored.
 
-- **Try it:** the Ghost-Math page is at the site root, `/` (preview: https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/, until the final deploy to https://aion-hybrid-ai.web.app).
+- **Try it:** https://aion-hybrid-ai.web.app (Ghost-Math is the home page; Quote check is the second tab).
 - **Fastest look:** click **Play the demo**. It runs the whole flow on an invented sample with captions, in about a minute.
 - **What has and hasn't been tested:** see [Verification](#verification).
 

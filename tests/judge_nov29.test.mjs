@@ -11,7 +11,7 @@ const dash = read("public/dashboard.html");
 const stage = read("public/stage.js");
 const cas = read("public/case.js");
 const readme = read("README.md");
-const claude = read("CLAUDE.md");
+const claudeGone = !existsSync(new URL("../CLAUDE.md", import.meta.url));
 
 // 1. No Gemini Nano is not critical.
 ok(/const anyCritical =\s*\n\s*architecture\.some\(\(e\) => !isNano\(e\) && e\.status !== "online"\)/.test(app), "Nano left out of the critical check");
@@ -47,11 +47,11 @@ ok(cas.includes('"Paste what the caller said here"'), "scam case placeholder");
 
 // 6. README up to date.
 ok(readme.includes("| 71/71 |") && readme.includes("89, 277, 101, 23") && readme.includes("33/33, 29/29"), "README test counts");
-ok(readme.includes("Gemini Nano answered on this page on a friend's desktop PC") && !readme.includes("a test on another PC is planned"), "README Nano line");
+ok(readme.includes("Gemini Nano answered on this page on a real Windows desktop PC in Chrome") && !readme.includes("a test on another PC is planned"), "README Nano line");
 
 // 7. Internal notes off main, no personal path.
 ok(!existsSync(new URL("../HANDOFF.md", import.meta.url)), "HANDOFF.md moved off main");
-ok(!/sneha/i.test(claude) && claude.includes("`notes` branch"), "CLAUDE.md has no personal path and points to the notes branch");
+ok(claudeGone, "CLAUDE.md is off main (kept on the notes branch)");
 
 // ---- Audit of the phone test (29 Nov) ----
 const g = await import("../src/ghostMath.js");

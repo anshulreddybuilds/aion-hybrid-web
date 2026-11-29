@@ -107,5 +107,23 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   ok("labels: no label text leaves (EvilPrompt, Ignore, script, SYSTEM, DROP, Sharma, Swiggy)", !/evil|ignore|script|system|drop|sharma|swiggy|prompt|reveal/i.test(text), text);
 }
 
+/* ChatGPT level 2 audit: comma grouping, raw size limit, fresh k per send. */
+{
+  ok("commas: 'Rent: 1,2,3' is not read as 123 and is listed as not understood", G.parseInput("Rent: 1,2,3").entries.length === 0 && G.parseInput("Rent: 1,2,3").skipped.length === 1);
+  ok("commas: Indian 1,00,000 and international 100,000 both read as 100000", amt("Rent: 1,00,000") === 100000 && amt("Rent: 100,000") === 100000);
+  ok("commas: '10,00' and '1,0000' are rejected", amt("Food: 10,00") === undefined && amt("Food: 1,0000") === undefined);
+  ok("commas: SMS amount with a trailing comma still reads", amt("Rs.5,000, debited from a/c XX12 to Swiggy on 05-11") === 5000);
+  const line = "Food: 100\n";
+  const big = line.repeat(Math.ceil((G.MAX_RAW_CHARS + 5000) / line.length));
+  const r = G.parseInput(big);
+  ok("raw limit: a paste over the limit is cut before parsing and the cut is reported", r.rawCut && r.rawCut.lines > 0 && r.rawCut.chars > 0, r.rawCut);
+  ok("raw limit: a normal paste has no cut", G.parseInput("Food: 100").rawCut === null);
+  const e = G.parseInput("Food: 1000\nRent: 20000").entries;
+  const a = G.createSession().mask(e).lines.join("|"), b = G.createSession().mask(e).lines.join("|");
+  ok("fresh k: two sessions scale the same month differently", a !== b, [a, b]);
+  const hy = readFileSync(new URL("../src/hybrid.js", import.meta.url), "utf8");
+  ok("fresh k: each real paste gets its own session (createSession inside ghostPrepare)", /isSample \? ghostSampleSession : ghostMath\.createSession\(\)/.test(hy));
+}
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

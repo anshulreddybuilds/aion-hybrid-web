@@ -155,7 +155,7 @@ body[data-cloud="down"] .sky img { filter: saturate(.25) brightness(.62); }
 .tagline { font: 500 10.5px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
 .status { display: flex; align-items: center; gap: 22px; text-shadow: 0 1px 14px rgba(0,0,0,.7); }
 .st { position: relative; display: inline-flex; align-items: baseline; gap: 7px; font-size: 12.5px; cursor: default; outline-offset: 6px; }
-.st .k { font-size: 11.5px; }
+.st .k { font-size: 12px; }
 .st .v { color: var(--bone); white-space: nowrap; }
 .lamp { display: inline-block; width: 6px; height: 6px; background: var(--mute); transform: translateY(-1px); flex: none; }
 [data-tone="green"] > .lamp { background: var(--fit); }
@@ -345,7 +345,7 @@ main.spread {
 .slip.bounce { animation: knock .9s var(--ease); }
 @keyframes knock { 0% { transform: translate(var(--x), var(--y)); } 30% { transform: translate(calc(var(--x) - 26px), var(--y)); } 55% { transform: translate(calc(var(--x) + 6px), var(--y)); } 100% { transform: translate(var(--x), var(--y)); } }
 .field[data-mini="true"] .slip { font-size: 12px; gap: 0 6px; }
-.field[data-mini="true"] .s-id { font-size: 11.5px; }
+.field[data-mini="true"] .s-id { font-size: 12px; }
 .field[data-mini="true"] .slip[data-pos="queued"]::after { display: none; }
 .tray {
   position: absolute; left: 0; top: 0; transform: translate(var(--x, 0), 0);
@@ -644,7 +644,7 @@ body:not([data-motion="full"]) .slip, body:not([data-motion="full"]) .sky img { 
   .stepper button { padding: 11px 0 10px; text-align: center; }
   .stepper button::before { left: 50%; top: 0; width: 0; height: 2px; transform: translateX(-50%); transition: width .5s var(--ease); }
   .stepper button[aria-current="step"]::before { width: 28px; height: 2px; }
-  .stepper .l { margin-top: 5px; font-size: 11.5px; letter-spacing: .1em; }
+  .stepper .l { margin-top: 5px; font-size: 12px; letter-spacing: .1em; }
 
   main.spread { display: block; }
   .border {
@@ -685,11 +685,11 @@ body:not([data-motion="full"]) .slip, body:not([data-motion="full"]) .sky img { 
 @media (max-width: 459.98px) {
   :root { --rule: 26px; }
   .border { padding-top: 168px; }
-  .b-side .k { font-size: 11.5px; letter-spacing: .1em; margin-bottom: 12px; }
-  .b-side .unit { font-size: 11.5px; }
+  .b-side .k { font-size: 12px; letter-spacing: .1em; margin-bottom: 12px; }
+  .b-side .unit { font-size: 12px; }
   .status { gap: 12px; }
-  .st { font-size: 11.5px; }
-  .st .k { font-size: 11.5px; letter-spacing: .1em; }
+  .st { font-size: 12px; }
+  .st .k { font-size: 12px; letter-spacing: .1em; }
 }
 @media (max-width: 360px) {
   .wordmark { font-size: 24px; }
@@ -699,7 +699,7 @@ body:not([data-motion="full"]) .slip, body:not([data-motion="full"]) .sky img { 
   .seg-t { font-size: 21px; }
   .next .btn.primary { font-size: 26px; }
   .routes label span { padding: 10px 9px; font-size: 12px; }
-  .stepper .l { font-size: 11.5px; letter-spacing: .06em; }
+  .stepper .l { font-size: 12px; letter-spacing: .06em; }
 }
 
 /* =============================================================== colour that follows the story

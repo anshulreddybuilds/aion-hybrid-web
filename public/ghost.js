@@ -223,8 +223,12 @@
   }
   function sendError(e) {
     var kept = e && e.approvalKept ? " Your approval is kept; press the button to try again." : "";
-    var gone = e && e.bodyObserved ? " The disguised text had already left for the cloud." : "";
-    return "No model answer: " + plainReason(e) + gone + kept + " The rules' figures above are complete without it.";
+    var reason = plainReason(e);
+    /* A network failure means the request was started but may never have left this device. */
+    var gone = !(e && e.bodyObserved) ? ""
+      : reason === "There's no internet connection right now." ? " The disguised text may have left for the cloud before the connection failed."
+      : " The disguised text had already left for the cloud.";
+    return "No model answer: " + reason + gone + kept + " The rules' figures above are complete without it.";
   }
   function showSendError(e) {
     msg("gSendMsg", sendError(e), true);

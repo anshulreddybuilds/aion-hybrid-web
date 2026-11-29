@@ -82,7 +82,7 @@ ok("source: a failed cloud check reads as one plain sentence, with no code in it
 ok("source: the cloud failure offers a Retry, and Retry is the same send", /\$\("gSendRetry"\)\.addEventListener\("click", send\)/.test(gsrc) && /id="gSendRetry"/.test(home));
 ok("source: a failed send stops the pills claiming on/ready", /nanoLost && s\.nano === "ready" \? "failed just now"/.test(gsrc) && /App Check: refused a cloud call just now/.test(gsrc));
 ok("source: a failed cloud attempt is retried on this device when Nano is ready",
-  /await ghostAttempt\("only_on_device"\)/.test(hy) && /r\.fallbackFrom = "cloud"/.test(hy) && /err\.attemptedRoute = route;/.test(hy));
+  /await ghostAttempt\("only_on_device", p\)/.test(hy) && /if \(ghostPrepared !== p\) throw e;/.test(hy) && /r\.fallbackFrom = "cloud"/.test(hy) && /err\.attemptedRoute = route;/.test(hy));
 ok("source: the Retry click is trusted for the send", /\["ghostSendBtn", "gSendRetry"\]/.test(hy));
 
 console.log("SEND TESTS: " + passed + " passed, " + failed + " failed");

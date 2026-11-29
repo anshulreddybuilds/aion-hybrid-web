@@ -1,4 +1,41 @@
-# Start here (updated 29 Nov 2026)
+# Start here (updated 29 Nov 2026, evening, cloud session)
+- **Anshul's laptop is broken.** This round was done in a cloud session, with no laptop, Codex or Cursor. Work from GitHub only.
+- **Newest code:** branch `fixes-cloud-nov29` (from `combined-gjbp6j` 8583e37, which already holds everything on `ghost-math` and `combined`). Not merged to `main`, not deployed anywhere.
+- **Done in this round:** the 8 bugs from the friend's-PC test, plus 9 more found with a stress SMS set. See "29 Nov (evening): real-PC bugs" below.
+- **Not run in the cloud:** the Playwright suites (`ghost_smoke.py`, `ghost_attack.py`, `headless_smoke.py`, `ui_border_smoke.py`): no browser could be downloaded there. Their expectations for the changed screen text were updated; run them on any PC with Chrome before the final deploy.
+- **Deploy:** needs a PC with Node 20.12+, `firebase-tools`, Anshul's Google login and `.env.local`. Command: `firebase hosting:channel:deploy combined --expires 30d` from this branch (or a new channel name).
+- Previews still live: `combined` https://aion-hybrid-ai--combined-ae2g581a.web.app (until 29 Dec), `ghost-math` (until 6 Dec). Neither has this round yet.
+- Tools (laptop only, when it is back): rtk, Codex `codex exec -s read-only`, Cursor agent. `DO_NOT_TRACK=1` stays. Run Python suites with `PYTHONIOENCODING=utf-8`.
+- **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
+
+## 29 Nov (evening): real-PC bugs, fixed in the cloud (branch fixes-cloud-nov29)
+All 8 reported bugs reproduced; new tests in `tests/ghost_nov29.test.mjs` (33 checks; 24 of them fail on 8583e37).
+1. **"FLIPKART INTERNET" was a bill and fixed-price.** Shops now match before the leftover utility words; bare "internet" no longer makes a bill (broadband, fibre, JioFiber, Airtel Xstream, ACT, or "internet bill/plan" does). An electricity bill paid via Amazon Pay stays a bill.
+2. **"KOTAK MAHINDRA PRIME CAR LOAN EMI" was EMI in 02 but fixed-price in 03.** Rent, EMI, groceries and shopping are never fixed-price (`NEVER_FIXED_PRICE`). Bare "prime" no longer means a subscription: "amazon prime", "prime video/membership/…" and the `amazonprime@`/`primevideo@` handles do. "PhonePe" no longer counts as a phone plan.
+3. **"OPENAI CHATGPT" showed as "To people".** OpenAI, ChatGPT, Claude, Anthropic, Perplexity, Google One are subscriptions (kept on the device). A card spend is never a person.
+4. **The old "full request" panel stayed after a new read.** Every read clears the answer, the request panel and the save button.
+5. **Nano's wrong totals were shown big.** The answer cards now always show the rules' step-02 figures; the model's own sum is a small "agrees / differs: about ₹X" line under each. A model tip is dropped if it names a category the model never saw (e.g. "Cancel transfer subscription"), promises more than the total of the categories it names (or of all spending sent), or carries a link or phone number. Same on cloud and Nano. The request format was NOT changed (it is checked by the egress allowlist and the recording; too risky this late), so Nano is still asked for totals, but they are never trusted.
+6. **Labels:** "Rent + EMI of income" / "of spending" now match the number. A loan or card promo is "promo / offer skipped"; an amount with no paid/received word says so instead of "no amount we could read".
+7. **Offline on the cloud route:** if the SDK falls back to Nano, the page says "The cloud was not reached (this device is offline), so Gemini Nano answered on this device instead", and whether anything left.
+8. **Stale answers:** each read is a new generation; an answer for an older one is dropped. Typing in the box hides the old figures and answer and asks for a new read. The cloud-to-Nano fallback is tied to the month that was clicked, never a newer one.
+
+**New bugs found and fixed (stress set: dual currency, loan spam, OTPs, declines, reminders):**
+- Bank "Cr" was read as crore ("INR 500.00 Cr" → ₹500 crore). Now crore only when no paise, no commas, and another word says paid/received.
+- "Get up to Rs 2 lakh credited… Apply now" spam counted as ₹2 lakh income. Promos with no masked account, card digits or reference are skipped.
+- "Rs 8,250 will be debited… Ensure sufficient balance" counted as a payment (double count). Reminders and statement "total due" are skipped.
+- The loan account's own "credited towards EMI" receipt counted as income; a loan disbursal counted as income. Both skipped with a reason.
+- "Dr. Mehta credited Rs 2,000" read as a debit (Dr = debit). Fixed.
+- "Rs 650 sent to Ravi via PhonePe" was "Other"; now a transfer to a person.
+- Run-together handles (`amazonprime@apl`) were "To people"; now subscriptions.
+- A model tip could carry a link or phone number (phishing risk). Such tips are dropped.
+
+**Privacy did not get weaker:** every earlier privacy test passes; all fixed-price plans still stay on the device. The one deliberate change: a single big shopping or EMI payment is now sent inside its category total (as the reporter asked). Its price is not a public plan price, but a known exact product price that forms a whole category total can still reveal k (already in Honest limits).
+
+**Known limits left (risky this late):** Nano still computes totals it is asked for (ignored on screen); USD-only card alerts are skipped as unreadable; "Apple Store" purchases are kept as fixed-price (safe side).
+
+**Tests (cloud, Node 22):** ghost 122/0, ghost_edge 71/0, ghost_nov29 33/0, engine 89/0, live_engine 277/0, quotes 101/0, send 23/0; `npm run build` OK. A jsdom check of the page with a fake bundle (not committed: needs a new dev package) passed 12/12 for bugs 4–8. Playwright suites not run (see Start here).
+
+## Earlier start-here block (29 Nov, before the laptop broke)
 - **Branch:** `ghost-math`, round 3 pushed to origin. Still no merge to `main`, no live deploy; only the `ghost-math` preview channel may be redeployed.
 - **Live on the preview now:** commit `5a87f87` (savings fix + J1-J4). Round 3 is pushed but not deployed. See "29 Nov: round 3" below.
 - **Now:** nothing in progress; Anshul's two rounds are done and deployed. Next is the deferred list, on Anshul's word.

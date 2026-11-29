@@ -19,7 +19,9 @@
     (p.ignored || []).forEach(function (r) { why[r] = (why[r] || 0) + 1; });
     Object.keys(why).forEach(function (r) { parts.push(why[r] + " × " + r); });
     if (p.duplicates) parts.push(p.duplicates + " × repeated message (counted once)");
-    if (p.skipped.length) parts.push(p.skipped.length + " × no amount we could read");
+    var noDir = p.unclearDirection || 0;
+    if (p.skipped.length - noDir > 0) parts.push((p.skipped.length - noDir) + " × no amount we could read");
+    if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
     if (p.overLimit) parts.push(p.overLimit + " × over the " + p.maxEntries + "-message limit");
     return parts.length ? "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ". Left out: " + parts.join(" · ") + "." : "";
   }
@@ -94,6 +96,7 @@
     $("gSendHint").textContent = r === "only_on_device" && H.state.nano !== "ready"
       ? "Gemini Nano is not ready here, so this route cannot answer. The rules above still stand."
       : dev ? "Nothing leaves this device on this route." : "Only the right-hand column leaves, through App Check.";
+    if (!prepared || !prepared.count) $("gSendHint").textContent = "Read a month first.";
     b.disabled = demo.on || inFlight > 0 || !prepared || !prepared.count || (r === "only_on_device" && H.state.nano !== "ready");
     if (inFlight > 0) b.textContent = "Working…";
   }
@@ -104,6 +107,7 @@
     $("kSpendS").textContent = (s.income ? "of " + H.ghost.rupees(s.income) + " income" : "no income found") +
       (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds ? " · after " + H.ghost.rupees(s.refunds) + " refunded" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
+    $("kRentL").textContent = "Rent + EMI of " + (s.rentEmiBase === "income" ? "income" : "spending");
     $("kRentS").textContent = H.ghost.rupees(s.rentEmi) + " of " + s.rentEmiBase;
     $("kSave").textContent = s.savingsRate == null ? "-" : pct(s.savingsRate);
     $("kSaveS").textContent = s.savingsRate == null ? "needs an income line" : "kept " + H.ghost.rupees(s.income - s.spend);
@@ -188,15 +192,30 @@
     $("gWhy").hidden = you == null;
   }
 
+  /* Each read starts a new generation: anything that answers for an older one is
+   * dropped, and nothing from the last answer stays on screen. */
+  var gen = 0, readText = null;
+  function clearAnswer() {
+    show("gAnswer", false);
+    $("gBodyBox").hidden = true; $("gBodyBox").open = false; $("gBody").textContent = "";
+    $("gSaveRow").hidden = true; $("gRecorded").hidden = true; lastRecordable = false;
+  }
   async function read() {
+    var mine = ++gen;
+    prepared = null; readText = null;
     msg("gReadMsg", "");
     clearSendError();
-    show("gAnswer", false);
+    clearAnswer();
+    sendLabel();
     var text = $("gInput").value;
     if (!text.trim()) { msg("gReadMsg", "Paste some SMS alerts or a budget first, or use a sample."); return; }
+    var got;
     try {
-      prepared = await H.ghost.prepare(text);
-    } catch (e) { prepared = null; msg("gReadMsg", "Could not read that: " + e.message, true); return; }
+      got = await H.ghost.prepare(text);
+    } catch (e) { if (mine === gen) { prepared = null; msg("gReadMsg", "Could not read that: " + e.message, true); } return; }
+    /* A later read (or a demo) has started since: this one is out of date. */
+    if (mine !== gen) return;
+    prepared = got; readText = text;
     if (!prepared.count) {
       var why0 = leftOut(prepared);
       msg("gReadMsg", why0 ? why0.replace(/^Read 0 transactions. Left out: /, "No transactions to count. Left out: ") :
@@ -278,10 +297,10 @@
 
   async function send(event) {
     clearSendError();
-    var asked = prepared;
+    var asked = prepared, askedGen = gen;
     var out = await trySend(event);
     /* An answer (or error) about text that has since been replaced is not shown. */
-    if (prepared !== asked) {
+    if (prepared !== asked || gen !== askedGen || !prepared) {
       if (!demo.on) msg("gSendMsg", "The text changed while Gemini was working, so that result was not shown. Send again for these figures.");
       return;
     }
@@ -308,7 +327,7 @@
     } else {
       who.className = "answered " + (cloud ? "cloud" : "device");
       who.textContent = (cloud ? "Answered by cloud Gemini (" + r.model + ")" : "Answered by Gemini Nano on this device") +
-        (r.fallbackFrom === "cloud" ? " · the cloud check failed, so Nano answered here" : "") +
+        (r.fallbackFrom === "cloud" ? " · the cloud couldn't answer, so Nano answered here instead" : "") +
         (r.sourceVerified ? "" : " (reported by route, not by the SDK)") + " · " + (r.latencyMs / 1000).toFixed(1) + " s" +
         (cloud ? " · disguised text seen leaving: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
           " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
@@ -326,19 +345,19 @@
      * "about" and shown next to the rules figure. */
     /* compared with the rules on the SAME totals Gemini saw (fixed-price items stay on the device) */
     var rules = prepared.sentSummary || prepared.summary;
-    var money = function (id, v, exact, rulesV) {
-      $(id).textContent = v == null ? "-" : (exact ? "" : "about ") + H.ghost.rupees(v);
-      $(id + "S").textContent = v == null || exact ? (v == null ? "" : "matches the rules") : "rules: " + H.ghost.rupees(rulesV);
-    };
-    var ratio = function (id, v, rulesV) {
-      var same = v != null && rulesV != null && pct(v) === pct(rulesV);
-      $(id).textContent = v == null ? "-" : (same ? "" : "about ") + pct(v);
-      $(id + "S").textContent = v == null || rulesV == null ? "" : same ? "matches the rules" : "rules: " + pct(rulesV);
-    };
-    money("aSpend", x.spend, x.spendExact, rules.spend);
-    ratio("aRent", x.rentEmiShare, rules.rentEmiShare);
-    if (rules.income > 0 || !prepared.summary.income) ratio("aSave", x.savingsRate, rules.savingsRate);
-    else { $("aSave").textContent = "on this device"; $("aSaveS").textContent = "income never leaves, so only the rules work this out: " + pct(prepared.summary.savingsRate); }
+    /* The big numbers are ALWAYS the rules' exact figures from step 02, on every
+     * route: a model (Nano above all) can add up wrong. The model's own sum, on the
+     * totals it was shown, is only a small check underneath. */
+    var full = prepared.summary;
+    var said = function (v, same, fmt) { return v == null ? "the model gave no figure" : (same ? "the model's own sum agrees: " : "the model's own sum differs: about ") + fmt(v); };
+    $("aSpend").textContent = H.ghost.rupees(full.spend);
+    $("aSpendS").textContent = "the rules' figure · " + said(x.spend, x.spendExact || (r.agreement && r.agreement.spend), H.ghost.rupees) +
+      (rules.spend !== full.spend ? " (of the " + H.ghost.rupees(rules.spend) + " it was shown)" : "");
+    $("aRentL").textContent = "Rent + EMI of " + (full.rentEmiBase === "income" ? "income" : "spending");
+    $("aRent").textContent = pct(full.rentEmiShare);
+    $("aRentS").textContent = "the rules' figure · " + said(x.rentEmiShare, r.agreement && r.agreement.rentEmiShare, pct) + " (share of the spending it was shown)";
+    $("aSave").textContent = full.savingsRate == null ? "-" : pct(full.savingsRate);
+    $("aSaveS").textContent = full.savingsRate == null ? "needs an income line" : "the rules' figure · income never leaves this device, so only the rules work this out";
     var tips = $("aTips"); clear(tips);
     x.tips.forEach(function (t) {
       var li = el("li", t.text);
@@ -361,6 +380,10 @@
       " points. Spend " + mark("spend", "%") + " · rent+EMI share of spending " + mark("rentEmiShare", " pts") +
       (incomeKept ? " · income and savings rate stay on this device" : " · income " + incomeMark + " · savings rate " + mark("savingsRate", " pts")) +
       ". Where they differ, trust step 02.";
+    /* A cloud route that ended on this device says so where the eye is. */
+    if (r.fallbackFrom === "cloud" && !r.recorded)
+      msg("gSendMsg", (typeof navigator !== "undefined" && navigator.onLine === false ? "The cloud was not reached (this device is offline)" : "The cloud couldn't answer") +
+        ", so Gemini Nano answered on this device instead." + (r.evidence && r.evidence.bodyObserved ? " The disguised totals may have left before the cloud failed." : " Nothing left this device."));
     show("gAnswer", true);
     if (!(opts && opts.noScroll)) scrollTo($("gAnswer"));
   }
@@ -506,7 +529,8 @@
         renderAnswer(out.r, { noScroll: true });
         caption(5, out.r.source === "in_cloud"
           ? "<em>Cloud Gemini</em> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. It saw only category totals in fake numbers: no names."
-          : "<b>Gemini Nano on this device</b> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. Nothing left the device.");
+          : "<b>Gemini Nano on this device</b> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s." +
+            (out.r.fallbackFrom === "cloud" ? " The cloud was not reached." : " Nothing left the device."));
       } else {
         var played = false;
         var rec = recording || (await unlessStopped(loadRecording()));
@@ -558,6 +582,15 @@
     $("gSampleSms").addEventListener("click", function () { $("gInput").value = H.ghost.samples.sms; read(); });
     $("gSampleBudget").addEventListener("click", function () { $("gInput").value = H.ghost.samples.budget; read(); });
     $("gRead").addEventListener("click", read);
+    $("gInput").addEventListener("input", function () {
+      if (readText == null || $("gInput").value === readText) return;
+      /* The figures, the disguise and any answer below were for the old text. */
+      gen++; prepared = null; readText = null;
+      clearAnswer(); clearSendError();
+      show("gLocal", false); show("gReceiptStep", false);
+      msg("gReadMsg", "The text changed. Press “Read it on this device” again for new figures.");
+      sendLabel();
+    });
     $("ghostSendBtn").addEventListener("click", send);
     /* Retry is the same click as send: a fresh user gesture for the model call. */
     $("gSendRetry").addEventListener("click", send);

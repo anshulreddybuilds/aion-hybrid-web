@@ -179,7 +179,8 @@ with sync_playwright() as p:
     ok("partial: the rent tip is a partial cut (about ₹2,400) in real rupees", re.search(r"rent to save about ₹2,\d{3} a month", tips) is not None, tips)
     ok("partial: a tip cutting all shopping (the whole category) is left out", "AMAZON" not in tips and "left out" in tips, tips)
     # the check compares Gemini's maths with the rules on the SAME totals it saw (₹46,777 less the ₹649 Netflix kept on the device)
-    ok("restore: spend card shows the exact rules figure on the totals Gemini saw (₹46,128)", pg.text_content("#aSpend") == "₹46,128", pg.text_content("#aSpend"))
+    # 29 Nov: the big numbers are always the rules' step-02 figures; the model's sum (on the ₹46,128 it saw) is only the small check line
+    ok("restore: spend card shows the rules' full figure (₹46,777), and the model's sum on the ₹46,128 it saw underneath", pg.text_content("#aSpend") == "₹46,777" and "agrees" in pg.text_content("#aSpendS") and "₹46,128 it was shown" in pg.text_content("#aSpendS"), (pg.text_content("#aSpend"), pg.text_content("#aSpendS")))
     ok("tips: the statement tip with no action is left out and says so", "Your total spend" not in tips and "left out" in tips, tips)
     ok("screen: a bare number the model writes for a category shows its real total (₹620 transport)", "transport rides to save ₹620 a month" in tips, tips)
     # Real figures on this page (each entry and the rules' totals); any other number from the request is a leak.
@@ -193,7 +194,7 @@ with sync_playwright() as p:
     bare = [d for d in re.findall(r"(?<![₹\d,.])\d[\d,]*(?![\d,]|\s*%)", tips) if int(d.replace(",", "")) >= 10]
     ok("screen: every number of 10+ in the tips has a ₹ sign (or is a %)", not bare, (bare, tips))
     ok("check: model's maths agrees with the rules on spending; income and savings rate stay on this device", pg.text_content("#aAgree").count("agrees") == 2 and "income and savings rate stay on this device" in pg.text_content("#aAgree"), pg.text_content("#aAgree"))
-    ok("check: the savings-rate card says it is worked out on this device only", pg.text_content("#aSave") == "on this device" and "45%" in pg.text_content("#aSaveS"), (pg.text_content("#aSave"), pg.text_content("#aSaveS")))
+    ok("check: the savings-rate card shows the rules' 45% and says only the rules work it out", pg.text_content("#aSave") == "45%" and "only the rules" in pg.text_content("#aSaveS"), (pg.text_content("#aSave"), pg.text_content("#aSaveS")))
     rc = pg.evaluate("AionHybrid.telemetry.getReceipts().filter(r => r.route === 'cloud-ghost-math')")
     ok("receipt: one frozen cloud-ghost-math receipt, body observed, 0 private hits", len(rc) == 1 and rc[0]["egressAudit"]["bodyObserved"] is True and rc[0]["egressAudit"]["privateValueHits"] == 0, rc)
     # Send again: a fresh approval, still one body per click.
@@ -232,9 +233,9 @@ with sync_playwright() as p:
     cloud["skew"] = 0.965
     pg.click("#ghostSendBtn"); pg.wait_for_timeout(1500)
     sp, sps = pg.text_content("#aSpend"), pg.text_content("#aSpendS")
-    ok("about: an off spend is marked 'about' with the rules figure beside it", sp.startswith("about ₹") and sps == "rules: ₹46,128", (sp, sps))
+    ok("about: an off model sum never replaces the rules' figure; it is a small 'differs: about' note", sp == "₹46,777" and "differs: about ₹" in sps, (sp, sps))
     rv, rvs = pg.text_content("#aRent"), pg.text_content("#aRentS")
-    ok("about: the rent share is shown against the rules' share of spending", rvs in ("matches the rules", "rules: 79%"), (rv, rvs))
+    ok("about: the rent share card shows the rules' share, with the model's own share as a check", rv == pg.text_content("#kRent") and "the rules' figure" in rvs, (rv, rvs))
     ag = pg.text_content("#aAgree")
     marks = re.findall(r"(agrees|differs) \((\d+\.\d)(?:%| pts)\)", ag)
     ok("check: wording states 3.5 and each verdict matches its printed gap", "within 3.5%" in ag and len(marks) == 2 and all((v == "agrees") == (float(n) <= 3.5) for v, n in marks), ag)

@@ -771,7 +771,7 @@ async function ghostPrepare(text) {
   return {
     count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
     withheld: masked.withheld.length,
-    ignored: parsed.ignored.map((x) => x.reason), duplicates: parsed.duplicates, overLimit: parsed.overLimit, maxEntries: ghostMath.MAX_ENTRIES,
+    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, overLimit: parsed.overLimit, maxEntries: ghostMath.MAX_ENTRIES,
     rows: masked.rows.map((r) => Object.assign({}, r)),
     outgoing, outgoingChars: outgoing.length,
     leak: ghostMath.leakCheck(outgoing, parsed.entries),
@@ -801,7 +801,7 @@ async function ghostReplay(rec) {
   s.mask(p.entries);
   const restored = s.restore(rec.response, ghostExact(p));
   const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
-  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
+  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)), p.sentSummary);
   restored.tips = picked.tips;
   restored.tipsDropped = picked.dropped;
   const leak = ghostMath.leakCheck(rec.requestText + "\n" + (rec.requestBody || ""), p.entries);
@@ -817,19 +817,23 @@ async function ghostReplay(rec) {
  * prepared text is answered on this device instead and the answer says so.
  * Nothing else is sent: the cloud body was already the disguised one. */
 async function ghostSend(modeKey) {
+  /* The month this click was about. If the text is read again while the cloud is
+   * trying, the fallback below must not answer (or send) the NEW month instead. */
+  const p = ghostPrepared;
   try {
-    return await ghostAttempt(modeKey);
+    return await ghostAttempt(modeKey, p);
   } catch (e) {
     /* Only a failed cloud attempt is retried, and only when Nano can answer. */
     if (!e || !e.attemptedRoute || e.attemptedRoute === "only_on_device" || e.code === "nano_unavailable" || state.nano !== "ready") throw e;
-    const r = await ghostAttempt("only_on_device");
+    if (ghostPrepared !== p) throw e;
+    const r = await ghostAttempt("only_on_device", p);
     r.fallbackFrom = "cloud";
     return r;
   }
 }
 
-async function ghostAttempt(modeKey) {
-  const p = ghostPrepared;
+async function ghostAttempt(modeKey, forPrepared) {
+  const p = forPrepared === undefined ? ghostPrepared : forPrepared;
   if (!p || !p.disclosure) throw refused("ghost_nothing", "there is nothing prepared to send.");
   if (!ai) throw new Error("Firebase AI Logic is not initialised.");
   const picked = GHOST_ROUTES[modeKey] ? modeKey : state.mode;
@@ -883,7 +887,7 @@ async function ghostAttempt(modeKey) {
       const bodyLeak = ghostMath.leakCheck((obs.texts || []).join("\n"), p.entries);
       const restored = p.session.restore(json, ghostExact(p));
       const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
-      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
+      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)), p.sentSummary);
       restored.tips = picked.tips;
       restored.tipsDropped = picked.dropped;
       const isCloud = source === SOURCE.in_cloud;
@@ -907,6 +911,10 @@ async function ghostAttempt(modeKey) {
         contributors: { local_deterministic: true, local_ai: !isCloud, cloud_ai: isCloud, human_confirmed: true },
       });
       return {
+        /* The SDK itself can fall back to Nano when the cloud is not reached (offline):
+         * then the screen must say the cloud was not reached and Nano answered. */
+        fallbackFrom: !isCloud && (route === "prefer_in_cloud" || route === "only_in_cloud") ? "cloud" : undefined,
+        cloudReached: isCloud || !!obs.bodyObserved,
         ok: !!json, source, sourceVerified, model: isCloud ? cloudModel : "Gemini Nano", latencyMs, route,
         restored, agreement: json ? ghostMath.agreement(p.sentSummary, restored.raw) : null,
         evidence: { bodyObserved: obs.bodyObserved, observedChars: obs.observedChars, bodies: obs.bodies.length,

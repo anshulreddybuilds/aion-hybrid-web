@@ -154,5 +154,28 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   ok("rent above income: a correct cloud answer passes the 3.5% check", G.agreement(sent, back).rentEmiShare && G.agreement(sent, back).spend, [sent.rentEmiShare, back.rentEmiShare]);
 }
 
+/* Gemini level 3 audit: each of these failed on main 15100b1 before the fix. */
+{
+  const got = (t) => G.parseInput(t).entries.map((e) => e.direction[0] + e.amount).join(",");
+  ok("L3-1: a bank-style line with no rupee amount is skipped, not read as the phone number", got("Debited from A/c XX4821 on 01-11-26. Not you? Call 18001234") === "" && G.parseInput("Debited from A/c XX4821 on 01-11-26. Not you? Call 18001234").skipped.length === 1);
+  ok("L3-2: 'Use OTP 123456 to approve Rs.5,000' is an OTP message, not a payment", got("Use OTP 123456 to approve Rs.5,000 debit at Amazon on Card XX9912.") === "" && G.parseInput("Use OTP 123456 to approve Rs.5,000 debit at Amazon on Card XX9912.").ignored[0].reason === "one-time password");
+  const f1 = G.parseInput("Convenience fee Rs.35.40 charged on Rs.1,000 debited from A/c XX12").entries[0];
+  const f2 = G.parseInput("Rs.1,000 debited from A/c XX12 to Swiggy plus convenience fee Rs.35.40").entries[0];
+  ok("L3-3: the ₹1,000 payment is kept and the ₹35.40 fee is labelled, whichever comes first", f1 && f1.amount === 1000 && f1.fee === 35.4 && f2 && f2.amount === 1000 && f2.fee === 35.4, [f1, f2]);
+  ok("L3-4: other digit scripts and Cyrillic 'Рs' read as ₹500, never the date", ["Rs.\u0665\u0660\u0660", "Rs.\uFF15\uFF10\uFF10", "Rs.\u096B\u0966\u0966", "\u0420s.500"].every((a) => got(a + " debited from A/c XX12 to Swiggy on 05-11-26") === "d500"));
+  ok("L3-4: a zero-width space inside Rs.5\u200b00 is ignored (₹500, not ₹5)", got("Rs.5\u200b00 debited from A/c XX12 to Swiggy on 05-11-26") === "d500");
+  ok("L3-5: Rs.1e5, Rs.1.2.3 and '₹ 5 0 0' are not understood, not truncated", ["Rs.1e5", "Rs.1.2.3", "₹ 5 0 0"].every((a) => got(a + " debited from A/c XX12 to Swiggy") === "" && G.parseInput(a + " debited from A/c XX12 to Swiggy").skipped.length === 1));
+  ok("L3-6: budget lines in USD, $, €, AED and £ are not counted as rupees, with a reason", ["Food: USD 50", "Food: $50", "Food: €40", "Rent: AED 100", "Food: £30"].every((t) => got(t) === "" && /not in rupees/.test((G.parseInput(t).ignored[0] || {}).reason)));
+  ok("L3-7: cashback offers are not money back; a credited cashback still is", ["Spend Rs 1,000 on Swiggy and get Rs 200 cashback credited to a/c within 7 days", "Pay with HDFC Card and get Rs 500 cashback! Valid till 30-11", "Rs 200 cashback will be credited to your a/c on your next order"].every((t) => got(t) === "") && got("Rs.200 cashback credited to a/c XX12 for Swiggy order") === "c200");
+  const d = G.parseInput("Rs. 500 debited from A/c XX12 to Swiggy on 05-11-26\nRs.500 debited from A/c XX12 to Swiggy on 05-11-26");
+  ok("L3-8: 'Rs. 500' and 'Rs.500' of the same alert count once", d.entries.length === 1 && d.duplicates === 1);
+  const q = readFileSync(new URL("../src/caseRules.js", import.meta.url), "utf8");
+  ok("L3-5: Quote check uses the same malformed-number rule", /\[eE\]\[\+-\]\?\\d\|\\\.\\d/.test(q) && /plainDigits/.test(q));
+  const fb = JSON.parse(readFileSync(new URL("../firebase.json", import.meta.url), "utf8")).hosting.headers.find((h) => h.source === "**").headers.map((h) => h.key + ": " + h.value).join("\n");
+  ok("L3-15: every page sends X-Frame-Options DENY, a Referrer-Policy, a Permissions-Policy and frame-ancestors 'none'", /X-Frame-Options: DENY/.test(fb) && /Referrer-Policy: /.test(fb) && /Permissions-Policy: camera=\(\)/.test(fb) && /frame-ancestors 'none'/.test(fb), fb);
+  const qh = readFileSync(new URL("../public/quote.html", import.meta.url), "utf8");
+  ok("L3-14: quote.html no longer registers /sw.js", !/serviceWorker\.register/.test(qh));
+}
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

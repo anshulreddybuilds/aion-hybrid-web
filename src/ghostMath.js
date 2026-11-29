@@ -57,21 +57,41 @@ export function toNumber(digits, unit) {
 
 const CR_IS_CRORE_CONTEXT = /\b(credited|debited|received|paid|spent|deposited|transferred|sent|withdrawn)\b/i;
 /** The transaction amount in an SMS: the first rupee amount that is not a balance or limit. */
+/* A number that runs on into more digits ("Rs.1e5", "Rs.1.2.3", "₹ 5 0 0") is not
+ * read as its first part: the line is listed as not understood. */
+const RUNS_ON = /^(?:[eE][+-]?\d|\.\d|(?:\s\d){2,}\b)/;
+/* "Convenience fee Rs.35.40 charged on Rs.1,000 debited": the fee is not the payment. */
+const FEE_BEFORE = /\b(?:fee|fees|charges?|surcharge|gst|tax)\s*(?:of|is|:)?\s*$/i;
 export function findAmount(text) {
+  return findAmounts(text).amount;
+}
+/** The payment, and a fee named in the same message (kept apart, never added). */
+export function findAmounts(text) {
   AMOUNT_RE.lastIndex = 0;
-  let m;
+  let m, fee = null;
   while ((m = AMOUNT_RE.exec(text))) {
     const before = text.slice(Math.max(0, m.index - 22), m.index);
     if (NOT_THE_AMOUNT.test(before)) continue;
+    const after = text.slice(m.index + m[0].length);
+    if (RUNS_ON.test(after) || (m[1] && /^\d$/.test(m[1]) && /\s$/.test(m[0]) && /^\d\s+\d/.test(after))) return { amount: null, fee: null };
     /* Banks write "Cr" for credit ("INR 500.00 Cr on 05-11"). "cr" is read as crore
      * only when it cannot be that: no paise, no thousands commas, and another word
      * already says paid or received ("Rs 1.2 cr credited"). */
     let unit = m[2];
     if (unit && /^cr$/i.test(unit) && (/\.\d{2}$|,/.test(m[1]) || !CR_IS_CRORE_CONTEXT.test(text))) unit = undefined;
     const v = m[1] != null ? toNumber(m[1], unit) : toNumber(m[3]);
-    if (v != null && v > 0) return v;
+    if (v != null && v > 0) {
+      if (FEE_BEFORE.test(before) && fee == null) { fee = v; continue; }
+      if (fee == null) {
+        /* "Rs.1,000 debited ... plus convenience fee Rs.35.40": note the fee too. */
+        const rest = text.slice(m.index + m[0].length);
+        const f = /\b(?:fee|fees|charges?|surcharge)\b[^0-9₹]{0,20}(?:\brs\.?|\binr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(rest);
+        if (f) fee = toNumber(f[1]);
+      }
+      return { amount: v, fee };
+    }
   }
-  return null;
+  return { amount: fee, fee: null };
 }
 
 /* ------------------------------ parties ------------------------------ */
@@ -193,7 +213,12 @@ const SMS_HINT = /\b(a\/c|acct|account|upi|vpa|card|neft|imps|debited|credited|s
  * OTP" or "Thank you for banking with us", and those must still count. */
 export const IGNORE_RULES = [
   /* an actual code is in the message, not just a warning about OTPs */
-  ["one-time password", /\b(?:otp|one[- ]time password|verification code)\b[^\n]{0,60}?\b(?:is|:)\s*\d{4,8}\b|\b\d{4,8}\s+is\s+(?:your|the)\s+(?:otp|one[- ]time password)\b/i],
+  ["one-time password", /\b(?:otp|one[- ]time password|verification code)\b[^\n]{0,60}?\b(?:is|:)\s*\d{4,8}\b|\b\d{4,8}\s+is\s+(?:your|the)\s+(?:otp|one[- ]time password)\b|\b(?:use|enter)\s+(?:the\s+)?(?:otp|one[- ]time password|code)\s*:?\s*\d{4,8}\b|\botp\s*:?\s*\d{4,8}\s+(?:to|for)\b/i],
+  /* A budget line or message in another currency is not counted as rupees. */
+  ["not in rupees (another currency)", /^(?!.*(?:₹|\brs\.?\s*\d|\binr\b|रु|రూ|ரூ|ರೂ)).*(?:(?:^|[\s:=(])(?:usd|us\$|eur|aed|gbp|sgd|cad|aud|bdt)\s*\d|[$€£¥৳]\s*\d|\d\s*(?:usd|eur|aed|gbp|dollars?|euros?|pounds?|dirhams?)\b)/i],
+  /* "Get Rs 200 cashback", "cashback will be credited", "valid till": an offer, not money back.
+   * Cashback counts only once it says it was credited. */
+  ["cashback offer, not money back yet", /^(?=.*\bcash ?back\b)(?=.*(?:\b(?:get|earn|win|will be|shall be|would be|within|valid (?:till|until|upto|up to)|on your next|spend|pay with|use code)\b|!)).*/i],
   /* a failed payment; but a "reversed" or "refunded to your account" one is money back */
   ["failed or declined", /^(?!.*\b(?:reversed|credited back|has been (?:refunded|credited)|refunded to)\b).*\b(failed|declined|unsuccessful|could not be (?:processed|completed)|not been processed)\b/i],
   ["payment request, not a payment", /\b(has requested|requested (?:money|rs|inr|₹|payment)|collect request|is requesting)\b/i],
@@ -225,7 +250,7 @@ export function ignoreReason(line) {
 }
 
 function parseSmsLine(line) {
-  const amount = findAmount(line);
+  const { amount, fee } = findAmounts(line);
   if (amount == null) return null;
   /* "Dr. Mehta credited Rs 2,000 to your A/c": a doctor's title, not "Dr" for debit. */
   const words = line.replace(/\b(?:Dr|DR)\.?\s+(?=[A-Z][a-z])/g, "Doctor ");
@@ -241,7 +266,9 @@ function parseSmsLine(line) {
       (/@[a-z]/i.test(line) || /^\s*sent\b/i.test(line) || /\bsent to\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:via|on|using|from)\b/.test(line))) kind = "person";
   /* A card is swiped at a shop: "Spent ... on your card at OPENAI CHATGPT" is not a person. */
   if (kind === "person" && /\bcard\b/i.test(line) && !/@[a-z]/i.test(line)) kind = "merchant";
-  return { source: "sms", direction, amount, party, partyKind: kind, category: categorize(line + " " + party, direction, kind) };
+  const out = { source: "sms", direction, amount, party, partyKind: kind, category: categorize(line + " " + party, direction, kind) };
+  if (fee != null && fee > 0) out.fee = fee;
+  return out;
 }
 
 /* "Rent: 25,000" | "Home loan EMI - ₹12,450" | "Salary 85000" | "Groceries 6k" |
@@ -319,8 +346,26 @@ export function splitLongLine(line) {
   });
   return out.map((p) => p.trim()).filter(Boolean);
 }
+/* Before anything is read: invisible characters out (a zero-width space inside
+ * "Rs.5\u200b00" made it ₹5), look-alike letters and other digit scripts turned
+ * into plain ones (full-width, Devanagari, Arabic-Indic), Cyrillic "Рs" into "Rs". */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+const DIGIT_BASES = [0x0966, 0x0660, 0x06F0, 0x09E6, 0x0AE6, 0x0BE6, 0x0C66, 0x0CE6];
+export function normalizeText(text) {
+  let t = String(text || "").replace(INVISIBLE, "");
+  try { t = t.normalize("NFKC"); } catch (e) { /* keep as is */ }
+  t = t.replace(/[\u0966-\u096F\u0660-\u0669\u06F0-\u06F9\u09E6-\u09EF\u0AE6-\u0AEF\u0BE6-\u0BEF\u0C66-\u0C6F\u0CE6-\u0CEF]/g, (ch) => {
+    const c = ch.charCodeAt(0);
+    for (const b of DIGIT_BASES) if (c >= b && c <= b + 9) return String(c - b);
+    return ch;
+  });
+  return t.replace(/[\u0420\u0440](?=[sS\u0455]\b|[sS\u0455]\.)/g, (ch) => (ch === "\u0420" ? "R" : "r")).replace(/([Rr])\u0455/g, "$1s");
+}
+/* A line that reads like a bank alert never falls back to the budget-line reader,
+ * which takes the last number ("... Call 18001234" is not ₹1,80,01,234). */
+const BANK_LIKE = /\b(?:debited|credited|debit|credit)\b|\b(?:a\/c|acct|account)\s*(?:no\.?\s*)?[x*]+\d|\b(?:upi|ref)\s*(?:ref|no)\b|\bnot you\b|\bavl\.? ?bal\b/i;
 export function parseInput(text) {
-  let raw = String(text || "").replace(/\r/g, "");
+  let raw = normalizeText(text).replace(/\r/g, "");
   /* A huge paste is cut BEFORE any parsing, at the last full line inside the
    * limit, and the page says how much was left unread. */
   let rawCut = null;
@@ -341,12 +386,13 @@ export function parseInput(text) {
     const line = chunk.trim();
     if (!line) return;
     /* The same alert pasted twice is one transaction. */
-    const key = line.replace(/\s+/g, " ").toLowerCase();
+    const key = line.toLowerCase().replace(/\b(rs|inr)\.?\s*(?=\d)/g, "rs").replace(/₹\s*/g, "rs").replace(/\s+/g, " ").replace(/\s*([.,:;])\s*/g, "$1").trim();
     if (seen.has(key)) { duplicates++; return; }
     seen.add(key);
     const why = ignoreReason(line);
     if (why) { ignored.push({ line: line.slice(0, 80), reason: why }); return; }
-    const e = (SMS_HINT.test(line) ? parseSmsLine(line) : null) || parseBudgetLine(line) || parseSmsLine(line);
+    const bankLike = SMS_HINT.test(line) && BANK_LIKE.test(line);
+    const e = bankLike ? parseSmsLine(line) : (SMS_HINT.test(line) ? parseSmsLine(line) : null) || parseBudgetLine(line) || parseSmsLine(line);
     if (!e) { skipped.push(line.slice(0, 80)); if (findAmount(line) != null) unclearDirection++; }
     else if (entries.length >= MAX_ENTRIES) { overLimit++; overLimitTotal += e.amount; }
     else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line), fixedPrice: namesPlan(e, line),
@@ -369,7 +415,7 @@ export function parseInput(text) {
   });
   kept.forEach((e, i) => { e.id = "T" + (i + 1); });
   /* unclearDirection: skipped lines that had a rupee amount but no paid / received word. */
-  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, rawCut, overLimitTotal: r2(overLimitTotal), unclearDirection };
+  const fees = kept.filter((e) => e.fee); return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, rawCut, feeCount: fees.length, feeTotal: r2(fees.reduce((a, e) => a + e.fee, 0)), overLimitTotal: r2(overLimitTotal), unclearDirection };
 }
 
 /* ------------------------------ the rule engine ------------------------------ */

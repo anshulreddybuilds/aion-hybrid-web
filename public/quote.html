@@ -11,12 +11,6 @@
 <link href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20fill=%22%23050608%22/%3E%3Crect%20x=%2230%22%20y=%228%22%20width=%224%22%20height=%2248%22%20fill=%22%23ECE6DA%22/%3E%3Crect%20x=%2214%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%239DB4FF%22/%3E%3Crect%20x=%2240%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%23FF6A2B%22/%3E%3C/svg%3E" rel="icon" type="image/svg+xml"/>
 <link href="./manifest.webmanifest" rel="manifest"/>
 <link href="./icons/apple-touch-icon.png" rel="apple-touch-icon"/>
-<script>
-  /* Cache the app shell for flaky connections. Best effort only. */
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
-  }
-</script>
 <link href="./fonts.css" rel="stylesheet"/>
 <link href="./line.css" rel="stylesheet"/>
 <link as="image" href="./line-hero.webp" media="(min-width: 901px)" rel="preload" type="image/webp"/>

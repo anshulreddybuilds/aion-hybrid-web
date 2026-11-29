@@ -35,7 +35,8 @@
     var noDir = p.unclearDirection || 0;
     if (p.skipped.length - noDir > 0) parts.push((p.skipped.length - noDir) + " × no amount we could read");
     if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
-    if (p.overLimit) parts.push(p.overLimit + " × over the " + p.maxEntries + "-message limit");
+    if (p.overLimit) parts.push(p.overLimit + (p.overLimit === 1 ? " line" : " lines") + " past the " + p.maxEntries + "-line limit, not counted (" +
+      H.ghost.rupees(p.overLimitTotal || 0) + " in all; paste fewer lines to include them)");
     return parts.length ? "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ". Left out: " + parts.join(" · ") + "." : "";
   }
 
@@ -118,7 +119,8 @@
     var s = p.summary;
     $("kSpend").textContent = H.ghost.rupees(s.spend);
     $("kSpendS").textContent = (s.income ? "of " + H.ghost.rupees(s.income) + " income" : "no income found") +
-      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds ? " · after " + H.ghost.rupees(s.refunds) + " refunded" : "") +
+      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds - (s.cashback || 0) > 0 ? " · after " + H.ghost.rupees(s.refunds - (s.cashback || 0)) + " refunded" : "") +
+      (s.cashback ? " · after " + H.ghost.rupees(s.cashback) + " cashback" : "") +
       (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste (not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
     $("kRentL").textContent = "Rent + EMI of " + (s.rentEmiBase === "income" ? "income" : "spending");
@@ -369,7 +371,8 @@
     }
     renderBody(r);
     lastRecordable = !!r.recordable;
-    $("gSaveRow").hidden = !r.recordable;
+    /* A tool for making the demo recording, shown only with ?record=1. */
+    $("gSaveRow").hidden = !(r.recordable && /[?&]record=1\b/.test(location.search));
     $("gSaveRec").textContent = "Save this answer as the demo recording";
     if (!r.ok) { msg("gSendMsg", "The model answered but not in the JSON shape asked for, so nothing was restored. The rules' figures above stand.", true); show("gAnswer", true); return; }
     var x = r.restored;

@@ -69,5 +69,30 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   ok("demo: with no recording, the caption says the rules' figures are the answer", /no recorded answer is bundled, so the <b>rules' figures<\/b> above are the answer/.test(gj));
 }
 
+/* Gemini audit, 29 Nov 2026 */
+{
+  const rev = G.parseInput("Rs.500.00 credited to A/c XX4821 on 09-11-26 as Reversal for failed UPI txn.");
+  ok("gemini: a credited reversal for a failed txn is a refund, not ignored", rev.entries.length === 1 && rev.entries[0].category === "refund" && rev.entries[0].direction === "credit", rev);
+  ok("gemini: a failed txn whose reversal will be credited later is still ignored", G.ignoreReason("UPI txn of Rs 500 failed. Reversal will be credited within 3 days.") === "failed or declined");
+  const cb = G.summarize(G.parseInput("Rs.3,000.00 debited from A/c XX1 to VPA swiggy@icici\nA/c XX4821 mein Rs 500 cashback mila.").entries);
+  ok("gemini: cashback lowers spending and is labelled cashback", cb.spend === 2500 && cb.cashback === 500 && cb.refundsUnmatched === 0, cb);
+  const w = (t) => G.splitWithheld(G.parseInput(t).entries).sent.length;
+  ok("gemini: 'Swiggy One membership: 199' stays on the device", w("Swiggy One membership: 199") === 0 && one("Swiggy One membership: 199").category === "subscriptions");
+  ok("gemini: 'Cult.fit gym: 1,499' stays on the device", w("Cult.fit gym: 1,499") === 0);
+  ok("gemini: 'Zomato Gold: 299' and 'Metro pass: 1,000' stay on the device", w("Zomato Gold: 299") === 0 && w("Metro pass: 1,000") === 0);
+  ok("gemini: ordinary food still leaves as food", w("Rs.450.00 debited from A/c XX1 to VPA swiggy@icici") === 1);
+  const many = Array.from({ length: 205 }, (_, i) => "Food: " + (100 + i)).join("\n");
+  const big = G.parseInput(many);
+  ok("gemini: lines past the 200 limit are counted with their total", big.overLimit === 5 && big.overLimitTotal === 300 + 301 + 302 + 303 + 304, { n: big.overLimit, t: big.overLimitTotal });
+  const gj = readFileSync(new URL("../public/ghost.js", import.meta.url), "utf8");
+  ok("gemini: the save-recording button needs ?record=1", /record=1/.test(gj));
+  const q = readFileSync(new URL("../public/quote.html", import.meta.url), "utf8");
+  ok("gemini: quote.html has one h1", (q.match(/<h1\b/g) || []).length === 1);
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  ok("gemini: package.json says type module (tests run on Node 18 and 20)", pkg.type === "module");
+  const d = readFileSync(new URL("../public/dashboard.html", import.meta.url), "utf8");
+  ok("gemini: dashboard has no Create stub, 127.0.0.1 or Packet 2 text", !/Not built yet|127\.0\.0\.1|Packet 2|v0\.6/.test(d));
+}
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

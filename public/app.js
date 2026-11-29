@@ -2237,7 +2237,7 @@ function attachAiBadge(bubble, meta) {
   badge.className = "ai-badge";
   badge.setAttribute("role", "status");
   if (!meta) {
-    badge.textContent = "Local AION backend";
+    badge.textContent = "Answered in this browser";
     bubble.insertBefore(badge, bubble.firstChild);
     return;
   }

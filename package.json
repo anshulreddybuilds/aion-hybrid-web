@@ -2,6 +2,7 @@
   "name": "aion-hybrid-web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Ghost-Math: a private money lens. Gemini (on-device Nano or cloud via Firebase AI Logic) does your money maths on scaled numbers and stand-in names. #BuildHybridAI 2026",
   "license": "Apache-2.0",
   "scripts": {

@@ -166,7 +166,11 @@ function readDate(text) {
   var t = String(text || "");
   var best = null;
   DATE_RES.forEach(function (d) { var m = t.match(d.re); if (m && (!best || m.index < best.m.index)) best = { d: d, m: m }; });
-  if (!best) return null;
+  if (!best) {
+    /* "12 Dec" or "Dec 12" with no year: reported, never given a year by guessing. */
+    var ny = t.match(new RegExp("\\b\\d{1,2}" + ORD + "(?:\\s+of)?[\\s-]+" + MON + "|\\b" + MON + "\\s+\\d{1,2}" + ORD + "\\b", "i"));
+    return ny ? { invalid: true, noYear: true, label: ny[0].replace(/[\s,.]+$/, "") } : null;
+  }
   var m = best.m, label = m[0].replace(/[\s,]+$/, "");
   var ymd = best.d.numeric ? numericYmd(m, t) : best.d.ymd(m);
   if (ymd === "ambiguous") return { invalid: true, ambiguous: true, label: label };
@@ -203,7 +207,7 @@ function installStatus(c) {
   }
   for (var k = 0; k < ps.length; k++) {
     var u = ps[k].text || "";
-    if (/(installation|setup|set-up)[^.]*(is |are )?included|includes?[^.]*(installation|setup)|installed by|(installation|setup|set-up)\s+(?:is\s+)?(?:done\s+|handled\s+|carried out\s+)?by\s+(?:our|the supplier|certified|brightline|its)/i.test(u)) return { state: "included", from: ps[k].id };
+    if (/(install(?:ation)?|setup|set-up)[^.]*(is |are )?included|includes?[^.]*(install(?:ation)?|setup)|installed by|(installation|setup|set-up)\s+(?:is\s+)?(?:done\s+|handled\s+|carried out\s+)?by\s+(?:our|the supplier|certified|brightline|its)/i.test(u)) return { state: "included", from: ps[k].id };
   }
   return { state: "unknown", from: null };
 }
@@ -458,11 +462,15 @@ function reconcile(c) {
   if (!ready) {
     checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: dl ? "No " + dl + " entered." : "No ready-by date entered.", from: [] });
   } else if (ready.invalid) {
-    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: ready.ambiguous
+    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: ready.noYear
+      ? "The ready-by date \"" + ready.label + "\" has no year, so it is not used. Add the year in Private requirements."
+      : ready.ambiguous
       ? "The ready-by date \"" + ready.label + "\" could be read as day/month or month/day, so it is not used. Write the month in words in Private requirements."
       : "The ready-by date \"" + ready.label + "\" is not a real calendar date or time, so it is not used. Correct it in Private requirements.", from: [] });
   } else if (del && del.invalid) {
-    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: del.ambiguous
+    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: del.noYear
+      ? "The delivery date in the proposal (\"" + del.label + "\") has no year. AION does not guess: ask the supplier to add the year."
+      : del.ambiguous
       ? "The delivery date in the proposal (\"" + del.label + "\") could be read as day/month or month/day. AION does not guess: ask the supplier to write the month in words."
       : "The delivery date in the proposal (\"" + del.label + "\") is not a real calendar date or time. Ask the supplier to confirm it.", from: delP ? [delP.id] : [] });
   } else if (!del) {

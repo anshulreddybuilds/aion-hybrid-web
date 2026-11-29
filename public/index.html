@@ -34,6 +34,9 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 @media (prefers-reduced-motion: no-preference) {
   .gsky-line { animation: gbreathe 9s var(--ease) infinite alternate; }
 }
+/* On a phone the page is one column, so the backdrop line would run straight
+ * through the text. Keep it for wide screens only. */
+@media (max-width: 900px) { .gsky-line { display: none; } }
 @keyframes gbreathe { from { opacity: .32; } to { opacity: .62; } }
 
 /* ---------- the bar: wordmark, two tabs, live status ---------- */

@@ -535,7 +535,7 @@ function plainProvisional(shared) {
    * "11-Dec-2026" counts as a date here too. */
   const when = readDate(all);
   if (!when) concerns.push("no delivery date in the shared text");
-  else if (when.invalid) concerns.push(when.ambiguous ? "the delivery date could be read two ways" : "the delivery date is not a real date");
+  else if (when.invalid) concerns.push(when.noYear ? "the delivery date has no year" : when.ambiguous ? "the delivery date could be read two ways" : "the delivery date is not a real date");
   const cancel = all.match(/(\d{2,3})\s*%[^.]*(cancel|charged)|cancel[^.]*?(\d{2,3})\s*%/i);
   if (cancel && parseInt(cancel[1] || cancel[3], 10) >= 50) concerns.push("high cancellation charge");
   return { verdict: concerns.length ? "caution" : "reasonable",

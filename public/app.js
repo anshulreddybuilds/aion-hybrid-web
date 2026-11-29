@@ -668,7 +668,7 @@ function renderMissions(missions) {
               <span class="row-title">${escapeHtml(m.title)}</span>
               <span class="badge safe">${escapeHtml(m.status)}</span>
             </div>
-            <div class="row-sub">${m.done_count}/${m.task_count} tasks${Number(m.doing_count || 0) > 0 ? ` - ${m.doing_count} doing` : ""} - priority ${m.priority}</div>
+            <div class="row-sub">${m.done_count}/${m.task_count} tasks${Number(m.doing_count || 0) > 0 ? ` - ${m.doing_count} doing` : ""}${m.priority != null && m.priority !== "" ? ` - priority ${escapeHtml(String(m.priority))}` : ""}</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           </div>`;
       })
@@ -2687,3 +2687,12 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
 
+
+// The home greeting follows the clock on this device ("Good evening" at 8 PM,
+// not a fixed "Good morning").
+(function setGreeting() {
+  const el = document.getElementById("homeGreeting");
+  if (!el) return;
+  const h = new Date().getHours();
+  el.textContent = h < 5 ? "Hello," : h < 12 ? "Good morning," : h < 17 ? "Good afternoon," : "Good evening,";
+})();

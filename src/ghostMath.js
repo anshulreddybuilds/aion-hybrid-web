@@ -355,7 +355,9 @@ export function localTips(s) {
   const shop = cat("shopping");
   if (s.spend > 0 && shop / s.spend > 0.05) tips.push({ text: "Cut online shopping by a third to save about {amount}.", amount: shop / 3 });
   if (s.savingsRate != null && s.savingsRate < 0.2) tips.push({ text: "You are saving " + pct(Math.max(0, s.savingsRate)) + " of income. Keep about {amount} more to reach 20%.", amount: 0.2 * s.income - (s.income - s.spend) });
-  if (!tips.length) tips.push({ text: "Your biggest spend is " + ((s.breakdown[0] || {}).category || "none") + " at {amount}. Set a monthly cap for it.", amount: (s.breakdown[0] || { amount: 0 }).amount });
+  /* Plain words, matching the labels on screen ("To people", not "transfers"). */
+  const TIP_NAME = { transfers: "money sent to people", emi: "EMIs and loans", food: "food and delivery", other: "other spending" };
+  if (!tips.length && s.breakdown[0]) tips.push({ text: "Your biggest spend is " + (TIP_NAME[s.breakdown[0].category] || s.breakdown[0].category) + " at {amount}. Set a monthly cap for it.", amount: s.breakdown[0].amount });
   return tips.slice(0, 3).map((t) => ({ text: t.text, amount: Math.max(0, Math.round(t.amount)) }));
 }
 

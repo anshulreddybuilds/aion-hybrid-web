@@ -123,6 +123,7 @@
     });
     var tips = $("gLocalTips"); clear(tips);
     p.localTips.forEach(function (t) { tips.appendChild(el("li", t.text)); });
+    if (!p.localTips.length) tips.appendChild(el("li", "No spending to give advice on: only money in was found."));
   }
 
   function renderReceipt(p) {
@@ -144,7 +145,9 @@
       var kept = { incoming: "Money in (salary, refunds)", saved: "Savings", unclear: "Unrecognised lines", withheld: "Fixed-price items" };
       var label = r.withheld ? kept[r.key] : (CAT[r.category] || r.category);
       tr.setAttribute("aria-label", label + ", " + H.ghost.rupees(r.real) + ": " + (r.withheld ? "kept on this device" : "Gemini gets " + r.category + " " + r.sent));
-      tr.appendChild(cell("you", label + (cr ? " · in" : ""), (who || "no names") + " · " + r.count + (r.count === 1 ? " payment" : " payments")));
+      /* "Money in (salary, refunds)" already says "in"; other credit rows get the marker. */
+      var count = r.count + (r.count === 1 ? " payment" : " payments");
+      tr.appendChild(cell("you", label + (cr && !(r.withheld && r.key === "incoming") ? " · in" : ""), who ? who + " · " + count : count));
       tr.appendChild(el("td", (cr ? "+" : "") + H.ghost.rupees(r.real), "amt you-amt" + (cr ? " cr" : "")));
       var gap = el("td", null, "gap"); gap.setAttribute("aria-hidden", "true"); tr.appendChild(gap);
       if (r.withheld) {
@@ -160,8 +163,11 @@
     var facts = $("gFacts"); clear(facts);
     var fixed = p.rows.reduce(function (n, r) { return n + (r.key === "withheld" ? r.count : 0); }, 0);
     [
-      p.count + " entries read on this device" + (p.skipped.length ? "; " + p.skipped.length + " line(s) not understood and left out" : "") + ". " +
-        "Gemini gets one total per category: no names (" + p.leak.namesChecked + " checked, " + p.leak.nameHits.length + " found) and no single payments.",
+      p.count + (p.count === 1 ? " entry" : " entries") + " read on this device" +
+        (p.skipped.length ? "; " + p.skipped.length + (p.skipped.length === 1 ? " line" : " lines") + " not understood and left out" : "") + ". " +
+        "Gemini gets one total per category, with no names and no single payments" +
+        (p.leak.namesChecked ? " (checked for all " + p.leak.namesChecked + (p.leak.namesChecked === 1 ? " name" : " names") + ": " +
+          (p.leak.nameHits.length ? p.leak.nameHits.length + " found" : "none found") + ")" : "") + ".",
       "Money in, savings and unrecognised lines stay on this device. " +
       (fixed ? fixed + " fixed-price item" + (fixed === 1 ? "" : "s") + " (subscriptions, recharges) also kept here: a known price could reveal the secret number. " : "") +
         "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
@@ -224,7 +230,16 @@
     }
     var notes = leftOut(prepared);
     if (notes) msg("gReadMsg", notes);
-    renderLocal(prepared); renderReceipt(prepared);
+    try {
+      renderLocal(prepared); renderReceipt(prepared);
+    } catch (e) {
+      /* Never leave a "Read N transactions" message over empty sections. */
+      if (typeof console !== "undefined") console.error(e);
+      prepared = null; readText = null;
+      show("gLocal", false); show("gReceiptStep", false);
+      msg("gReadMsg", "Read the text, but could not show the figures: " + (e && e.message || e) + ". Press “Read it on this device” again, or reload the page.", true);
+      sendLabel(); return;
+    }
     show("gLocal", true); show("gReceiptStep", true); msg("gSendMsg", "");
     sendLabel();
   }
@@ -489,6 +504,7 @@
     try {
       /* 1. The input */
       caption(1, "Twelve real-looking bank and UPI alerts for one month. They stay <b>in this tab</b>.");
+      msg("gReadMsg", "");
       show("gAnswer", false); show("gLocal", false); show("gReceiptStep", false);
       scrollTo($("gInput"), "center");
       var lines = H.ghost.samples.sms.split("\n");

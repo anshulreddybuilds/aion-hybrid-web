@@ -119,10 +119,13 @@ export const CATEGORIES = [
    * it lowers what was spent. */
   ["refund", /\b(refund(?:ed)?|reversed|reversal|cashback|chargeback)\b/i],
   ["income", /\b(salary|sal\b|payroll|stipend|bonus|income|freelance|interest credited)\b|वेतन|सैलरी/i],
+  /* Cash taken out at an ATM moves money from the bank to your pocket. It is
+   * counted once here, as "Cash withdrawn", so cash spent later is not counted twice. */
+  ["cash", /\b(atm|cash withdrawal|cash wdl|cash withdrawn|withdrawn at|nwd)\b/i],
   ["emi", /\b(emi|loan|nach|ach d|hdfc ltd|bajaj fin|finserv|home loan|car loan|personal loan)\b/i],
   ["rent", /\b(rent|landlord|house owner|pg\b|hostel|maintenance)\b/i],
   ["groceries", /\b(bigbasket|blinkit|zepto|dmart|instamart|grocery|groceries|kirana|supermarket|vegetables?|milk|dairy)\b/i],
-  ["food", /\b(swiggy|zomato|restaurant|cafe|starbucks|dominos|mcdonalds|kfc|food|dining|eat|eating out)\b/i],
+  ["food", /\b(swiggy|zomato|restaurant|cafe|starbucks|dominos|mcdonalds|kfc|food|dining|dinner|lunch|breakfast|eat|eating out)\b/i],
   ["transport", /\b(uber|ola|rapido|metro|petrol|diesel|fuel|irctc|railway|bus|cab|auto|parking|fastag|travel)\b/i],
   /* A bill named by a real utility word wins over the shop it was paid through
    * ("electricity bill via Amazon Pay"). Bare "internet" is not one: "FLIPKART
@@ -149,10 +152,14 @@ export const CATEGORY_NAMES = CATEGORIES.map((c) => c[0]).concat(["transfers", "
 const SURE_SAVINGS_RE = /\b(sips?|mutual ?funds?|mf|ppf|epf|vpf|nps(?![\w ]{0,30}\bschool)|elss|rds?|fds?|(?:fixed|recurring) deposits?|invest(?:ed|ing|ments?)?|demat|sukanya|gold bonds?|apy|atal pension|etfs?|(?:nifty|gold|silver|liquid) ?bees|indian clearing corp\w*|nse clearing|iccl|bse star)\b|zerodha|groww|kuvera|upstox|coindcx|coinswitch|indmoney|mutualfund|indianclearing|nseclearing|bsestarmf/i;
 
 /* Plan names run together in UPI handles ("amazonprime@apl", "netflixupi@icici"). */
+/* Food places run together in UPI handles too ("foodcorner@ybl", "biryanihouse@paytm"). */
+const FOOD_JOINED_RE = /(food|restaurant|cafe|kitchen|biryani|pizza|bakery|dhaba|eatery|bistro|canteen|tiffin)/i;
 const SUBS_JOINED_RE = /(netflix|amazonprime|primevideo|spotify|jiohotstar|youtubepremium|openai|chatgpt|anthropic|googleone|icloud)/i;
 export function categorize(label, direction, kind) {
   if (direction === "debit" && SURE_SAVINGS_RE.test(label)) return "savings";
   if (direction === "debit" && SUBS_JOINED_RE.test(String(label).replace(/[^a-z0-9]+/gi, ""))) return "subscriptions";
+  /* A person's name never holds these words, so a food-like handle is a place to eat. */
+  if (direction === "debit" && FOOD_JOINED_RE.test(String(label).match(/[A-Za-z][\w.\-]*(?=@[a-z])/i) || "")) return "food";
   for (const [name, re] of CATEGORIES) {
     if (name === "income" || name === "refund") { if (direction === "credit" && re.test(label)) return name; continue; }
     if (direction === "debit" && re.test(label)) return name;
@@ -211,7 +218,7 @@ function parseSmsLine(line) {
   let kind = partyKind(party, direction);
   /* A UPI handle that is not a known shop (rameshkumar@okaxis) is a person, and so
    * is the payee of a "Sent Rs ... To Om" transfer. */
-  if (kind === "merchant" && party && !KNOWN_MERCHANTS.test(party) && !MERCHANT_WORDS.test(party) &&
+  if (kind === "merchant" && party && !KNOWN_MERCHANTS.test(party) && !MERCHANT_WORDS.test(party) && !FOOD_JOINED_RE.test(party.replace(/\s+/g, "")) &&
       (/@[a-z]/i.test(line) || /^\s*sent\b/i.test(line) || /\bsent to\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:via|on|using|from)\b/.test(line))) kind = "person";
   /* A card is swiped at a shop: "Spent ... on your card at OPENAI CHATGPT" is not a person. */
   if (kind === "person" && /\bcard\b/i.test(line) && !/@[a-z]/i.test(line)) kind = "merchant";
@@ -343,7 +350,7 @@ export function rupees(n) {
 export function localTips(s) {
   const tips = [];
   const cat = (name) => (s.breakdown.find((b) => b.category === name) || { amount: 0 }).amount;
-  if (s.rentEmiShare > 0.4) tips.push({ text: "Rent and EMIs take " + pct(s.rentEmiShare) + " of your " + s.rentEmiBase + ". A common guide is under 40%; prepaying the costliest loan or a cheaper place would free {amount} a month at 40%.", amount: s.rentEmi - 0.4 * (s.rentEmiBase === "income" ? s.income : s.spend) });
+  if (s.rentEmiShare > 0.4) tips.push({ text: "Rent and EMIs take " + pct(s.rentEmiShare) + " of your " + s.rentEmiBase + ". A common guide is under 40%. What-if: getting to 40% means about {amount} a month less on rent or EMIs. An EMI only changes through your lender (prepaying, a longer tenure or refinancing).", amount: s.rentEmi - 0.4 * (s.rentEmiBase === "income" ? s.income : s.spend) });
   const eatOut = cat("food");
   if (s.spend > 0 && eatOut / s.spend > 0.12) tips.push({ text: "Food delivery and eating out are " + pct(eatOut / s.spend) + " of spending. Cut it by a third to save about {amount}.", amount: eatOut / 3 });
   /* Believable, partial savings: one subscription out of several, or a cheaper
@@ -356,7 +363,7 @@ export function localTips(s) {
   if (s.spend > 0 && shop / s.spend > 0.05) tips.push({ text: "Cut online shopping by a third to save about {amount}.", amount: shop / 3 });
   if (s.savingsRate != null && s.savingsRate < 0.2) tips.push({ text: "You are saving " + pct(Math.max(0, s.savingsRate)) + " of income. Keep about {amount} more to reach 20%.", amount: 0.2 * s.income - (s.income - s.spend) });
   /* Plain words, matching the labels on screen ("To people", not "transfers"). */
-  const TIP_NAME = { transfers: "money sent to people", emi: "EMIs and loans", food: "food and delivery", other: "other spending" };
+  const TIP_NAME = { transfers: "money sent to people", emi: "EMIs and loans", food: "food and delivery", cash: "cash withdrawn", other: "other spending" };
   if (!tips.length && s.breakdown[0]) tips.push({ text: "Your biggest spend is " + (TIP_NAME[s.breakdown[0].category] || s.breakdown[0].category) + " at {amount}. Set a monthly cap for it.", amount: s.breakdown[0].amount });
   return tips.slice(0, 3).map((t) => ({ text: t.text, amount: Math.max(0, Math.round(t.amount)) }));
 }
@@ -570,7 +577,7 @@ const CATEGORY_WORDS = {
   transport: /\b(transport|travel|cab|cabs|taxi|fuel|petrol|commute)\b/i, bills: /\b(bills?|electricity|utilit(y|ies))\b/i,
   shopping: /\bshopping\b/i, health: /\b(health|medical|pharmacy|medicine)\b/i, insurance: /\binsurance\b/i,
   savings: /\b(savings?|sip|invest(ment)?s?)\b/i, education: /\b(education|fees|tuition|course)\b/i, transfers: /\btransfers?\b/i,
-  subscriptions: /\b(subscriptions?|streaming|netflix|spotify|ott)\b/i,
+  subscriptions: /\b(subscriptions?|streaming|netflix|spotify|ott)\b/i, cash: /\b(cash|atm)\b/i,
 };
 function namedTotals(text, totals) {
   const out = [];
@@ -717,6 +724,7 @@ export const INSTRUCTIONS = "You are a careful personal-finance adviser. Your ma
   "give the reason in a few words. Each tip must start with one concrete action (cut, cancel, switch, move, set, prepay, pause or " +
   "renegotiate something specific, naming the category) and say how much it would free up each month; do not just restate a total. " +
   "Suggest a believable partial cut, such as a quarter or a third of a category; never cutting a whole category or a whole payment. " +
+  "An EMI cannot simply be cut: for emi, suggest prepaying, refinancing or a different tenure, and say it depends on the lender. " +
   "Each tip has text and amount: write it as \"save {amount} a month\" where that monthly rupee figure goes and give it as a plain " +
   "number in amount. Do not write any other numbers in the text. Do not invent categories.";
 

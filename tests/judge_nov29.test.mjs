@@ -53,5 +53,54 @@ ok(readme.includes("Gemini Nano answered on this page on a friend's desktop PC")
 ok(!existsSync(new URL("../HANDOFF.md", import.meta.url)), "HANDOFF.md moved off main");
 ok(!/sneha/i.test(claude) && claude.includes("`notes` branch"), "CLAUDE.md has no personal path and points to the notes branch");
 
+// ---- Audit of the phone test (29 Nov) ----
+const g = await import("../src/ghostMath.js");
+const month = [
+  "Rs.2,100.00 debited from A/c XX4821 on 10-11-26 to VPA foodcorner@ybl (UPI Ref 331200000777). Dinner",
+  "Sent Rs.1,200.00 From HDFC Bank A/C *4821 To Kavita Shah On 09/11/26 Ref 331200000333",
+  "Rs.5,000.00 withdrawn at ATM HDFC0001234 from A/c XX4821 on 15-11-26. Avl Bal Rs 40,000",
+  "Rs.24,000.00 debited from A/c XX4821 on 02-11-26 to VPA rameshkumar@okaxis (UPI Ref 331245678901). Rent Nov.",
+  "ICICI Bank Acct XX4821 debited for Rs 12,450.00 on 05-Nov-26; HDFC LTD credited. Home loan EMI. UPI:331298765432",
+  "Your A/c XX4821 is credited with Rs 85,000.00 on 01-11-26 by NEFT from ACME TECHNOLOGIES PVT LTD.",
+].join("\n");
+const parsed = g.parseInput(month);
+const cat = (amt) => (parsed.entries.find((e) => e.amount === amt) || {}).category;
+ok(cat(2100) === "food", "foodcorner dinner goes to food, not to people");
+ok(cat(1200) === "transfers", "Kavita Shah stays under To people");
+ok(cat(5000) === "cash", "ATM withdrawal is Cash withdrawn, not Other");
+ok(g.categorize("to VPA rameshkumar@okaxis", "debit", "person") === "transfers", "a person's handle is still To people");
+const tips = g.localTips(g.summarize(parsed.entries));
+ok(tips.some((x) => /What-if/.test(x.text) && /only changes through your lender/.test(x.text)), "EMI tip is a what-if, through the lender");
+ok(!tips.some((x) => /would free/.test(x.text)), "no tip promises money freed");
+ok(/An EMI cannot simply be cut/.test(g.INSTRUCTIONS), "Gemini told an EMI cannot simply be cut");
+const gjs = read("public/ghost.js");
+ok(gjs.includes('cash: "Cash withdrawn"'), "Cash withdrawn label on screen");
+ok(gjs.includes("Each saving is a what-if worked out from your numbers, not a promise."), "what-if note under tips");
+ok(gjs.includes("Your verified spending here is ") && gjs.includes("stayed on this device"), "two spending totals and the gap explained");
+ok(gjs.includes('" points. Spend Gemini was shown ("'), "the % check says what it compared");
+ok(gjs.includes("What the cloud can still work out:") && gjs.includes("What it never gets:"), "privacy line: what is inferable and what is hidden");
+
+// The body that really leaves holds exactly the shown text, and no real name, amount, account or factor.
+globalThis.window = globalThis.window || {};
+const seen = [];
+window.fetch = async (url, init) => { seen.push(String(init && init.body || "")); return { ok: true }; };
+const E = await import("../src/egress.js");
+E.installOutboundMonitor();
+const session = g.createSession();
+const masked = session.mask(parsed.entries);
+const d = await E.createDisclosure({ purpose: "ghost_math", payload: g.buildPayload(masked.lines) });
+await E.approve(d, "test");
+const shown = E.serialize(d);
+E.markSent(d, { route: "prefer_in_cloud", bytes: shown.length });
+await window.fetch("https://firebasevertexai.googleapis.com/v1beta/x:generateContent", { method: "POST", body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: shown }] }] }) });
+const obs = E.observation(d.requestId, { withBodies: true });
+ok(obs.bodyObserved && obs.observedChars === shown.length, "the real request body holds exactly the shown text");
+const body = (obs.texts || []).join("\n");
+const leak = g.leakCheck(body, parsed.entries);
+ok(leak.nameHits.length === 0 && leak.namesChecked > 0, "no real name in the real body");
+for (const s of ["24000", "24,000", "12450", "85000", "2100", "XX4821", "331245678901", "Kavita", "foodcorner", "rameshkumar", "ACME"]) ok(!body.includes(s), "not in the real body: " + s);
+const k = 1 / session.unscale(1);
+ok(!body.includes(String(k)) && !body.includes(k.toFixed(4)), "the secret factor is not in the body");
+
 console.log(`JUDGE TESTS: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

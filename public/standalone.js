@@ -1967,7 +1967,7 @@
         });
       }
       if (path === "/api/command" || path === "/api/transcribe" || path === "/api/chat/audio") {
-        var err = new Error("This needs the local AION backend, which is not connected in the hosted demo.");
+        var err = new Error("Voice and typed commands are not part of this web demo. Ask in the box instead.");
         err.status = 501; return Promise.reject(err);
       }
     }

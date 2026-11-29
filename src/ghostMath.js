@@ -156,9 +156,14 @@ const SURE_SAVINGS_RE = /\b(sips?|mutual ?funds?|mf|ppf|epf|vpf|nps(?![\w ]{0,30
 /* Food places run together in UPI handles too ("foodcorner@ybl", "biryanihouse@paytm"). */
 const FOOD_JOINED_RE = /(food|restaurant|cafe|kitchen|biryani|pizza|bakery|dhaba|eatery|bistro|canteen|tiffin)/i;
 const SUBS_JOINED_RE = /(netflix|amazonprime|primevideo|spotify|jiohotstar|youtubepremium|openai|chatgpt|anthropic|googleone|icloud)/i;
+/* Memberships and passes have a public fixed price ("Swiggy One membership: 199",
+ * "Cult.fit gym: 1,499"), so they are subscriptions and stay on the device, like Netflix. */
+export const MEMBERSHIP_RE = /\b(swiggy one|zomato gold|zomato pro|cult\.?\s?fit|cultpass|membership|pass)\b|cultfit|swiggyone|zomatogold/i;
+
 export function categorize(label, direction, kind) {
   if (direction === "debit" && SURE_SAVINGS_RE.test(label)) return "savings";
   if (direction === "debit" && SUBS_JOINED_RE.test(String(label).replace(/[^a-z0-9]+/gi, ""))) return "subscriptions";
+  if (direction === "debit" && MEMBERSHIP_RE.test(label)) return "subscriptions";
   /* A person's name never holds these words, so a food-like handle is a place to eat. */
   if (direction === "debit" && FOOD_JOINED_RE.test(String(label).match(/[A-Za-z][\w.\-]*(?=@[a-z])/i) || "")) return "food";
   for (const [name, re] of CATEGORIES) {
@@ -201,8 +206,16 @@ export const IGNORE_RULES = [
   /* Borrowed money arriving is not income. */
   ["loan money received (borrowed, not income)", /^(?!.*\b(?:debited|spent|emi)\b).*\b(?:loan|credit line)\b.*\b(?:disbursed|disbursal|credited)\b|^(?!.*\b(?:debited|spent)\b).*\bdisburs(?:ed|al)\b/i],
 ];
+/* "Rs.500.00 credited to A/c XX4821 as Reversal for failed UPI txn": the money
+ * has come back, so it is a refund, not a failed payment. "Reversal will be
+ * credited" has not happened yet, so it stays a failed payment. */
+const REVERSAL_DONE = /\brevers(?:al|ed)\b/i, CREDITED_NOW = /\bcredited\b/i, NOT_YET = /\bwill be\b|\bwithin\b.{0,20}\bdays?\b|\binitiated\b/i;
 export function ignoreReason(line) {
-  for (const [why, re] of IGNORE_RULES) if (re.test(line)) return why;
+  const reversalCredited = REVERSAL_DONE.test(line) && CREDITED_NOW.test(line) && !NOT_YET.test(line);
+  for (const [why, re] of IGNORE_RULES) {
+    if (why === "failed or declined" && reversalCredited) continue;
+    if (re.test(line)) return why;
+  }
   return null;
 }
 
@@ -291,7 +304,7 @@ export function parseInput(text) {
     ? raw.split(/\n\s*\n/).map((c) => c.replace(/\n/g, " ")) : raw.split("\n");
   const entries = [], skipped = [], ignored = [];
   const seen = new Set();
-  let duplicates = 0, overLimit = 0, unclearDirection = 0;
+  let duplicates = 0, overLimit = 0, overLimitTotal = 0, unclearDirection = 0;
   chunks.forEach((chunk) => {
     const line = chunk.trim();
     if (!line) return;
@@ -303,8 +316,9 @@ export function parseInput(text) {
     if (why) { ignored.push({ line: line.slice(0, 80), reason: why }); return; }
     const e = (SMS_HINT.test(line) ? parseSmsLine(line) : null) || parseBudgetLine(line) || parseSmsLine(line);
     if (!e) { skipped.push(line.slice(0, 80)); if (findAmount(line) != null) unclearDirection++; }
-    else if (entries.length >= MAX_ENTRIES) overLimit++;
-    else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line), fixedPrice: namesPlan(e, line) }, e));
+    else if (entries.length >= MAX_ENTRIES) { overLimit++; overLimitTotal += e.amount; }
+    else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line), fixedPrice: namesPlan(e, line),
+      cashback: e.direction === "credit" && e.category === "refund" && /\bcash ?back\b/i.test(line) }, e));
   });
   /* The same payment typed as a budget line and pasted as a bank SMS ("Rent: 20,000"
    * and "Rs.20,000 debited ... landlord@upi Rent") is one payment: same direction,
@@ -323,7 +337,7 @@ export function parseInput(text) {
   });
   kept.forEach((e, i) => { e.id = "T" + (i + 1); });
   /* unclearDirection: skipped lines that had a rupee amount but no paid / received word. */
-  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, unclearDirection };
+  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, overLimitTotal: r2(overLimitTotal), unclearDirection };
 }
 
 /* ------------------------------ the rule engine ------------------------------ */
@@ -332,7 +346,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 /** Real-rupee figures, computed here and only here. */
 export function summarize(entries) {
-  let income = 0, spend = 0, invested = 0, refunds = 0, refundsUnmatched = 0;
+  let income = 0, spend = 0, invested = 0, refunds = 0, refundsUnmatched = 0, cashback = 0;
   const by = {}, count = {};
   const list = entries || [];
   /* A refund lowers spending only when the payment it gives back is in this paste
@@ -343,7 +357,12 @@ export function summarize(entries) {
   const matches = (r) => debits.some((d) => (norm(r.party) && (norm(d.party).includes(norm(r.party)) || norm(r.party).includes(norm(d.party))) && norm(d.party).length > 2 && r.amount <= d.amount + 1) || Math.abs(d.amount - r.amount) < 1);
   list.forEach((e) => {
     /* A refund or reversal is money back, not income: it lowers spending. */
-    if (e.direction === "credit" && e.category === "refund") { if (matches(e)) refunds += e.amount; else refundsUnmatched += e.amount; }
+    if (e.direction === "credit" && e.category === "refund") {
+      /* Cashback rarely names the payment it came with, but it is money back on this
+       * month's spending, so it always lowers it (and is labelled as cashback). */
+      if (e.cashback) { cashback += e.amount; refunds += e.amount; }
+      else if (matches(e)) refunds += e.amount; else refundsUnmatched += e.amount;
+    }
     else if (e.direction === "credit") income += e.amount;
     /* Money moved into a SIP / FD / savings is kept, not spent. */
     else if (e.category === "savings") invested += e.amount;
@@ -356,7 +375,7 @@ export function summarize(entries) {
    * breakdown stays gross, per category, so each bar is what was paid there. */
   spend = Math.max(0, spend - refunds);
   return {
-    income: r2(income), spend: r2(spend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), breakdown,
+    income: r2(income), spend: r2(spend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), cashback: r2(cashback), breakdown,
     rentEmi: r2(housing),
     /* Share of income when income is known, otherwise of spending (and labelled so). */
     rentEmiShare: income > 0 ? housing / income : spend > 0 ? housing / spend : 0,

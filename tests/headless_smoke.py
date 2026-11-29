@@ -267,7 +267,7 @@ with sync_playwright() as p:
         pp.close()
     ctx2.close()
     # mobile + approve pages
-    for path,sel in (("/approve.html","#cards"),("/mobile.html","body")):
+    for path,sel in ():  # approve.html and mobile.html were removed (both redirect to /)
         pg = ctx.new_page(); e2=[]
         pg.on("pageerror", lambda e: e2.append(str(e)))
         pg.goto(f"http://127.0.0.1:{PORT}{path}"); pg.wait_for_timeout(2500)

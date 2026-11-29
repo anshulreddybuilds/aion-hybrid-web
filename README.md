@@ -74,7 +74,7 @@ Firebase (project `aion-hybrid-ai`; use your own project for a fork):
 3. Restrict the web API key to your hosting domains (Google Cloud console → Credentials → Website restrictions), including preview channels.
 4. Deploy: `npm run deploy`, or a preview with `firebase hosting:channel:deploy <name>`.
 
-**Gemini Nano** needs desktop Chrome 139+ on a supported computer (Chrome checks storage, memory and GPU itself; see `chrome://on-device-internals`). If Chrome can download it, the page shows **Get Gemini Nano**. `FRIEND_PC_TEST.md` walks through a full on-device test.
+**Gemini Nano** needs desktop Chrome 139+ on a supported computer (Chrome checks storage, memory and GPU itself; see `chrome://on-device-internals`). If Chrome can download it, the page shows **Get Gemini Nano**.
 
 ## Tests
 
@@ -86,7 +86,7 @@ Firebase (project `aion-hybrid-ai`; use your own project for a fork):
 | `python tests/ghost_attack.py` | a hostile month (HTML, emoji, Hindi in names); **every request the page makes** searched for real names and amounts; nothing in browser storage or the console; cloud down / hanging / prose; Nano download and answers; keyboard + reduced motion; 320 px to tablet sizes | 49/49 |
 | `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 23 |
 | `node tests/ghost_nov29.test.mjs`, `firstuser_nov29.test.mjs` | fixes from the 29 Nov real-PC and first-time-user tests (bank "Cr" not read as crore, loan spam not counted as income, dates without a year, fresh pages after an update) | 33/33, 29/29 |
-| `node tests/audit_chatgpt_nov29.test.mjs` | fixes from an independent source audit: "1.2L" read as 1.2 lakh (not litres), the same payment as an SMS and a typed line counted once with a note, a refund only lowers spending when its payment is in the paste | 25/25 |
+| `node tests/audit_chatgpt_nov29.test.mjs` | fixes from an independent source audit: "1.2L" read as 1.2 lakh (not litres), the same payment as an SMS and a typed line counted once with a note, a refund only lowers spending when its payment is in the paste | 37/37 |
 
 In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. The mock cloud does honest maths on exactly the lines in the request body it receives.
 
@@ -94,7 +94,7 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 
 **Done for real (author's Chrome, preview channel, Nov 2026):** cloud Gemini answered through App Check (gemini-3.5-flash-lite, 2.7–4.0 s, 0 of 12 real names in the request; restored figures agree with the rules; tips in real rupees). Several real checks found bugs that were then fixed (tips shown in scaled numbers; a 3.5% gap reported as "differs").
 
-**Also done for real (29 Nov 2026):** Gemini Nano answered on this page on a friend's desktop PC in Chrome (the author's 8 GB laptop can't run it). `FRIEND_PC_TEST.md` has the steps used.
+**Also done for real (29 Nov 2026):** Gemini Nano answered on this page on a friend's desktop PC in Chrome (the author's 8 GB laptop can't run it).
 
 **Not yet done for real:** the demo's recorded-answer fallback with a bundled recording.
 
@@ -121,7 +121,7 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 | `tests/` | the suites above |
 | `docs/AION_QUOTE_CHECKER.md` | the earlier AION quote checker built in this repo, including what existed before 11 Nov 2026 |
 
-**Before the hackathon:** the dashboard front end in `public/` (`dashboard.html`, `app.js`, `style.css`, `mobile.html`, `approve.html`) was copied from the author's private AION project (last changed Oct 2026). Ghost-Math, the hybrid layer and the disclosure engine were written for #BuildHybridAI 2026. Details are in `docs/AION_QUOTE_CHECKER.md`.
+**Before the hackathon:** the dashboard front end in `public/` (`dashboard.html`, `app.js`, `style.css`) was copied from the author's private AION project (last changed Oct 2026). Ghost-Math, the hybrid layer and the disclosure engine were written for #BuildHybridAI 2026. Details are in `docs/AION_QUOTE_CHECKER.md`.
 
 ## License
 

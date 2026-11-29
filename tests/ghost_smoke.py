@@ -121,7 +121,7 @@ with sync_playwright() as p:
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.goto(URL); pg.wait_for_function("window.AionHybrid && window.AionHybrid.ghost", timeout=15000)
+        pg.goto(URL + "?record=1"); pg.wait_for_function("window.AionHybrid && window.AionHybrid.ghost", timeout=15000)
         return ctx, pg, errs
 
     # ---------- cloud route ----------

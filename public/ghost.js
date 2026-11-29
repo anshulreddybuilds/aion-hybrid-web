@@ -66,6 +66,10 @@
     var nb = $("gNanoBtn");
     nb.hidden = !(s.nano === "downloadable" || s.nano === "downloading");
     nb.disabled = s.nano === "downloading";
+    /* Halogen bar: length follows the real download percentage. */
+    var pm = s.nano === "downloading" && /^(\d+)%$/.exec(s.nanoDetail || "");
+    if (s.nano === "downloading") { nb.setAttribute("data-dl", ""); nb.style.setProperty("--nano-pct", pm ? pm[1] : 0); }
+    else { nb.removeAttribute("data-dl"); nb.style.removeProperty("--nano-pct"); }
     nb.textContent = s.nano === "downloading" ? "Downloading Nano " + (s.nanoDetail || "") : "Get Gemini Nano";
     sendLabel();
   }

@@ -777,7 +777,7 @@ async function ghostPrepare(text) {
   return {
     count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
     withheld: masked.withheld.length,
-    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, crossDuplicates: (parsed.crossDuplicates || []).length, overLimit: parsed.overLimit, overLimitTotal: parsed.overLimitTotal, maxEntries: ghostMath.MAX_ENTRIES, rawCut: parsed.rawCut, maxRawChars: ghostMath.MAX_RAW_CHARS,
+    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, crossDuplicates: (parsed.crossDuplicates || []).length, overLimit: parsed.overLimit, overLimitTotal: parsed.overLimitTotal, maxEntries: ghostMath.MAX_ENTRIES, rawCut: parsed.rawCut, maxRawChars: ghostMath.MAX_RAW_CHARS, feeCount: parsed.feeCount, feeTotal: parsed.feeTotal,
     rows: masked.rows.map((r) => Object.assign({}, r)),
     outgoing, outgoingChars: outgoing.length,
     leak: ghostMath.leakCheck(outgoing, parsed.entries),

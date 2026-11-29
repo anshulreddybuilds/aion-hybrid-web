@@ -37,6 +37,7 @@
     if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
     if (p.overLimit) parts.push(p.overLimit + (p.overLimit === 1 ? " line" : " lines") + " past the " + p.maxEntries + "-line limit, not counted (" +
       H.ghost.rupees(p.overLimitTotal || 0) + " in all; paste fewer lines to include them)");
+    if (p.feeCount) parts.push(p.feeCount + " × fee named in the same message (" + H.ghost.rupees(p.feeTotal || 0) + " in all, shown here but not added: the bank may have included it)");
     if (p.rawCut) parts.push("the paste was too long, so the last " + p.rawCut.lines + (p.rawCut.lines === 1 ? " line" : " lines") +
       " (" + Math.round(p.rawCut.chars / 1000) + " KB past the " + Math.round((p.maxRawChars || 250000) / 1000) + " KB limit) were not read at all");
     var dupes = (p.duplicates || 0) + (p.crossDuplicates || 0);
@@ -126,6 +127,7 @@
     if (!prepared || !prepared.count) $("gSendHint").textContent = "Read a month first.";
     b.disabled = demo.on || inFlight > 0 || !prepared || !prepared.count || (r === "only_on_device" && H.state.nano !== "ready");
     if (inFlight > 0) b.textContent = "Working…";
+    $("gSendRetry").disabled = inFlight > 0;
   }
 
   function renderLocal(p) {
@@ -324,7 +326,9 @@
         ? " The disguised text had already left for the cloud before it failed."
         : " Your data stayed on this device.";
       var again = e && e.approvalKept ? " Your approval is kept; press Retry." : "";
-      return "No model answer: Cloud check unavailable right now." + stayed + again + " The rules' figures above are complete without it.";
+      /* Then the one plain reason (offline, timeout, App Check, quota), never the raw code. */
+      var why = plainReason(e);
+      return "No model answer: Cloud check unavailable right now." + (why === "Gemini returned an error." ? "" : " " + why) + stayed + again + " The rules' figures above are complete without it.";
     }
     var kept = e && e.approvalKept ? " Your approval is kept; press the button to try again." : "";
     var reason = plainReason(e);
@@ -345,6 +349,8 @@
   function clearSendError() { msg("gSendMsg", ""); $("gSendErrBox").hidden = true; $("gSendRetry").hidden = true; }
 
   async function send(event) {
+    /* One request at a time: a double tap on Send or Retry sends nothing extra. */
+    if (inFlight > 0) return;
     clearSendError();
     var asked = prepared, askedGen = gen;
     var out = await trySend(event);
@@ -660,6 +666,14 @@
       var was = tr.classList.contains("is-lit");
       document.querySelectorAll("#gLens tr.is-lit").forEach(function (t) { t.classList.remove("is-lit"); });
       if (!was) tr.classList.add("is-lit");
+    });
+    /* The rows can be focused, so Enter and Space light them like a click. */
+    $("gLens").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      var tr = e.target.closest && e.target.closest("tr");
+      if (!tr || tr !== e.target) return;
+      e.preventDefault();
+      tr.click();
     });
     status();
     setInterval(status, 2000);

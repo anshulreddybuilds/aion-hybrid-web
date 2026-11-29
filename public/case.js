@@ -66,6 +66,11 @@
   function rupees(n) { return money(n, "INR"); }
   function moneyHit(t, m, code, num, mult) {
     var amount = parseFloat(num.replace(/,/g, "")) * (mult ? MULT[mult.toLowerCase()] || 1 : 1);
+    /* Same number rules as Ghost-Math: badly grouped commas ("1,2,3") and numbers that
+     * run on ("1e5", "1.2.3", "5 0 0") are not read as their first part. */
+    var after0 = t.slice(m.index + m[0].length);
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$/.test(num.replace(/,+$/, "")) ||
+        /^(?:[eE][+-]?\d|\.\d)/.test(after0) || (/^\d$/.test(num) && /^\s+\d\s+\d/.test(after0))) amount = NaN;
     var end = m.index + m[0].length;
     var rest = t.slice(end).replace(/^\s*\/-/, "");
     var before = t.slice(Math.max(0, m.index - 40), m.index).split(/[.;]\s/).pop();
@@ -75,8 +80,17 @@
   }
   /* Every amount in the text, in order. A rate "per carton" is marked perUnit;
    * an amount after "Total" / "Package price" is marked total. */
+  /* Invisible characters out; full-width, Devanagari and Arabic-Indic digits to 0-9. */
+  function plainDigits(text) {
+    var t = String(text || "").replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, "");
+    return t.replace(/[\uFF10-\uFF19\u0966-\u096F\u0660-\u0669\u06F0-\u06F9]/g, function (ch) {
+      var c = ch.charCodeAt(0), bases = [0xFF10, 0x0966, 0x0660, 0x06F0];
+      for (var i = 0; i < bases.length; i++) if (c >= bases[i] && c <= bases[i] + 9) return String(c - bases[i]);
+      return ch;
+    });
+  }
   function readMoney(text) {
-    var t = String(text || ""), out = [], m;
+    var t = plainDigits(text), out = [], m;
     PRE_RE.lastIndex = 0;
     while ((m = PRE_RE.exec(t))) out.push(moneyHit(t, m, (m[1] || m[2]).toLowerCase(), m[3], m[4]));
     POST_RE.lastIndex = 0;

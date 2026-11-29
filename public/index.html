@@ -93,6 +93,12 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .gside.cloud { text-align: right; background: linear-gradient(270deg, rgba(255, 168, 64, .14), transparent 88%); }
 .gside.cloud .k { color: var(--caution); }
 .gline { background: linear-gradient(180deg, transparent, var(--hair-2) 10%, var(--bone) 50%, var(--hair-2) 90%, transparent); }
+/* Below 480 px or with large text: one column, device first, the line between them across. */
+@media (max-width: 30em) {
+  .gband { grid-template-columns: minmax(0, 1fr); }
+  .gline { height: 1px; background: linear-gradient(90deg, transparent, var(--hair-2) 10%, var(--bone) 50%, var(--hair-2) 90%, transparent); }
+  .gside.cloud { text-align: left; background: linear-gradient(180deg, rgba(255, 168, 64, .14), transparent 88%); }
+}
 
 /* ---------- steps ---------- */
 .gstep { margin-top: clamp(30px, 5vw, 58px); padding-top: clamp(18px, 3vw, 26px); border-top: 1px solid var(--hair); }
@@ -360,7 +366,7 @@ body.demo-on { padding-bottom: 104px; }
         <button class="mini" type="button" id="gSampleBudget">Sample budget</button>
         <button class="mini primary" type="button" id="gRead">Read it on this device</button>
       </div>
-      <p class="msg" id="gReadMsg" hidden></p>
+      <p class="msg" id="gReadMsg" role="status" aria-live="polite" hidden></p>
     </div>
   </div>
 
@@ -419,7 +425,7 @@ body.demo-on { padding-bottom: 104px; }
       </div>
       <button id="ghostSendBtn" type="button" disabled>Send fake numbers to cloud Gemini</button>
       <p class="send-hint" id="gSendHint">Read a month first.</p>
-      <p class="msg" id="gSendMsg" hidden></p>
+      <p class="msg" id="gSendMsg" role="status" aria-live="polite" hidden></p>
       <button class="retry" type="button" id="gSendRetry" hidden>Retry</button>
       <details class="raw" id="gSendErrBox" hidden><summary>Technical details</summary><div class="body"><pre id="gSendErr"></pre></div></details>
     </div>
@@ -427,7 +433,7 @@ body.demo-on { padding-bottom: 104px; }
       <button class="mini" type="button" id="ghostDemoBtn">Play the demo</button>
       <span class="gnote" id="gDemoNote">Fills the sample, reads it, shows the lens, sends once and opens the receipt.</span>
     </div>
-    <div class="answer" id="gAnswer" hidden>
+    <div class="answer" id="gAnswer" aria-live="polite" hidden>
       <div class="hd"><span class="answered" id="gWho"></span><p class="recorded" id="gRecorded" hidden></p></div>
       <div class="bodypad">
         <div class="kpis">
@@ -448,7 +454,7 @@ body.demo-on { padding-bottom: 104px; }
     <ul class="facts">
       <li>The rules, the scaling and the masking are plain JavaScript on this device; the page never sends the raw text.</li>
       <li>One secret factor per check, new each time, gives every cloud number the same shape, so two sends don't share one scale, and items with a public price stay here, so a known price is much harder to use against it.</li>
-      <li>App Check gates every cloud call, and a refusal is shown as a plain sentence, never as a raw error code.</li>
+      <li>App Check gates every cloud call. A refusal is explained in a plain sentence first; the raw error is only inside the "Technical details" box, for anyone who opens it.</li>
       <li>If the cloud is unreachable and Nano is ready, the same question is answered on this device instead.</li>
     </ul>
     <div class="cap" id="gCap" hidden>

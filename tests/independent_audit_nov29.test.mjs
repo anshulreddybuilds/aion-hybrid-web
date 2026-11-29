@@ -125,5 +125,34 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   ok("fresh k: each real paste gets its own session (createSession inside ghostPrepare)", /isSample \? ghostSampleSession : ghostMath\.createSession\(\)/.test(hy));
 }
 
+/* Gemini level 2 audit: tiny categories, regional rupee signs, partial refunds, one long line, rent above income. */
+{
+  const tinyMask = G.createSession({ k: 2 }).mask(G.parseInput("Food: 0.50\nRent: 20000").entries);
+  ok("tiny: a category under ₹1 is not sent, and is kept with a reason", tinyMask.lines.length === 1 && /rent/.test(tinyMask.lines[0]) && tinyMask.rows.some((r) => r.key === "tiny" && r.withheld), tinyMask);
+  ok("rupee signs: Telugu రూ, Tamil ரூ, Kannada ರೂ read as rupees", amt("రూ 500 debited from a/c XX12 to Swiggy on 05-11") === 500 && amt("ரூ.750 debited from a/c XX12 to Zomato UPI") === 750 && amt("Rent: ರೂ 12,000") === 12000);
+  ok("taka: Bengali ৳ is not read as rupees", G.parseInput("Food: ৳ 500").entries.length === 0);
+  const pr = G.parseInput("Rs.1,200 debited from a/c XX12 to AMAZON PAY on 05-11. UPI Ref 1234\nRs.300 refund credited to a/c XX12 from AMAZON PAY on 07-11").entries;
+  const ps = G.summarize(pr);
+  ok("partial refund: ₹300 back on a ₹1,200 Amazon payment is taken off", ps.spend === 900 && ps.refunds === 300 && ps.refundsUnmatched === 0, ps);
+  const over = G.summarize(G.parseInput("Rs.1,200 debited from a/c XX12 to AMAZON PAY on 05-11. UPI Ref 1234\nRs.2,000 refund credited to a/c XX12 from AMAZON PAY on 08-11").entries);
+  ok("partial refund: a refund bigger than the payment is not taken off", over.spend === 1200 && over.refundsUnmatched === 2000, over);
+  const alerts = ["Rs.1,200.00 debited from a/c XX1234 on 05-11-26 to VPA swiggy@icici (UPI Ref 512345678901). Avl Bal Rs 45,210.00. Not you? Call 18002586161 -HDFC Bank",
+    "Dear Customer, your a/c XX1234 is debited for Rs 640.00 on 06-11-26 towards Zomato. Avl bal INR 44,570.00 -SBI",
+    "Sent Rs.2,000.00 From HDFC Bank A/C x1234 To RAVI KUMAR On 07/11/26 Ref 512345678902 Not You? Call 18002586161",
+    "INR 25,000.00 credited to a/c XX1234 on 01-11-26 by NEFT from ACME PVT LTD salary. Avl Bal INR 70,000 -ICICI"];
+  const sig = (t) => G.parseInput(t).entries.map((e) => e.direction + e.amount).join();
+  ok("long line: four alerts pasted as one line read the same as four lines", sig(alerts.join(" ")) === sig(alerts.join("\n")) && G.parseInput(alerts.join(" ")).entries.length === 4, [sig(alerts.join(" ")), sig(alerts.join("\n"))]);
+  ok("long line: one long alert with a balance is not split", G.splitLongLine(alerts[0] + " " + "x".repeat(200)).length === 1);
+  /* Rent above income: the cloud only sees spending, so its share is of spending, and a correct answer agrees. */
+  const re = G.parseInput("Salary: 20000\nRent: 30000\nFood: 5000").entries;
+  const sent = G.summarize(G.splitWithheld(re).sent);
+  const sess = G.createSession();
+  const scaled = sess.mask(re).lines.map((l) => +l.split(" | ")[2]);
+  const tot = scaled.reduce((a, b) => a + b, 0);
+  const rentScaled = sess.mask(re).lines.filter((l) => /rent/.test(l)).map((l) => +l.split(" | ")[2])[0];
+  const back = sess.restore({ income: 0, spend: tot, breakdown: [], rent_emi_share: rentScaled / tot, savings_rate: null, tips: [] }, G.exactFigures(re, sent));
+  ok("rent above income: a correct cloud answer passes the 3.5% check", G.agreement(sent, back).rentEmiShare && G.agreement(sent, back).spend, [sent.rentEmiShare, back.rentEmiShare]);
+}
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -340,7 +340,7 @@ body.demo-on { padding-bottom: 104px; }
       <div class="gline" aria-hidden="true"></div>
       <div class="gside cloud">
         <p class="k">In the cloud</p>
-        <p class="v">Category totals × the secret number, through App Check. No name, no real amount.</p>
+        <p class="v">Scaled spending totals by category, through App Check. No names, income or single payments. This cuts what leaves; it is not anonymity against someone who already knows, say, your exact rent.</p>
       </div>
     </section>
 
@@ -358,6 +358,7 @@ body.demo-on { padding-bottom: 104px; }
 
   <section class="gstep" id="gLocal" hidden>
     <div class="hd"><span class="gnum">02</span><h2>What the rules find, here</h2></div>
+    <p class="gnote">Calculated by local rules on this device. No AI.</p>
     <div class="kpis">
       <div class="kpi"><div class="l">Spent</div><div class="v" id="kSpend">-</div><div class="s" id="kSpendS"></div></div>
       <div class="kpi"><div class="l" id="kRentL">Rent + EMI share</div><div class="v" id="kRent">-</div><div class="s" id="kRentS"></div></div>
@@ -426,6 +427,7 @@ body.demo-on { padding-bottom: 104px; }
           <div class="kpi"><div class="l" id="aRentL">Rent + EMI share</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
           <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave">-</div><div class="s" id="aSaveS"></div></div>
         </div>
+        <p class="gnote">The tips below are AI suggestions from Gemini. The figures above are the local rules' own.</p>
         <ul class="gtips" id="aTips"></ul>
         <p class="agree" id="aAgree"></p>
         <div class="paste-row" id="gSaveRow" hidden><button class="mini" type="button" id="gSaveRec">Save this answer as the demo recording</button></div>
@@ -437,7 +439,7 @@ body.demo-on { padding-bottom: 104px; }
     <div class="hd"><span class="gnum">05</span><h2>What this build promises</h2></div>
     <ul class="facts">
       <li>The rules, the scaling and the masking are plain JavaScript on this device; the page never sends the raw text.</li>
-      <li>One secret factor per tab gives every cloud number the same shape, so a known price cannot reverse it.</li>
+      <li>One secret factor per tab gives every cloud number the same shape, and items with a public price stay here, so a known price is much harder to use against it.</li>
       <li>App Check gates every cloud call, and a refusal is shown as a plain sentence, never as a raw error code.</li>
       <li>If the cloud is unreachable and Nano is ready, the same question is answered on this device instead.</li>
     </ul>
@@ -447,7 +449,7 @@ body.demo-on { padding-bottom: 104px; }
     </div>
     <footer class="gfoot">
       <p>AION · Ghost-Math, built by Anshul Reddy for #BuildHybridAI 2026 · Apache 2.0 · <a href="https://github.com/anshulreddybuilds/aion-hybrid-web" rel="noopener">Source on GitHub</a></p>
-      <p><a href="./quote.html">Quote check</a> · <a href="./dashboard.html">Classic dashboard</a></p>
+      <p><a href="./quote.html">Quote check</a> · <a href="./dashboard.html">AION prototype (experimental)</a></p>
     </footer>
   </section>
 </main>

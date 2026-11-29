@@ -37,7 +37,10 @@
     if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
     if (p.overLimit) parts.push(p.overLimit + (p.overLimit === 1 ? " line" : " lines") + " past the " + p.maxEntries + "-line limit, not counted (" +
       H.ghost.rupees(p.overLimitTotal || 0) + " in all; paste fewer lines to include them)");
-    return parts.length ? "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ". Left out: " + parts.join(" · ") + "." : "";
+    var dupes = (p.duplicates || 0) + (p.crossDuplicates || 0);
+    var count = "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ": " + p.count + " recognised · " + (p.ignored || []).length + " ignored · " +
+      dupes + (dupes === 1 ? " duplicate" : " duplicates") + " · " + p.skipped.length + " unrecognised · " + (p.overLimit || 0) + " over the limit.";
+    return parts.length ? count + " Left out: " + parts.join(" · ") + "." : count;
   }
 
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -123,10 +126,10 @@
       (s.cashback ? " · after " + H.ghost.rupees(s.cashback) + " cashback" : "") +
       (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste (not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
-    $("kRentL").textContent = "Rent + EMI of " + (s.rentEmiBase === "income" ? "income" : "spending");
+    $("kRentL").textContent = s.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("kRentS").textContent = H.ghost.rupees(s.rentEmi) + " of " + s.rentEmiBase;
     $("kSave").textContent = s.savingsRate == null ? "-" : pct(s.savingsRate);
-    $("kSaveS").textContent = s.savingsRate == null ? "needs an income line" : "kept " + H.ghost.rupees(s.income - s.spend);
+    $("kSaveS").textContent = s.savingsRate == null ? "Income not detected, so the savings rate can't be calculated" : "kept " + H.ghost.rupees(s.income - s.spend);
     var bars = $("gBars"); clear(bars);
     var max = s.breakdown.length ? s.breakdown[0].amount : 1;
     s.breakdown.forEach(function (b) {
@@ -210,7 +213,7 @@
     $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked for this tab, " +
       "between a quarter and four times, never shown or sent), plus a little noise per category. Multiplying everything by one number keeps every " +
       "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here. " +
-      "What the cloud can still work out: each category's share of the spending it is shown (like rent's share). What it never gets: real rupee amounts, names, accounts, dates, income or savings.";
+      "What the cloud can still work out: each category's share of the spending it is shown (like rent's share). What it never gets: real rupee amounts, names, accounts, dates, income or savings. This cuts what leaves; it is not anonymity: someone who already knows one real total (like your exact rent) could estimate the secret number.";
     var gap = you != null && gem != null ? Math.abs(Math.round(you * 100) - Math.round(gem * 100)) : 0;
     $("gWhyNoise").textContent = gap ? gap + " point" + (gap === 1 ? "" : "s") + " apart: that is the small per-category noise, added so a known price can't reveal the secret factor." : "";
     $("gWhyNoise").hidden = !gap;
@@ -243,7 +246,7 @@
     prepared = got; readText = text;
     if (!prepared.count) {
       var why0 = leftOut(prepared);
-      msg("gReadMsg", why0 ? why0.replace(/^Read 0 transactions. Left out: /, "No transactions to count. Left out: ") :
+      msg("gReadMsg", why0 && / Left out: /.test(why0) ? "No transactions to count. Left out: " + why0.split(" Left out: ")[1] :
         "No amounts found. Lines need a rupee amount, e.g. “Rent: 22,000” or a bank SMS.");
       show("gLocal", false); show("gReceiptStep", false); sendLabel(); return;
     }
@@ -389,11 +392,11 @@
     $("aSpendS").textContent = "the rules' figure · " + said(x.spend, x.spendExact || (r.agreement && r.agreement.spend), H.ghost.rupees) +
       (rules.spend !== full.spend ? ". Your verified spending here is " + H.ghost.rupees(full.spend) + "; Gemini was shown " + H.ghost.rupees(rules.spend) +
         ". The other " + H.ghost.rupees(full.spend - rules.spend) + " (fixed-price items and lines the rules could not sort) stayed on this device" : "");
-    $("aRentL").textContent = "Rent + EMI of " + (full.rentEmiBase === "income" ? "income" : "spending");
+    $("aRentL").textContent = full.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("aRent").textContent = pct(full.rentEmiShare);
     $("aRentS").textContent = "the rules' figure · " + said(x.rentEmiShare, r.agreement && r.agreement.rentEmiShare, pct) + " (share of the spending it was shown)";
     $("aSave").textContent = full.savingsRate == null ? "-" : pct(full.savingsRate);
-    $("aSaveS").textContent = full.savingsRate == null ? "needs an income line" : "the rules' figure · income never leaves this device, so only the rules work this out";
+    $("aSaveS").textContent = full.savingsRate == null ? "Income not detected, so the savings rate can't be calculated" : "the rules' figure · income never leaves this device, so only the rules work this out";
     var tips = $("aTips"); clear(tips);
     x.tips.forEach(function (t) {
       var li = el("li", t.text);

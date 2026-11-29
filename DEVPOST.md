@@ -9,7 +9,7 @@
 **Links**
 - Live app (preview, up now): https://aion-hybrid-ai--combined-ae2g581a.web.app/ — after the final deploy this becomes https://aion-hybrid-ai.web.app/ghost
 - Video: **TODO** YouTube link (before the deadline)
-- Code: https://github.com/anshulreddybuilds/aion-hybrid-web
+- Code: https://github.com/anshulreddybuilds/aion-hybrid-web/tree/combined
 
 ## Inspiration
 

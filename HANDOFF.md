@@ -13,7 +13,7 @@
 - Cause: it was deployed before `.env.local` and `public/firebase-config.js` existed (live config was 404). The provider (`ReCaptchaEnterpriseProvider`) and site key in code were already right.
 - Fix: `firebase.json` predeploy builds, then `write_firebase_config.mjs --require-keys` stops a deploy if the API key or site key is blank. Redeployed `combined` only.
 - Checked live: one real send answered by cloud Gemini (3.0 s) with the pill on "App Check: on (reCAPTCHA)". The very first load after deploy got an App Check 403; two later loads passed. Cause of that 403 not established.
-- Committed locally on `combined` with the rest of that work, after a Codex read-only review (PASS); not pushed. Codex noted the guard needs Node 20.12+ for `.env.local` (older Node: deploy stops).
+- Committed locally on `combined` with the rest of that work, after a Codex read-only review (PASS); `5ea35de` pushed to `origin/combined` on Anshul's yes. `main` unchanged. Codex noted the guard needs Node 20.12+ for `.env.local` (older Node: deploy stops).
 
 ## 29 Nov: round 1 (savings leak), deployed to the preview
 - Commit `68ccb55`: savings-named debits (SIP, MF, PPF, NPS, RD/FD, brokers, etc.) are never sent, even when the alert reads like an EMI or bill. The last small APY/school-fee fix was not re-reviewed by Codex.

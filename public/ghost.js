@@ -22,7 +22,7 @@
   var pct = function (x) { return x == null || !isFinite(x) ? "-" : Math.round(x * 100) + "%"; };
   var CAT = { rent: "Rent", emi: "EMI / loans", groceries: "Groceries", food: "Food & delivery", transport: "Transport", bills: "Bills",
     subscriptions: "Subscriptions", shopping: "Shopping", health: "Health", insurance: "Insurance", education: "Education",
-    transfers: "To people", other: "Other", income: "Income", savings: "Saved / invested", refund: "Refund" };
+    transfers: "To people", cash: "Cash withdrawn", other: "Other", income: "Income", savings: "Saved / invested", refund: "Refund" };
 
   /* One plain sentence for everything that was not counted, and why. */
   function leftOut(p) {
@@ -136,6 +136,7 @@
     var tips = $("gLocalTips"); clear(tips);
     p.localTips.forEach(function (t) { tips.appendChild(el("li", t.text)); });
     if (!p.localTips.length) tips.appendChild(el("li", "No spending to give advice on: only money in was found."));
+    else tips.appendChild(el("li", "Each saving is a what-if worked out from your numbers, not a promise.", "note"));
   }
 
   function renderReceipt(p) {
@@ -183,6 +184,7 @@
       "Money in, savings and unrecognised lines stay on this device. " +
       (fixed ? fixed + " fixed-price item" + (fixed === 1 ? "" : "s") + " (subscriptions, recharges) also kept here: a known price could reveal the secret number. " : "") +
         "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
+      "Spending here means all money going out except savings. Cash taken out at an ATM is counted once, as Cash withdrawn, so do not add the cash you spend later.",
     ].forEach(function (t) { facts.appendChild(el("li", t)); });
     $("gOutSummary").textContent = "The exact text Gemini receives (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
     $("gOut").textContent = p.outgoing;
@@ -203,7 +205,8 @@
     $("gWhyGem").textContent = pct(gem);
     $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked for this tab, " +
       "between a quarter and four times, never shown or sent), plus a little noise per category. Multiplying everything by one number keeps every " +
-      "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here.";
+      "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here. " +
+      "What the cloud can still work out: each category's share of the spending it is shown (like rent's share). What it never gets: real rupee amounts, names, accounts, dates, income or savings.";
     var gap = you != null && gem != null ? Math.abs(Math.round(you * 100) - Math.round(gem * 100)) : 0;
     $("gWhyNoise").textContent = gap ? gap + " point" + (gap === 1 ? "" : "s") + " apart: that is the small per-category noise, added so a known price can't reveal the secret factor." : "";
     $("gWhyNoise").hidden = !gap;
@@ -379,7 +382,8 @@
     var said = function (v, same, fmt) { return v == null ? "the model gave no figure" : (same ? "the model's own sum agrees: " : "the model's own sum differs: about ") + fmt(v); };
     $("aSpend").textContent = H.ghost.rupees(full.spend);
     $("aSpendS").textContent = "the rules' figure · " + said(x.spend, x.spendExact || (r.agreement && r.agreement.spend), H.ghost.rupees) +
-      (rules.spend !== full.spend ? " (of the " + H.ghost.rupees(rules.spend) + " it was shown)" : "");
+      (rules.spend !== full.spend ? ". Your verified spending here is " + H.ghost.rupees(full.spend) + "; Gemini was shown " + H.ghost.rupees(rules.spend) +
+        ". The other " + H.ghost.rupees(full.spend - rules.spend) + " (fixed-price items and lines the rules could not sort) stayed on this device" : "");
     $("aRentL").textContent = "Rent + EMI of " + (full.rentEmiBase === "income" ? "income" : "spending");
     $("aRent").textContent = pct(full.rentEmiShare);
     $("aRentS").textContent = "the rules' figure · " + said(x.rentEmiShare, r.agreement && r.agreement.rentEmiShare, pct) + " (share of the spending it was shown)";
@@ -392,6 +396,7 @@
       tips.appendChild(li);
     });
     if (!x.tips.length) tips.appendChild(el("li", "No advice came back.", "note"));
+    else tips.appendChild(el("li", "Each saving is a what-if worked out from your numbers, not a promise. An EMI only changes through your lender (prepaying, a longer tenure or refinancing).", "note"));
     if (x.tipsDropped) tips.appendChild(el("li", x.tipsDropped + " model tip(s) left out: no clear action, or a cut of the whole amount.", "note"));
     /* The same gaps and the same limit that decided each result (rounded to 0.1
      * before comparing), so the sentence can never contradict the check. */
@@ -404,7 +409,7 @@
      * model's maths can only be checked on spending. */
     var incomeKept = !rules.income && prepared.summary.income > 0;
     $("aAgree").textContent = "Checked against the rules: amounts within " + one(lim) + "%, shares within " + one(lim) +
-      " points. Spend " + mark("spend", "%") + " · rent+EMI share of spending " + mark("rentEmiShare", " pts") +
+      " points. Spend Gemini was shown (" + H.ghost.rupees(rules.spend) + ") " + mark("spend", "%") + " · rent+EMI share of spending " + mark("rentEmiShare", " pts") +
       (incomeKept ? " · income and savings rate stay on this device" : " · income " + incomeMark + " · savings rate " + mark("savingsRate", " pts")) +
       ". Where they differ, trust step 02.";
     /* A cloud route that ended on this device says so where the eye is. */

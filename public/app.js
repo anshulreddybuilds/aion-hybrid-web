@@ -392,8 +392,13 @@ function renderRadarCore(architecture, safeModeOn, providers, guardianOverall) {
   // the single largest indicator on the page contradicting the one
   // subsystem whose entire job is noticing trouble.
   const guardian = String(guardianOverall || "").toUpperCase();
+  /* Gemini Nano is optional: most computers do not have it, and the
+     cloud route still works. So a missing on-device model is never
+     "critical"; it only changes the calm line under OPERATIONAL. */
+  const isNano = (e) => /on-device model|nano/i.test(String(e.name || "") + " " + String(e.module || ""));
+  const nanoMissing = architecture.some((e) => isNano(e) && e.status !== "online");
   const anyCritical =
-    architecture.some((e) => e.status !== "online") ||
+    architecture.some((e) => !isNano(e) && e.status !== "online") ||
     providerHealth === "unavailable" ||
     guardian === "CRITICAL";
   const anyDegraded = providerHealth === "degraded" || guardian === "ALERT" || guardian === "WARN";
@@ -419,7 +424,9 @@ function renderRadarCore(architecture, safeModeOn, providers, guardianOverall) {
     rcState.textContent = "OPERATIONAL";
     // Says what was actually checked. "All systems nominal" was a
     // claim about systems this function has never read.
-    rcSub.textContent = "engines online, providers healthy, Guardian clear";
+    rcSub.textContent = nanoMissing
+      ? "cloud route active (no Gemini Nano on this computer), Guardian clear"
+      : "engines online, providers healthy, Guardian clear";
   }
 }
 
@@ -454,6 +461,7 @@ function climbNodePoints(n) {
 }
 
 function renderGateChips(container, gates) {
+  if (!container) return;
   container.innerHTML = "";
   gates.forEach((g) => {
     const chip = document.createElement("span");

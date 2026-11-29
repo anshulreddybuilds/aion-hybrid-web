@@ -1,14 +1,14 @@
 # Ghost-Math: Devpost write-up (#BuildHybridAI 2026)
 
-> Copy each section into the matching Devpost field. Fill in the two links marked **TODO** after the final deploy and the YouTube upload.
+> Copy each section into the matching Devpost field. The app link points at the preview that is up now; the video link stays **TODO** until the YouTube upload.
 
 **Project name:** Ghost-Math
 
 **Tagline (up to 200 characters):** Gemini advises on your month without seeing your names or real rupees: your device sends only spending totals per category, scaled by a secret number.
 
 **Links**
-- Live app: **TODO** https://aion-hybrid-ai.web.app (after the final deploy; until then the preview https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/)
-- Video: **TODO** YouTube link
+- Live app (preview, up now): https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/ghost — after the final deploy this becomes https://aion-hybrid-ai.web.app/ghost
+- Video: **TODO** YouTube link (before the deadline)
 - Code: https://github.com/anshulreddybuilds/aion-hybrid-web
 
 ## Inspiration

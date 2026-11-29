@@ -1,8 +1,8 @@
 # Start here (updated 29 Nov 2026)
-- **Branch:** `ghost-math`, never pushed. Same limits: no push, no merge to main, no live deploy; only the `ghost-math` preview channel may be redeployed.
-- **Live on the preview now:** commit `5a87f87` (savings fix + J1-J4). See "29 Nov: round 2" below.
+- **Branch:** `ghost-math`, round 3 pushed to origin. Still no merge to `main`, no live deploy; only the `ghost-math` preview channel may be redeployed.
+- **Live on the preview now:** commit `5a87f87` (savings fix + J1-J4). Round 3 is pushed but not deployed. See "29 Nov: round 3" below.
 - **Now:** nothing in progress; Anshul's two rounds are done and deployed. Next is the deferred list, on Anshul's word.
-- **Deferred after that:** demo must not end on a raw App Check error + recorded-answer fallback; J5-J12; scorecard items 3-10.
+- **Deferred after that:** the demo recording file itself (needs one real cloud run, see round 3); J5-J12; scorecard items 3-10.
 - **Done, don't redo:** the 5 tool installs, job 2 (`ea14c98`), job 3 (`5eb53ed`), the job-4 contest, round 1 (`68ccb55`), round 2 (`5a87f87`).
 - Tools: rtk (`%LOCALAPPDATA%\Microsoft\WinGet\Links`), Codex `codex exec -s read-only`, Cursor `C:\Users\sneha\AppData\Local\cursor-agent\agent.cmd`. `DO_NOT_TRACK=1` stays (Anshul's call). Run Python suites with `PYTHONIOENCODING=utf-8`.
 - **Incident:** job 2's first `headless_smoke` run sent real requests to Google (App Check debug exchange and Vertex, both 403; web API key showed in console URLs). All 4 browser suites now block outside DNS.
@@ -23,6 +23,14 @@
 - Deploy: ghost-math preview only, **expires 6 Dec 04:19** (judging ends 16 Dec).
 - Checked on the preview: `ghost.js` and the bundle match the commit; savings/salary lines leave the payload unchanged; with a fake Nano that throws, the button reads device-only, 0 cloud model requests, no page errors.
 - Seen there, open: a Nano failure is worded "Gemini returned an error" (should name Nano).
+
+## 29 Nov: round 3 (App Check pill, recording 404, Devpost links)
+- Pill: with App Check set up but the token fetch failed, `public/ghost.js` `status()` now reads "App Check: set up, but verifying this browser failed" (red, tooltip says a call may be refused with 401); "warming" reads "on (reCAPTCHA) · verifying…". It no longer says "on (reCAPTCHA)" while warm-up has failed.
+- Recording: the page no longer fetches `ghost-demo-recording.json` on load; the fetch happens once, inside the demo, and only when a replay is about to be used. A missing file is still the ordinary "no recorded answer is bundled" path, so no answer is invented.
+- **Open:** the file itself does not exist, because it can only be produced by one real cloud run. On a host where cloud works: send the sample once, click "Save this answer as the demo recording", put the downloaded `ghost-demo-recording.json` in `public/`, commit. Until then the demo's step 5 on the preview stays the honest "none bundled" path.
+- `DEVPOST.md`: live-app link now points at the preview (with the production URL named for after the final deploy); the video link stays TODO.
+- Tests added to `tests/ghost_smoke.py`: pill shows failed-not-on and returns to "on (reCAPTCHA)" once the token is there; a page load asks for no recording, and the no-recording demo asks once.
+- Suites: ghost 122/0, ghost_edge 71/0, engine 89/0, live_engine 277/0, quotes 101/0, send 18/0. **Not run:** the Playwright suites (ghost smoke, attack, headless, ui_border) — browser launch is blocked in the sandbox where round 3 was made (`WinError 5`).
 
 ## 29 Nov: job-4 findings (J1-J4 fixed; the rest open)
 - FIXED J1 High: label says nothing leaves, default route sends to cloud. FIXED J4 Medium: same from stale Nano state.

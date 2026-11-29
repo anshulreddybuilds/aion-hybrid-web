@@ -32,9 +32,22 @@
   function status() {
     var s = H.state;
     var ac = $("gAppCheck");
-    ac.textContent = "App Check: " + (s.appCheck.status === "recaptcha" ? "on (reCAPTCHA)" : s.appCheck.status);
-    ac.className = "pill " + (s.appCheck.status === "recaptcha" ? "ok" : s.appCheck.status === "debug" ? "warn" : "bad");
-    ac.title = s.appCheck.detail || "";
+    /* "on (reCAPTCHA)" alone would claim the browser is verified even when the
+     * background token fetch already failed and a cloud call will be refused. */
+    var warm = s.appCheckWarm;
+    if (s.appCheck.status === "recaptcha" && warm === "failed") {
+      ac.textContent = "App Check: set up, but verifying this browser failed";
+      ac.className = "pill bad";
+      ac.title = "App Check is configured, but the token request failed, so a cloud call from this page may be refused (401). " + (s.appCheck.detail || "");
+    } else if (s.appCheck.status === "recaptcha" && warm === "warming") {
+      ac.textContent = "App Check: on (reCAPTCHA) · verifying…";
+      ac.className = "pill warn";
+      ac.title = s.appCheck.detail || "";
+    } else {
+      ac.textContent = "App Check: " + (s.appCheck.status === "recaptcha" ? "on (reCAPTCHA)" : s.appCheck.status);
+      ac.className = "pill " + (s.appCheck.status === "recaptcha" ? "ok" : s.appCheck.status === "debug" ? "warn" : "bad");
+      ac.title = s.appCheck.detail || "";
+    }
     var n = $("gNano");
     var label = { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "unavailable", unsupported: "not on this browser" }[s.nano] || s.nano;
     n.textContent = "Gemini Nano: " + label;
@@ -323,12 +336,18 @@
   }
 
   /* --------------------------- demo recording --------------------------- */
-  var recording = null, lastRecordable = false;
+  var recording = null, recordingAsked = false, lastRecordable = false;
+  /* Asked for only when a replay is about to be used, so a normal page load
+   * never requests a file that may not be in the build. A missing file is the
+   * ordinary "none bundled" state, not an error. */
   function loadRecording() {
+    if (recordingAsked) return Promise.resolve(recording);
+    recordingAsked = true;
     return fetch("./ghost-demo-recording.json", { cache: "no-store" })
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (j) { recording = j && j.schema ? j : null; })
-      .catch(function () { recording = null; });
+      .catch(function () { recording = null; })
+      .then(function () { return recording; });
   }
   function saveRecording() {
     var rec = H.ghost.lastRecording();
@@ -444,8 +463,9 @@
           : "<b>Gemini Nano on this device</b> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. Nothing left the device.");
       } else {
         var played = false;
-        if (recording) {
-          try { renderAnswer(await H.ghost.replay(recording), { noScroll: true }); played = true; } catch (e) { played = false; }
+        var rec = recording || (await unlessStopped(loadRecording()));
+        if (rec) {
+          try { renderAnswer(await H.ghost.replay(rec), { noScroll: true }); played = true; } catch (e) { played = false; }
         }
         if (played) {
           caption(5, "No model could be reached here, so this plays a <em>recorded real Gemini answer</em> to the same sample. It is labelled on screen.");
@@ -506,7 +526,6 @@
       document.querySelectorAll("#gLens tr.is-lit").forEach(function (t) { t.classList.remove("is-lit"); });
       if (!was) tr.classList.add("is-lit");
     });
-    loadRecording();
     status();
     setInterval(status, 2000);
   }

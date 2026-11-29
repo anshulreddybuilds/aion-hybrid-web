@@ -79,6 +79,7 @@ def appcheck(route):
 
 results = []
 RECORDING = {"data": None}
+REC_ASKED = [0]
 def ok(name, cond, extra=""):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name + (" :: " + str(extra)[:300] if (extra != "" and not cond) else ""))
@@ -96,8 +97,10 @@ with sync_playwright() as p:
                           args=["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     def ctx_page(recording=None, **kw):
         ctx = b.new_context(**kw)
-        ctx.route("**/ghost-demo-recording.json", (lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(recording)))
-                  if recording else (lambda r: r.fulfill(status=404, body="")))
+        def serve_recording(r):
+            REC_ASKED[0] += 1
+            return r.fulfill(status=200, content_type="application/json", body=json.dumps(recording)) if recording else r.fulfill(status=404, body="")
+        ctx.route("**/ghost-demo-recording.json", serve_recording)
         ctx.add_init_script(FAKE_NANO)
         ctx.route("**/firebasevertexai.googleapis.com/**", vertex)
         ctx.route("**/content-firebaseappcheck.googleapis.com/**", appcheck)
@@ -115,6 +118,7 @@ with sync_playwright() as p:
     ok("rules: spend shown in real rupees", pg.text_content("#kSpend") == "₹46,777", pg.text_content("#kSpend"))
     ok("rules: rent+EMI share 43%", pg.text_content("#kRent") == "43%", pg.text_content("#kRent"))
     ok("rules: savings rate 45%", pg.text_content("#kSave") == "45%", pg.text_content("#kSave"))
+    ok("recording: a page load does not ask for the recording file (it is asked for only when a replay is needed)", REC_ASKED[0] == 0, REC_ASKED[0])
     rows = pg.evaluate("""[...document.querySelectorAll('#gLens tr')].map(tr => ({
         id: tr.dataset.id, you: tr.querySelector('td.you .nm').textContent, youSub: tr.querySelector('td.you .ct').textContent, youAmt: tr.querySelector('td.you-amt').textContent,
         gem: tr.querySelector('td.gem .nm').textContent, gemCat: tr.querySelector('td.gem .ct').textContent,
@@ -232,6 +236,25 @@ with sync_playwright() as p:
     ok("no page errors (cloud)", not errs, errs)
     ctx.close()
 
+    # ---------- App Check pill: never "on" while the token check failed ----------
+    ctx, pg, errs = ctx_page()
+    # Set the warm-up state directly: this pins the pill's own rule, not the network.
+    pg.evaluate("AionHybrid.state.appCheck.status = 'recaptcha'; AionHybrid.state.appCheckWarm = 'failed'")
+    pg.wait_for_timeout(2200)
+    pill = pg.text_content("#gAppCheck") or ""
+    cls = pg.get_attribute("#gAppCheck", "class") or ""
+    ok("pill: a failed token check is shown as failed, not as 'on (reCAPTCHA)'",
+       "failed" in pill and "on (reCAPTCHA)" not in pill and cls.strip() == "pill bad", (pill, cls))
+    ok("pill: its tooltip says a cloud call may be refused", "401" in (pg.get_attribute("#gAppCheck", "title") or ""),
+       pg.get_attribute("#gAppCheck", "title"))
+    pg.evaluate("AionHybrid.state.appCheckWarm = 'ready'")
+    pg.wait_for_timeout(2200)
+    ok("pill: once the token is there it says on (reCAPTCHA) again",
+       (pg.text_content("#gAppCheck") or "").strip() == "App Check: on (reCAPTCHA)" and "ok" in (pg.get_attribute("#gAppCheck", "class") or ""),
+       pg.text_content("#gAppCheck"))
+    ok("pill: no page errors (app check)", not errs, errs)
+    ctx.close()
+
     # ---------- round 3: demo mode ----------
     CAPS = ("window.__caps = []; new MutationObserver(() => { const t = document.getElementById('gCapT').textContent; "
             "const line = (document.getElementById('gCapN').textContent + ' ' + t).trim(); "
@@ -275,11 +298,13 @@ with sync_playwright() as p:
     ctx.close()
 
     # demo, cloud refused, no recording
+    REC_ASKED[0] = 0
     ctx, pg, errs = ctx_page(recording=None)
     pg.select_option("#gRoute", "prefer_in_cloud")
     caps = run_demo(pg)
     ok("no recording: the caption says the rules' figures are the answer", any("no recorded answer is bundled" in c for c in caps), caps)
     ok("no recording: no answer is invented; the error is shown", pg.is_hidden("#gAnswer") and "No model answer" in pg.text_content("#gSendMsg"))
+    ok("no recording: the replay asks for the file once, inside the demo, and reads a missing file as 'none bundled'", REC_ASKED[0] == 1, REC_ASKED[0])
     pg.evaluate("window.__ghostDemoSpeed = 1")
     pg.click("#ghostDemoBtn"); pg.wait_for_timeout(600); pg.click("#gCapStop")
     pg.wait_for_function("document.getElementById('gCap').hidden && !document.getElementById('ghostDemoBtn').disabled", timeout=5000)

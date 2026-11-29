@@ -76,7 +76,8 @@ ok("dashboard never prints \"priority undefined\"", !/- priority \$\{m\.priority
 const dash = readFileSync(join(here, "..", "public", "dashboard.html"), "utf8");
 ok("dashboard greeting is not fixed to \"Good morning\"", !/>Good morning,</.test(dash) && /id="homeGreeting"/.test(dash));
 const index = readFileSync(join(here, "..", "public", "index.html"), "utf8");
-ok("the backdrop line is hidden on phone widths", /@media \(max-width: 900px\) \{ \.gsky-line \{ display: none; \} \}/.test(index));
+ok("no page-wide backdrop line crosses the text (the device/cloud line stays in its box)", !/gsky-line/.test(index));
+ok("the first figure is always labelled Net spending", /id="kSpendL">Net spending</.test(index));
 
 /* 5. An old cached page with this newer script reloads once instead of breaking. */
 ok("ghost.js reloads once when the page HTML is older than the script", /function freshPage\(\)/.test(ghostSrc) && /"kRentL"/.test(ghostSrc) && /location\.reload\(\)/.test(ghostSrc));

@@ -83,7 +83,10 @@
     var n = $("gNano");
     var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "desktop Chrome only · cloud active", unsupported: "desktop Chrome only · cloud active" }[s.nano] || s.nano;
     /* On a phone, Nano can't run: say what this phone does instead. */
-    var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    /* Chrome's "Desktop site" mode on a phone sends a desktop user agent, so also
+     * trust the browser's own mobile hint and a small touch screen. */
+    var phone = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") ||
+      (window.matchMedia && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
     if (phone && s.nano !== "ready") label = "needs desktop Chrome · this phone uses local rules + the disguised cloud";
     n.textContent = "Gemini Nano: " + label;
     n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" || s.nano === "unavailable" || s.nano === "unsupported" ? "warn" : "bad");
@@ -128,11 +131,11 @@
   function renderLocal(p) {
     var s = p.summary;
     $("kSpend").textContent = H.ghost.rupees(s.spend);
-    $("kSpendL").textContent = s.refunds > 0 ? "Net spending" : "Spent";
+    $("kSpendL").textContent = "Net spending";
     $("kSpendS").textContent = (s.income ? "of " + H.ghost.rupees(s.income) + " income" : "no income found") +
       (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") +
-      (s.refunds > 0 ? " · gross spending " + H.ghost.rupees(s.grossSpend) + " minus " + H.ghost.rupees(s.refunds) + " refunds and cashback" +
-        (s.cashback ? " (" + H.ghost.rupees(s.cashback) + " cashback)" : "") + ". The bars and the cloud use gross category totals only" : "") +
+      " · gross spending " + H.ghost.rupees(s.grossSpend) + " minus " + H.ghost.rupees(s.refunds) + " refunds and cashback" +
+        (s.cashback ? " (" + H.ghost.rupees(s.cashback) + " cashback)" : "") + ". The bars and the cloud use gross category totals only" +
       (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste (not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
     $("kRentL").textContent = s.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";

@@ -36,7 +36,8 @@ export const MAX_ENTRIES = 200;
 /* (?![0-9]) after the number stops it backing off a digit ("Rs500debited" must
  * read 500, not 50); the unit, when there is one, must end its word. */
 const NUMBER = "([0-9][0-9,]*(?:\\.[0-9]{1,2})?)(?![0-9])";
-const UNIT = "(?:(lakhs?|lacs?|crores?|cr|k)(?![a-z]))?";
+/* "L" after a number is lakh ("Rs 1.2L"), as Indian budgets write it. */
+const UNIT = "(?:(lakhs?|lacs?|crores?|cr|k|l)(?![a-z]))?";
 const AMOUNT_RE = new RegExp("(?:\\brs\\.?|\\binr|₹|रु\\.?|रुपये)\\s*" + NUMBER + "\\s*" + UNIT +
   "|" + NUMBER + "\\s*(?:rupees|rupaye|rupay|रुपये|रुपए)", "gi");
 const NOT_THE_AMOUNT = /(?:avl\.?|available|avbl|a\/c)\s*(?:bal(?:ance)?|lmt|limit)?\s*(?:is|:)?\s*$|bal(?:ance)?\s*(?:is|:)?\s*$|limit\s*(?:is|:)?\s*$/i;
@@ -45,7 +46,7 @@ export function toNumber(digits, unit) {
   const n = parseFloat(String(digits).replace(/,/g, ""));
   if (!isFinite(n)) return null;
   const u = String(unit || "").toLowerCase();
-  const v = /^la(?:kh|c)s?$/.test(u) ? n * 100000 : /^(?:crores?|cr)$/.test(u) ? n * 10000000 : u === "k" ? n * 1000 : n;
+  const v = /^(?:la(?:kh|c)s?|l)$/.test(u) ? n * 100000 : /^(?:crores?|cr)$/.test(u) ? n * 10000000 : u === "k" ? n * 1000 : n;
   return Math.round(v * 100) / 100;
 }
 
@@ -227,7 +228,7 @@ function parseSmsLine(line) {
 
 /* "Rent: 25,000" | "Home loan EMI - ₹12,450" | "Salary 85000" | "Groceries 6k" |
  * "Rent for flat 4B: 22,000" (the amount is the LAST number on the line). */
-const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k)?\b\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
+const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k|l)?\b\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
 /* A typed line with one of these words is money coming in, not a spend. */
 const INCOME_LABEL = /\b(salary|sal|payroll|income|stipend|bonus|freelance|take[- ]?home|in[- ]?hand|earnings|pay|received|reimburse(?:d|ments?)?|refund(?:ed|s)?|reversed|reversal|cash ?back|charge ?back|money back|interest credited)\b|वेतन|सैलरी|तनख्वाह/i;
 /* A typed line that MAY be money coming in ("fuel allowance", "maid wages"):
@@ -256,6 +257,8 @@ function mayBeIncome(e, line) {
   return e.category === "other" || e.category === "transfers" || MAYBE_INCOME.test(line);
 }
 
+const LITRE_GOODS = /\b(milk|doodh|petrol|diesel|fuel|cng|water|oil|ghee|juice|litres?|liters?|ltrs?)\b/i;
+
 function parseBudgetLine(line) {
   /* "Refund: -500" is a negative figure: not a spend, so it is not guessed at. */
   /* The minus must touch the figure or follow ":" / "="; a spaced dash is only a
@@ -263,9 +266,11 @@ function parseBudgetLine(line) {
   if (/(?:(?:^|\s)[-−]|[:=]\s*[-−]\s*)(?:(?:rs\.?|inr|₹)\s*)?\d/i.test(line.replace(/^\s*[-*•]\s+/, ""))) return null;
   const m = line.match(BUDGET_RE);
   if (!m) return null;
+  const label = tidy(m[1] + (m[4] ? " " + m[4] : ""));
+  /* "Milk 2L" or "Petrol: 5 l" is litres, not lakh: not guessed at, so it is skipped. */
+  if (m[3] && /^l$/i.test(m[3]) && LITRE_GOODS.test(label)) return null;
   const amount = toNumber(m[2], m[3]);
   if (amount == null || amount <= 0) return null;
-  const label = tidy(m[1] + (m[4] ? " " + m[4] : ""));
   /* A label needs a word in it (not just "Rs" or another number), and no currency
    * sign of its own (that would make the line an SMS, not a budget line). */
   if (!/[A-Za-zऀ-ॿ]{2}/.test(label.replace(/\b(?:rs|inr)\b/gi, "")) || /₹|\brs\.?\s*\d/i.test(label)) return null;
@@ -301,8 +306,24 @@ export function parseInput(text) {
     else if (entries.length >= MAX_ENTRIES) overLimit++;
     else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line), fixedPrice: namesPlan(e, line) }, e));
   });
+  /* The same payment typed as a budget line and pasted as a bank SMS ("Rent: 20,000"
+   * and "Rs.20,000 debited ... landlord@upi Rent") is one payment: same direction,
+   * category and amount. The typed line is dropped (the SMS is the bank's record)
+   * and counted in crossDuplicates, so the page can say so. */
+  const smsUsed = new Set();
+  const crossDuplicates = [];
+  const kept = entries.filter((b) => {
+    if (b.source !== "budget") return true;
+    const twin = entries.find((x) => x.source === "sms" && !smsUsed.has(x) && x.direction === b.direction &&
+      x.category === b.category && Math.abs(x.amount - b.amount) < 1);
+    if (!twin) return true;
+    smsUsed.add(twin);
+    crossDuplicates.push({ line: b.party.slice(0, 60), amount: b.amount, category: b.category });
+    return false;
+  });
+  kept.forEach((e, i) => { e.id = "T" + (i + 1); });
   /* unclearDirection: skipped lines that had a rupee amount but no paid / received word. */
-  return { entries, skipped, ignored, duplicates, overLimit, unclearDirection };
+  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, unclearDirection };
 }
 
 /* ------------------------------ the rule engine ------------------------------ */
@@ -311,11 +332,18 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 /** Real-rupee figures, computed here and only here. */
 export function summarize(entries) {
-  let income = 0, spend = 0, invested = 0, refunds = 0;
+  let income = 0, spend = 0, invested = 0, refunds = 0, refundsUnmatched = 0;
   const by = {}, count = {};
-  (entries || []).forEach((e) => {
+  const list = entries || [];
+  /* A refund lowers spending only when the payment it gives back is in this paste
+   * (same payee, or the same amount). A refund for something bought earlier would
+   * otherwise make this month look cheaper than it was. */
+  const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const debits = list.filter((e) => e.direction === "debit" && e.category !== "savings");
+  const matches = (r) => debits.some((d) => (norm(r.party) && (norm(d.party).includes(norm(r.party)) || norm(r.party).includes(norm(d.party))) && norm(d.party).length > 2 && r.amount <= d.amount + 1) || Math.abs(d.amount - r.amount) < 1);
+  list.forEach((e) => {
     /* A refund or reversal is money back, not income: it lowers spending. */
-    if (e.direction === "credit" && e.category === "refund") refunds += e.amount;
+    if (e.direction === "credit" && e.category === "refund") { if (matches(e)) refunds += e.amount; else refundsUnmatched += e.amount; }
     else if (e.direction === "credit") income += e.amount;
     /* Money moved into a SIP / FD / savings is kept, not spent. */
     else if (e.category === "savings") invested += e.amount;
@@ -328,7 +356,7 @@ export function summarize(entries) {
    * breakdown stays gross, per category, so each bar is what was paid there. */
   spend = Math.max(0, spend - refunds);
   return {
-    income: r2(income), spend: r2(spend), invested: r2(invested), refunds: r2(refunds), breakdown,
+    income: r2(income), spend: r2(spend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), breakdown,
     rentEmi: r2(housing),
     /* Share of income when income is known, otherwise of spending (and labelled so). */
     rentEmiShare: income > 0 ? housing / income : spend > 0 ? housing / spend : 0,

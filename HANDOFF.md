@@ -8,6 +8,13 @@
 - **Incident:** job 2's first `headless_smoke` run sent real requests to Google (App Check debug exchange and Vertex, both 403; web API key showed in console URLs). All 4 browser suites now block outside DNS.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
 
+## 29 Nov (later): Classic dashboard link fixed and redeployed
+
+- Removed the `/dashboard` redirect from `firebase.json` (commit c6d0cbf). This closes the "dashboard link still redirects home" item below.
+- Before deploy: ghost smoke 115/0, ui_border 97/97, headless 198/198, send 23/0. Codex: no findings.
+- Redeployed the `combined` channel (expires 29 Dec 17:24). Live: home link opens `/dashboard`, page renders, Agents panel opens, fresh load has no console errors (two Nano session warnings on a PC without Nano).
+- Still open: Mobile and Approve links inside the dashboard redirect home (`/mobile`, `/approve` redirects kept). Nothing pushed.
+
 ## 29 Nov: `combined` preview, Quote check link fixed and redeployed
 - Cause: with `cleanUrls`, `/quote.html` goes to `/quote`, which `firebase.json` redirected to `/`. That redirect is removed (`bec3c35`, local only, not pushed). This replaces the `/quote` redirect mentioned further down.
 - Suites: ghost smoke 115/0, ui_border 97/97, send 23/0, headless 198/198 (first run hit a 20 s wait timeout, passed on rerun). Codex read-only review: no code problems.

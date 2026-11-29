@@ -184,6 +184,7 @@
       "Money in, savings and unrecognised lines stay on this device. " +
       (fixed ? fixed + " fixed-price item" + (fixed === 1 ? "" : "s") + " (subscriptions, recharges) also kept here: a known price could reveal the secret number. " : "") +
         "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
+      "Spending here means all money going out except savings. Cash taken out at an ATM is counted once, as Cash withdrawn, so do not add the cash you spend later.",
     ].forEach(function (t) { facts.appendChild(el("li", t)); });
     $("gOutSummary").textContent = "The exact text Gemini receives (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
     $("gOut").textContent = p.outgoing;

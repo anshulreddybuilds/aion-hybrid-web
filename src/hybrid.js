@@ -20,7 +20,9 @@
  */
 import { initializeApp } from "firebase/app";
 import { initializeAppCheck, getToken, ReCaptchaEnterpriseProvider } from "firebase/app-check";
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, Schema } from "firebase/ai";
+import * as ghostMath from "./ghostMath.js";
+import { SAMPLE_SMS, SAMPLE_BUDGET } from "./ghostSamples.js";
 import * as egress from "./egress.js";
 import * as contracts from "./contracts.js";
 import * as telemetry from "./telemetry.js";
@@ -33,19 +35,17 @@ import { caseRules } from "./caseRules.js";
  * installed before the SDK makes any call. Used by the leak test. */
 egress.installOutboundMonitor();
 
-const firebaseConfig = {
-  apiKey: "AIzaSyDHK53_j09cnCJfGhtdjleUBn654JJe2xM",
-  authDomain: "aion-hybrid-ai.firebaseapp.com",
-  projectId: "aion-hybrid-ai",
-  storageBucket: "aion-hybrid-ai.firebasestorage.app",
-  messagingSenderId: "55910897023",
-  appId: "1:55910897023:web:cb220aba6e2da44f20f64a",
-};
-
-/* Paste a reCAPTCHA v3 site key here (Firebase console > App Check > Apps >
- * reCAPTCHA) to switch from the debug provider to real attestation. Site keys
- * are public by design. Leave empty for local/judge testing. */
-const RECAPTCHA_SITE_KEY = "6LdmoCouAAAAAF9w5FhIjQOyP6q3VtKIm3aM3QeQ"; // public reCAPTCHA Enterprise site key
+/* The Firebase config is not kept in this file. public/firebase-config.js is
+ * generated from the environment by scripts/write_firebase_config.mjs (names in
+ * .env.example) and is git-ignored, so no key is ever checked in. The page
+ * loads that file before this bundle.
+ *   - Without it (no key configured) the page still runs: cloud calls are
+ *     refused, the status pill says so, and everything stays on this device.
+ *   - The reCAPTCHA Enterprise site key travels with the config for App Check;
+ *     a site key is public by design, but it is not stored here either. */
+const runtimeConfig = (typeof self !== "undefined" && self.AION_FIREBASE_CONFIG) || null;
+const firebaseConfig = runtimeConfig && runtimeConfig.apiKey ? runtimeConfig : null;
+const RECAPTCHA_SITE_KEY = (runtimeConfig && runtimeConfig.recaptchaSiteKey) || "";
 
 /* Cloud models, tried in order. `gemini-4-hydrogen` is listed as stable and
  * not billing-gated on Firebase's models page (checked 20 Nov 2026), so it
@@ -99,7 +99,13 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* pri
 let app;
 let ai = null;
 try {
-  app = initializeApp(firebaseConfig);
+  if (firebaseConfig) app = initializeApp(firebaseConfig);
+  else
+    state.appCheck = {
+      status: "error",
+      detail:
+        "No Firebase config was loaded (public/firebase-config.js), so cloud calls stay off. Everything runs on this device.",
+    };
 } catch (e) {
   console.error("[hybrid] Firebase init failed", e);
   state.appCheck = { status: "error", detail: "Firebase init failed: " + e.message };
@@ -159,13 +165,23 @@ if (app) {
     if (!window.AION_OFFLINE_DEMO && lsGet(OFFLINE_KEY) !== "1") {
       const t0 = performance.now();
       state.appCheckWarm = "warming";
-      getToken(appCheck, false).then(
-        (r) => {
-          if (r && r.error) { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", r.error && r.error.message); return; }
-          state.appCheckWarm = "ready"; state.appCheckWarmMs = Math.round(performance.now() - t0);
-        },
-        (e) => { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", e && e.message); }
-      );
+      /* The reCAPTCHA script is a third-party file: if the browser blocks it, or
+       * the SDK hands back nothing, there is no promise to wait on. Say so and
+       * carry on; the page keeps working on this device. */
+      let pending = null;
+      try { pending = appCheck ? getToken(appCheck, false) : null; } catch (e) { pending = null; }
+      if (pending && typeof pending.then === "function") {
+        pending.then(
+          (r) => {
+            if (r && r.error) { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", r.error && r.error.message); return; }
+            state.appCheckWarm = "ready"; state.appCheckWarmMs = Math.round(performance.now() - t0);
+          },
+          (e) => { state.appCheckWarm = "failed"; console.warn("[hybrid] App Check warm-up failed:", e && e.message); }
+        );
+      } else {
+        state.appCheckWarm = "failed";
+        console.warn("[hybrid] App Check is not available (the reCAPTCHA script did not load); cloud calls will be refused and the page stays on-device.");
+      }
     }
     state.appCheck = useDebug
       ? { status: "debug", detail: "App Check debug provider. The debug token must be registered in Firebase console (App Check > Apps > Manage debug tokens)." }
@@ -711,6 +727,228 @@ async function plannerLocalCall(prompt, jsonSchema, opts) {
   return { text: result.response.text(), model: "Gemini Nano" };
 }
 
+/* ------------------------------ Ghost-Math money lens ------------------------------
+ * The rules (src/ghostMath.js) run first, on this device: read the SMS or budget,
+ * work out the real-rupee figures, then build the ONLY text a model may see:
+ * stand-in names and amounts multiplied by this page's secret k. That text goes
+ * through the same disclosure boundary as every other cloud send (allowlist,
+ * approval by a real click, private-name scan, outbound monitor). Whatever
+ * answers - Gemini Nano here or cloud Gemini - gets the scaled text, so a cloud
+ * fallback never sees real rupees or names. k lives in this closure only. */
+const ghostSession = ghostMath.createSession();
+/* The sample has its own secret number: a saved demo recording holds it, and it must
+ * never be the one that hides anyone's real figures. */
+const ghostSampleSession = ghostMath.createSession();
+let ghostPrepared = null;
+
+function ghostSchema() {
+  const money = () => Schema.array({ items: Schema.object({ properties: { category: Schema.string(), amount: Schema.number() } }) });
+  return Schema.object({
+    properties: {
+      income: Schema.number(), spend: Schema.number(), breakdown: money(),
+      rent_emi_share: Schema.number(), savings_rate: Schema.number(),
+      tips: Schema.array({ items: Schema.object({ properties: { text: Schema.string(), amount: Schema.number() } }) }),
+    },
+  });
+}
+
+/** Local only: parse, rule-engine figures, the masked lines and the exact outgoing text. */
+async function ghostPrepare(text) {
+  const parsed = ghostMath.parseInput(text);
+  const summary = ghostMath.summarize(parsed.entries);
+  /* The same figures, minus the fixed-price items that never leave: what the
+   * model's maths is checked against (it never saw the others). */
+  const sentSummary = ghostMath.summarize(ghostMath.splitWithheld(parsed.entries).sent);
+  /* The bundled sample (invented data) is the only input a demo recording may be made from or replayed for. */
+  const isSample = String(text).replace(/\r/g, "").trim() === SAMPLE_SMS.trim();
+  const session = isSample ? ghostSampleSession : ghostSession;
+  const masked = session.mask(parsed.entries);
+  egress.setPrivate("ghost_party", Array.from(new Set(ghostSession.realNames().concat(ghostSampleSession.realNames()))));
+  const disclosure = parsed.entries.length
+    ? await egress.createDisclosure({ purpose: "ghost_math", payload: ghostMath.buildPayload(masked.lines) }) : null;
+  const outgoing = disclosure ? egress.serialize(disclosure) : "";
+  ghostPrepared = { entries: parsed.entries, summary, sentSummary, disclosure, isSample, session };
+  return {
+    count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
+    withheld: masked.withheld.length,
+    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, overLimit: parsed.overLimit, maxEntries: ghostMath.MAX_ENTRIES,
+    rows: masked.rows.map((r) => Object.assign({}, r)),
+    outgoing, outgoingChars: outgoing.length,
+    leak: ghostMath.leakCheck(outgoing, parsed.entries),
+    scannerHits: egress.scanPrivate(outgoing).length,
+    localTips: ghostMath.localTips(summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount })),
+  };
+}
+
+const GHOST_ROUTES = { prefer_on_device: 1, prefer_in_cloud: 1, only_on_device: 1, only_in_cloud: 1 };
+let ghostLastRecording = null;
+/* Figures a restored number may snap to: single payments, and the totals Gemini
+ * actually saw (not the full month: its spend includes fixed-price items Gemini
+ * never saw, and sits within the wobble of the sent spend, so both would "fit"). */
+const ghostExact = (p) => ghostMath.exactFigures(p.entries, p.sentSummary);
+
+/** Demo mode only: replays a recorded real Gemini answer for the bundled sample
+ * when no model can be reached now. Nothing is sent. The recording's own k (the
+ * sample's, stored with it) divides its numbers back; the answer is checked
+ * against the rules like a live one and is always labelled as recorded. */
+async function ghostReplay(rec) {
+  const p = ghostPrepared;
+  if (!p || !p.isSample) throw refused("replay_not_sample", "a recording can only be replayed for the bundled sample.");
+  const v = ghostMath.validateRecording(rec);
+  if (!v.ok) throw refused("replay_invalid", "the recording is not valid (" + v.errors.join(", ") + ").");
+  if (rec.sampleDigest !== await egress.sha256Hex(SAMPLE_SMS.trim())) throw refused("replay_stale", "the recording was made for a different sample.");
+  const s = ghostMath.createSession({ k: rec.k });
+  s.mask(p.entries);
+  const restored = s.restore(rec.response, ghostExact(p));
+  const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
+  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)), p.sentSummary);
+  restored.tips = picked.tips;
+  restored.tipsDropped = picked.dropped;
+  const leak = ghostMath.leakCheck(rec.requestText + "\n" + (rec.requestBody || ""), p.entries);
+  return {
+    ok: true, recorded: true, source: "recorded", model: rec.model, capturedAt: rec.capturedAt, latencyMs: rec.latencyMs || null,
+    restored, agreement: ghostMath.agreement(p.sentSummary, restored.raw),
+    evidence: { recorded: true, body: rec.requestBody || rec.requestText, namesChecked: leak.namesChecked, nameHits: leak.nameHits.length },
+  };
+}
+
+/** One send. The cloud is tried first when the route says so; if that attempt
+ * fails (App Check, quota, timeout, no network) and Nano is ready, the same
+ * prepared text is answered on this device instead and the answer says so.
+ * Nothing else is sent: the cloud body was already the disguised one. */
+async function ghostSend(modeKey) {
+  /* The month this click was about. If the text is read again while the cloud is
+   * trying, the fallback below must not answer (or send) the NEW month instead. */
+  const p = ghostPrepared;
+  try {
+    return await ghostAttempt(modeKey, p);
+  } catch (e) {
+    /* Only a failed cloud attempt is retried, and only when Nano can answer. */
+    if (!e || !e.attemptedRoute || e.attemptedRoute === "only_on_device" || e.code === "nano_unavailable" || state.nano !== "ready") throw e;
+    if (ghostPrepared !== p) throw e;
+    const r = await ghostAttempt("only_on_device", p);
+    r.fallbackFrom = "cloud";
+    return r;
+  }
+}
+
+async function ghostAttempt(modeKey, forPrepared) {
+  const p = forPrepared === undefined ? ghostPrepared : forPrepared;
+  if (!p || !p.disclosure) throw refused("ghost_nothing", "there is nothing prepared to send.");
+  if (!ai) throw new Error("Firebase AI Logic is not initialised.");
+  const picked = GHOST_ROUTES[modeKey] ? modeKey : state.mode;
+  /* With Nano ready the screen promises that nothing leaves, so this send gets no cloud fallback. */
+  const route = picked === "prefer_on_device" && state.nano === "ready" ? "only_on_device" : picked;
+  if (route === "only_on_device" && state.nano !== "ready") {
+    const e = new Error("Gemini Nano is not ready in this browser, so nothing ran. The rules' figures and tips above are still yours.");
+    e.code = "nano_unavailable"; throw e;
+  }
+  /* One approval per send: after an answered send, the same lines get a fresh disclosure. */
+  if (p.disclosure.approvalState === "sent") p.disclosure = await egress.createDisclosure({ purpose: "ghost_math", payload: p.disclosure.payload });
+  const d = p.disclosure;
+  if (!egress.isApproved(d)) await egress.approve(d, "user_click");
+  const v = await egress.verify(d);
+  if (!v.ok) throw refused(v.code, "the disclosure is not valid to send: " + v.reason + ".");
+  const text = egress.serialize(d);
+  const hits = egress.scanPrivate(text);
+  if (hits.length) throw refused("private_value_blocked", "the outgoing text contains a real name.");
+  egress.markSent(d, { route, bytes: text.length });
+  const expected = expectedSource(route);
+  const limitMs = expected === SOURCE.on_device ? LOCAL_TIMEOUT_MS : CLOUD_TIMEOUT_MS;
+  const t0 = performance.now();
+  const attempts = [];
+  const candidates = route === "only_on_device" ? [CLOUD_MODELS[0]] : CLOUD_MODELS;
+  for (let i = 0; i < candidates.length; i++) {
+    const cloudModel = candidates[i];
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timer = null;
+    try {
+      const model = getGenerativeModel(ai, {
+        mode: MODES[route],
+        inCloudParams: { model: cloudModel, generationConfig: { responseMimeType: "application/json", responseSchema: ghostSchema() } },
+        /* Ask for Nano with the same text-only options checkNano() used to call it ready. */
+        onDeviceParams: { createOptions: NANO_OPTS, promptOptions: { responseConstraint: ghostMath.RESPONSE_JSON_SCHEMA } },
+      });
+      const stop = new Promise((_, reject) => { timer = setTimeout(() => {
+        try { if (controller) controller.abort(); } catch (e) { /* ignore */ }
+        reject(new InferenceTimeoutError((expected === SOURCE.on_device ? "Gemini Nano" : "Cloud model " + cloudModel) +
+          " did not answer within " + Math.round(limitMs / 1000) + " s (timeout)."));
+      }, limitMs); });
+      const result = await Promise.race([model.generateContent(text, controller ? { signal: controller.signal } : undefined), stop]);
+      clearTimeout(timer);
+      let json = null;
+      try { json = JSON.parse(result.response.text()); } catch (e) { json = null; }
+      let source = result.response.inferenceSource;
+      const sourceVerified = source === SOURCE.on_device || source === SOURCE.in_cloud;
+      if (!sourceVerified) source = expected;
+      if (source === SOURCE.on_device) state.nanoWarm = true; else state.cloudModel = cloudModel;
+      const latencyMs = Math.round(performance.now() - t0);
+      const obs = egress.observation(d.requestId, { withBodies: true });
+      const bodyLeak = ghostMath.leakCheck((obs.texts || []).join("\n"), p.entries);
+      const restored = p.session.restore(json, ghostExact(p));
+      const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
+      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)), p.sentSummary);
+      restored.tips = picked.tips;
+      restored.tipsDropped = picked.dropped;
+      const isCloud = source === SOURCE.in_cloud;
+      const body = (obs.texts || [])[0] || "";
+      /* A real cloud answer for the bundled sample can be kept as the demo recording. */
+      if (isCloud && json && p.isSample) {
+        ghostLastRecording = { schema: ghostMath.RECORDING_SCHEMA, model: cloudModel, capturedAt: new Date().toISOString(), latencyMs,
+          k: 1 / p.session.unscale(1), sampleDigest: await egress.sha256Hex(SAMPLE_SMS.trim()), requestText: text,
+          requestBody: body.slice(0, 60000), response: json,
+          note: "A real Gemini answer for the bundled sample (invented data), captured in Ghost-Math demo mode. k is stored only because the data is the sample." };
+      }
+      /* Nano can answer after a cloud attempt already carried the text away. */
+      const left = isCloud || obs.bodyObserved;
+      const receipt = telemetry.recordReceipt({
+        route: isCloud ? "cloud-ghost-math" : "on-device-nano", status: json ? "completed" : "failed",
+        model: isCloud ? cloudModel : "Gemini Nano", requestedMode: route, latencyMs, approvalState: "approved",
+        egress: left ? { tier: contracts.DISCLOSURE_TIERS.APPROVED_CLOUD, purpose: "ghost_math", digest: d.contentDigest,
+          bytes: text.length, attemptedChars: obs.attemptedChars, observedChars: obs.observedChars, bodyObserved: obs.bodyObserved,
+          fields: ["instructions", "entries"], privateValueHits: bodyLeak.nameHits.length } : { tier: contracts.DISCLOSURE_TIERS.LOCAL_ONLY },
+        errorCode: json ? null : "bad_json",
+        contributors: { local_deterministic: true, local_ai: !isCloud, cloud_ai: isCloud, human_confirmed: true },
+      });
+      return {
+        /* The SDK itself can fall back to Nano when the cloud is not reached (offline):
+         * then the screen must say the cloud was not reached and Nano answered. */
+        fallbackFrom: !isCloud && (route === "prefer_in_cloud" || route === "only_in_cloud") ? "cloud" : undefined,
+        cloudReached: isCloud || !!obs.bodyObserved,
+        ok: !!json, source, sourceVerified, model: isCloud ? cloudModel : "Gemini Nano", latencyMs, route,
+        restored, agreement: json ? ghostMath.agreement(p.sentSummary, restored.raw) : null,
+        evidence: { bodyObserved: obs.bodyObserved, observedChars: obs.observedChars, bodies: obs.bodies.length,
+          namesChecked: bodyLeak.namesChecked, nameHits: bodyLeak.nameHits.length, body: body.slice(0, 60000) },
+        recordable: !!(isCloud && json && p.isSample),
+        receiptId: receipt.receiptId,
+      };
+    } catch (e) {
+      clearTimeout(timer);
+      const msg = e && e.name === "InferenceTimeoutError" ? e.message : describeError(e);
+      attempts.push(candidates.length > 1 ? cloudModel + ": " + msg : msg);
+      const modelProblem = /model|not found|404|unsupported|not supported|invalid argument|400/i.test(msg) &&
+        !/app.?check|api.?key|permission|quota|network|failed to fetch|timeout/i.test(msg);
+      if (!modelProblem || i === candidates.length - 1) {
+        const err = new Error(attempts.join("\n"));
+        err.code = (e && e.code) || "error";
+        /* Read what actually left before the approval is released. */
+        const obs = egress.observation(d.requestId);
+        const local = expected === SOURCE.on_device && !obs.bodyObserved;
+        err.bodyObserved = !!obs.bodyObserved;
+        err.attemptedRoute = route;
+        err.approvalKept = keepApproval(d, err.code);
+        try { telemetry.recordReceipt({ route: local ? "on-device-nano" : "cloud-ghost-math",
+          status: err.code === "timeout" ? "timed_out" : "failed", model: local ? "Gemini Nano" : cloudModel,
+          requestedMode: route, latencyMs: Math.round(performance.now() - t0), approvalState: "approved", errorCode: String(err.code),
+          egress: local ? { tier: contracts.DISCLOSURE_TIERS.LOCAL_ONLY }
+            : { tier: contracts.DISCLOSURE_TIERS.APPROVED_CLOUD, purpose: "ghost_math", digest: d.contentDigest, bytes: text.length,
+              attemptedChars: obs.attemptedChars, observedChars: obs.observedChars, bodyObserved: obs.bodyObserved } }); } catch (x) { /* best effort */ }
+        throw err;
+      }
+    }
+  }
+}
+
 /* ---------------------------------- header bar ---------------------------------- */
 
 const NANO_LABEL = {
@@ -830,7 +1068,12 @@ function wireBar() {
   window.addEventListener("offline", checkNano);
   window.addEventListener("aion:backend-mode", (e) => renderBackendPill(e.detail));
   if (window.AionBackendMode) renderBackendPill(window.AionBackendMode);
-  else if (window.AionStandalone) window.AionStandalone.detectMode().then(renderBackendPill);
+  else if (window.AionStandalone) {
+    try {
+      const mode = window.AionStandalone.detectMode();
+      if (mode && typeof mode.then === "function") mode.then(renderBackendPill);
+    } catch (e) { /* a detector that cannot run leaves the pill as it is */ }
+  }
 }
 
 /* ------------------------------ border engine ------------------------------ */
@@ -936,6 +1179,21 @@ function boot() {
       validatePlan: contracts.validatePlan, DISCLOSURE_TIERS: contracts.DISCLOSURE_TIERS,
       RECEIPT_SCHEMA_VERSION: contracts.RECEIPT_SCHEMA_VERSION, PLAN_STEP_SCHEMA_VERSION: contracts.PLAN_STEP_SCHEMA_VERSION },
     timeouts: { cloudMs: CLOUD_TIMEOUT_MS, localMs: LOCAL_TIMEOUT_MS },
+    /* Ghost-Math. k is never exposed; a send needs a real click on #ghostSendBtn. */
+    ghost: {
+      prepare: ghostPrepare,
+      replay: ghostReplay,
+      /* The last real cloud answer for the sample, as a recording (null otherwise). */
+      lastRecording: () => (ghostLastRecording ? JSON.parse(JSON.stringify(ghostLastRecording)) : null),
+      /* A real click on Send, or on the demo button (which says it sends the sample's
+       * disguised lines) - the demo click approves a send of the bundled sample only. */
+      sendFromClick: (event, modeKey) => (trustedBorderAction(event, ["ghostSendBtn", "gSendRetry"]) ||
+          (trustedBorderAction(event, ["ghostDemoBtn"]) && ghostPrepared && ghostPrepared.isSample))
+        ? ghostSend(modeKey)
+        : Promise.reject(Object.assign(new Error("Sending needs a direct click on the send button."), { code: "user_gesture_required" })),
+      samples: { sms: SAMPLE_SMS, budget: SAMPLE_BUDGET },
+      rupees: ghostMath.rupees, checkTolerance: ghostMath.CHECK_TOLERANCE, kRange: [ghostMath.K_MIN, ghostMath.K_MAX], wobble: ghostMath.WOBBLE,
+    },
     border: makeBorder(router),
   };
   if (window.__resolveAionHybrid) window.__resolveAionHybrid(window.AionHybrid);

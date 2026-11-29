@@ -70,8 +70,20 @@ ok("source: both failure exits of generate() keep the approval", (hy.match(/err\
 const stage = readFileSync(join(here, "..", "public", "stage.js"), "utf8");
 ok("source: a failed send shows a short plain message, not the raw error", /line\.textContent = failText\(r\)/.test(stage) && !/String\(r\.error\)\.split/.test(stage));
 ok("source: the Get Nano ready button downloads, then loads Nano", /hy\.downloadNano\(\)/.test(stage) && /hy\.local\.warm\(\)/.test(stage));
-const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
-ok("source: index.html has the Get Nano ready button on step 01 and step 03", (html.match(/data-nano-btn=""/g) || []).length === 2);
+const html = readFileSync(join(here, "..", "public", "quote.html"), "utf8");
+ok("source: quote.html (the earlier quote checker) has the Get Nano ready button on step 01 and step 03", (html.match(/data-nano-btn=""/g) || []).length === 2);
+
+/* ---------- the cloud failure path: one sentence, a Retry, no code ---------- */
+const gsrc = readFileSync(join(here, "..", "public", "ghost.js"), "utf8");
+const home = readFileSync(join(here, "..", "public", "index.html"), "utf8");
+ok("source: a failed cloud check reads as one plain sentence, with no code in it",
+  /Cloud check unavailable right now\./.test(gsrc) && /Your data stayed on this device\./.test(gsrc) &&
+  !/sendError[^]*?\+ \(e && e\.code\)/.test(gsrc));
+ok("source: the cloud failure offers a Retry, and Retry is the same send", /\$\("gSendRetry"\)\.addEventListener\("click", send\)/.test(gsrc) && /id="gSendRetry"/.test(home));
+ok("source: a failed send stops the pills claiming on/ready", /nanoLost && s\.nano === "ready" \? "failed just now"/.test(gsrc) && /App Check: refused a cloud call just now/.test(gsrc));
+ok("source: a failed cloud attempt is retried on this device when Nano is ready",
+  /await ghostAttempt\("only_on_device", p\)/.test(hy) && /if \(ghostPrepared !== p\) throw e;/.test(hy) && /r\.fallbackFrom = "cloud"/.test(hy) && /err\.attemptedRoute = route;/.test(hy));
+ok("source: the Retry click is trusted for the send", /\["ghostSendBtn", "gSendRetry"\]/.test(hy));
 
 console.log("SEND TESTS: " + passed + " passed, " + failed + " failed");
 if (failed) process.exitCode = 1;

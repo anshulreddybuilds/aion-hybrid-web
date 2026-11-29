@@ -87,12 +87,9 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-/* This dashboard has no token entry and never will (see the PHONE
-   HANDOFF comment in index.html) - the one real token implementation
-   lives in /mobile. If AION_API_TOKEN is configured, this desktop page
-   cannot authenticate its own /api calls, so a 401 here means "point
-   at /mobile", not "prompt for a token". Reuses the same handoff card
-   index.html already shows narrow/touch devices. */
+/* A 401 means AION_API_TOKEN is configured and this page has not sent
+   it yet. Show the handoff card from dashboard.html, which collects the
+   token and hands it back to __aionStoreToken below. */
 function notifyAuthRequired() {
   try {
     if (typeof window.__aionShowPhoneHandoff === "function") {
@@ -671,7 +668,7 @@ function renderMissions(missions) {
               <span class="row-title">${escapeHtml(m.title)}</span>
               <span class="badge safe">${escapeHtml(m.status)}</span>
             </div>
-            <div class="row-sub">${m.done_count}/${m.task_count} tasks${Number(m.doing_count || 0) > 0 ? ` - ${m.doing_count} doing` : ""} - priority ${m.priority}</div>
+            <div class="row-sub">${m.done_count}/${m.task_count} tasks${Number(m.doing_count || 0) > 0 ? ` - ${m.doing_count} doing` : ""}${m.priority != null && m.priority !== "" ? ` - priority ${escapeHtml(String(m.priority))}` : ""}</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           </div>`;
       })
@@ -2690,3 +2687,12 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
 
+
+// The home greeting follows the clock on this device ("Good evening" at 8 PM,
+// not a fixed "Good morning").
+(function setGreeting() {
+  const el = document.getElementById("homeGreeting");
+  if (!el) return;
+  const h = new Date().getHours();
+  el.textContent = h < 5 ? "Hello," : h < 12 ? "Good morning," : h < 17 ? "Good afternoon," : "Good evening,";
+})();

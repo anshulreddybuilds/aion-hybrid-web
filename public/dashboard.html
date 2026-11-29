@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <title>AION — classic dashboard</title>
+<meta name="author" content="Anshul Reddy"/>
+<!-- Created by Anshul Reddy (idea and project owner) for #BuildHybridAI 2026. Apache-2.0. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2214%22%20fill=%22%230b1117%22/%3E%3Ccircle%20cx=%2232%22%20cy=%2232%22%20r=%2222%22%20fill=%22none%22%20stroke=%22%233fd0e0%22%20stroke-width=%224%22/%3E%3Cpath%20d=%22M20%2044%2032%2018l12%2026M24.5%2036h15%22%20fill=%22none%22%20stroke=%22%23e8f6f8%22%20stroke-width=%224.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <!-- PWA (T-239): installable on a phone home screen -->
@@ -28,9 +30,8 @@
 <body id="hudBody" class="booting" data-view="home">
 
 <!-- PHONE HANDOFF (Day 19; extended to cover the token case below).
-     This page is the desktop Engineering Control Center. It has no token
-     entry and never has: it was built for a browser on the same machine,
-     where 127.0.0.1 needs no token.
+     This page is the desktop Engineering Control Center. It was built
+     for a browser on the same machine, where 127.0.0.1 needs no token.
 
      A phone that opens "/" therefore gets a dead end - the page renders,
      every /api call returns 401, and nothing on screen explains why or
@@ -38,19 +39,14 @@
      request, and it is a real defect even though the mobile surface
      already existed.
 
-     The fix is a POINTER, not a second token implementation. /mobile
-     already prompts for the token, masks it, stores it in localStorage,
-     sends it only as an Authorization header, and offers FORGET TOKEN.
-     Reimplementing that here would put security-critical logic in two
-     places, and two homes for one rule is how they drift apart.
+     The card below says what is wrong and, on a 401, takes the token
+     and hands it to app.js. /mobile and /approve are not linked: hosting
+     redirects both to "/".
 
      SECOND TRIGGER: the same dead end happens on a normal desktop
-     browser once AION_API_TOKEN is configured (e.g. for phone access) -
-     the middleware then requires the token on every /api call,
-     including local ones, and this page has nothing to present. app.js
-     calls window.__aionShowPhoneHandoff() the moment any /api call comes
-     back 401, so the same card and the same pointer to /mobile cover
-     that case too, without this page learning anything about tokens. -->
+     browser once AION_API_TOKEN is configured, so app.js calls
+     window.__aionShowPhoneHandoff() the moment any /api call comes back
+     401 and the same card covers that case too. -->
 <div id="phoneHandoff" hidden>
   <div class="ph-card">
     <div class="ph-title">AION</div>
@@ -73,8 +69,6 @@
       <div class="ph-note" id="phNote"></div>
     </div>
 
-    <a class="ph-go" href="/mobile">OPEN MOBILE CONTROL</a>
-    <a class="ph-alt" href="/approve">approvals only</a>
     <button class="ph-stay" type="button">stay on desktop view</button>
   </div>
 </div>
@@ -244,7 +238,7 @@
 
       <!-- ---------------------------- HOME ---------------------------- -->
       <section class="view is-active" data-view="home">
-        <div class="label">Good morning,</div>
+        <div class="label" id="homeGreeting">Hello,</div>
         <h1 class="wordmark">AION<span class="spark">.</span></h1>
         <div class="rule"></div>
         <p class="credo">Small steps compound<br>extraordinary futures.</p>
@@ -517,7 +511,7 @@
       <section class="view" data-view="settings">
         <div class="view-head">
           <h2>Settings</h2>
-          <p>What this console is running, and the two other surfaces it hands off to.</p>
+          <p>What this console is running, and what this browser stores for it.</p>
         </div>
         <div class="view-grid">
           <section class="card">
@@ -534,19 +528,7 @@
             </div>
           </section>
           <section class="card">
-            <h2>Other surfaces</h2>
-            <div class="row-item">
-              <div>
-                <div class="row-title"><a href="/mobile" style="color:var(--cyan);text-decoration:none">Mobile control</a></div>
-                <div class="row-sub">Phone-sized. Prompts for the token and can forget it.</div>
-              </div>
-            </div>
-            <div class="row-item">
-              <div>
-                <div class="row-title"><a href="/approve" style="color:var(--cyan);text-decoration:none">Approvals only</a></div>
-                <div class="row-sub">The approval queue on its own, for acting away from the desk.</div>
-              </div>
-            </div>
+            <h2>This browser</h2>
             <div class="row-item">
               <div>
                 <div class="row-title">Reset demo data</div>
@@ -747,6 +729,7 @@
 <script src="/standalone.js"></script>
 <script src="/app.js"></script>
 <script src="/case.js"></script>
+<script src="/firebase-config.js"></script>
 <script type="module" src="/hybrid.bundle.js"></script>
 </body>
 </html>

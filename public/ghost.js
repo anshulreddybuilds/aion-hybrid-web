@@ -31,6 +31,7 @@
     (p.ignored || []).forEach(function (r) { why[r] = (why[r] || 0) + 1; });
     Object.keys(why).forEach(function (r) { parts.push(why[r] + " × " + r); });
     if (p.duplicates) parts.push(p.duplicates + " × repeated message (counted once)");
+    if (p.crossDuplicates) parts.push(p.crossDuplicates + " × typed line with the same amount and category as a bank SMS (possible duplicate, counted once from the SMS)");
     var noDir = p.unclearDirection || 0;
     if (p.skipped.length - noDir > 0) parts.push((p.skipped.length - noDir) + " × no amount we could read");
     if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
@@ -117,7 +118,8 @@
     var s = p.summary;
     $("kSpend").textContent = H.ghost.rupees(s.spend);
     $("kSpendS").textContent = (s.income ? "of " + H.ghost.rupees(s.income) + " income" : "no income found") +
-      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds ? " · after " + H.ghost.rupees(s.refunds) + " refunded" : "");
+      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds ? " · after " + H.ghost.rupees(s.refunds) + " refunded" : "") +
+      (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste (not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
     $("kRentL").textContent = "Rent + EMI of " + (s.rentEmiBase === "income" ? "income" : "spending");
     $("kRentS").textContent = H.ghost.rupees(s.rentEmi) + " of " + s.rentEmiBase;
@@ -359,11 +361,11 @@
       who.textContent = (cloud ? "Answered by cloud Gemini (" + r.model + ")" : "Answered by Gemini Nano on this device") +
         (r.fallbackFrom === "cloud" ? " · the cloud couldn't answer, so Nano answered here instead" : "") +
         (r.sourceVerified ? "" : " (reported by route, not by the SDK)") + " · " + (r.latencyMs / 1000).toFixed(1) + " s" +
-        (cloud ? " · disguised text seen leaving: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
+        (cloud ? " · disguised text seen in this page's request to Firebase AI: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
           " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
           : r.evidence.bodyObserved ? " · the disguised text was sent to the cloud first (" + r.evidence.observedChars.toLocaleString("en-IN") +
             " characters), then Nano answered · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
-          : " · nothing was sent");
+          : " · no request to Firebase AI");
     }
     renderBody(r);
     lastRecordable = !!r.recordable;
@@ -433,7 +435,7 @@
     $("gBodySum").textContent = (r.recorded ? "Show the request Gemini received when this was recorded" : "Show the full request Gemini actually received") +
       " (" + raw.length.toLocaleString("en-IN") + " characters: the disguised text plus the answer format)";
     $("gBodyNote").textContent = r.recorded ? "From the recording: the disguised sample, as it was sent then."
-      : "Captured from this page's own network call, exactly as sent. Look for any real name or amount: there are none.";
+      : "Captured from this page's own fetch() call to the Firebase AI endpoint, exactly as sent. The check watches that call only, not other browser traffic (fonts, App Check, page files), which carries none of your entries. Look for any real name or amount: there are none.";
   }
 
   /* --------------------------- demo recording --------------------------- */

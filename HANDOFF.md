@@ -8,6 +8,19 @@
 - **Incident:** job 2's first `headless_smoke` run sent real requests to Google (App Check debug exchange and Vertex, both 403; web API key showed in console URLs). All 4 browser suites now block outside DNS.
 - **Key files:** `src/ghostMath.js`, `src/hybrid.js`, `public/ghost.js`, `public/index.html`, `tests/ghost*.{mjs,py}`, `FRIEND_PC_TEST.md`, `DEVPOST.md`.
 
+## 29 Nov (later): Classic dashboard link fixed and redeployed
+
+- Removed the `/dashboard` redirect from `firebase.json` (commit c6d0cbf). This closes the "dashboard link still redirects home" item below.
+- Before deploy: ghost smoke 115/0, ui_border 97/97, headless 198/198, send 23/0. Codex: no findings.
+- Redeployed the `combined` channel (expires 29 Dec 17:24). Live: home link opens `/dashboard`, page renders, Agents panel opens, fresh load has no console errors (two Nano session warnings on a PC without Nano).
+- Still open: Mobile and Approve links inside the dashboard redirect home (`/mobile`, `/approve` redirects kept). Nothing pushed.
+
+## 29 Nov: `combined` preview, Quote check link fixed and redeployed
+- Cause: with `cleanUrls`, `/quote.html` goes to `/quote`, which `firebase.json` redirected to `/`. That redirect is removed (`bec3c35`, local only, not pushed). This replaces the `/quote` redirect mentioned further down.
+- Suites: ghost smoke 115/0, ui_border 97/97, send 23/0, headless 198/198 (first run hit a 20 s wait timeout, passed on rerun). Codex read-only review: no code problems.
+- Redeployed `combined` only, **expires 29 Dec 17:11**. Live check: Quote check tab opens, one send of the fictional case was answered by cloud Gemini (2.1 s).
+- Open: the Classic dashboard link still redirects home; one 403 in the console on the live quote page (request not identified; the send still worked); quote page header is crushed at 800 px wide; this quote page is not the newer `quote-checker` branch.
+
 ## 29 Nov: `combined` preview, "AI Logic is not initialised" fixed
 - URL: https://aion-hybrid-ai--combined-ae2g581a.web.app, **expires 29 Dec 16:44** (extended on Anshul's yes; judging ends 16 Dec). `DEVPOST.md`'s live-app link now points here; `ghost-math` still expires 13 Dec.
 - Cause: it was deployed before `.env.local` and `public/firebase-config.js` existed (live config was 404). The provider (`ReCaptchaEnterpriseProvider`) and site key in code were already right.

@@ -498,7 +498,13 @@
       box.setAttribute("data-nano", v.tone);
       var s = box.querySelector("[data-nano-state]"), b = box.querySelector("[data-nano-btn]"), sub = box.querySelector("[data-nano-sub]");
       if (s && s.textContent !== v.state) s.textContent = v.state;
-      if (b) { if (b.textContent !== v.btn) b.textContent = v.btn; b.disabled = !v.on || !H(); }
+      if (b) {
+        if (b.textContent !== v.btn) b.textContent = v.btn; b.disabled = !v.on || !H();
+        /* Halogen bar: length follows the real download percentage. */
+        var st = HS(), pm = st.nano === "downloading" && /^(\d+)%$/.exec(st.nanoDetail || "");
+        if (st.nano === "downloading") { b.setAttribute("data-dl", ""); b.style.setProperty("--nano-pct", pm ? pm[1] : 0); }
+        else { b.removeAttribute("data-dl"); b.style.removeProperty("--nano-pct"); }
+      }
       if (sub && sub.textContent !== v.sub) sub.textContent = v.sub;
     });
   }

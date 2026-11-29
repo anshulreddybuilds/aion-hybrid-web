@@ -87,12 +87,9 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-/* This dashboard has no token entry and never will (see the PHONE
-   HANDOFF comment in index.html) - the one real token implementation
-   lives in /mobile. If AION_API_TOKEN is configured, this desktop page
-   cannot authenticate its own /api calls, so a 401 here means "point
-   at /mobile", not "prompt for a token". Reuses the same handoff card
-   index.html already shows narrow/touch devices. */
+/* A 401 means AION_API_TOKEN is configured and this page has not sent
+   it yet. Show the handoff card from dashboard.html, which collects the
+   token and hands it back to __aionStoreToken below. */
 function notifyAuthRequired() {
   try {
     if (typeof window.__aionShowPhoneHandoff === "function") {

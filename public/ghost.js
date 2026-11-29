@@ -45,6 +45,8 @@
     return parts.length ? count + " Left out: " + parts.join(" · ") + "." : count;
   }
 
+  /* A "-" placeholder that a screen reader reads as words. */
+  function notYet(node, words) { clear(node); var d = el("span", "-"); d.setAttribute("aria-hidden", "true"); node.appendChild(d); node.appendChild(el("span", words, "sr")); }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function show(id, on) { $(id).hidden = !on; }
@@ -80,12 +82,15 @@
     }
     var n = $("gNano");
     var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "desktop Chrome only · cloud active", unsupported: "desktop Chrome only · cloud active" }[s.nano] || s.nano;
+    /* On a phone, Nano can't run: say what this phone does instead. */
+    var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    if (phone && s.nano !== "ready") label = "needs desktop Chrome · this phone uses local rules + the disguised cloud";
     n.textContent = "Gemini Nano: " + label;
     n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" || s.nano === "unavailable" || s.nano === "unsupported" ? "warn" : "bad");
     n.title = s.nanoDetail || "";
     /* Gemini Nano can be downloaded from here (Chrome asks for a click to start it). */
     var nb = $("gNanoBtn");
-    nb.hidden = !(s.nano === "downloadable" || s.nano === "downloading");
+    nb.hidden = phone || !(s.nano === "downloadable" || s.nano === "downloading");
     nb.disabled = s.nano === "downloading";
     /* Halogen bar: length follows the real download percentage. */
     var pm = s.nano === "downloading" && /^(\d+)%$/.exec(s.nanoDetail || "");
@@ -132,7 +137,7 @@
     $("kRent").textContent = pct(s.rentEmiShare);
     $("kRentL").textContent = s.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("kRentS").textContent = H.ghost.rupees(s.rentEmi) + " of " + s.rentEmiBase;
-    $("kSave").textContent = s.savingsRate == null ? "-" : pct(s.savingsRate);
+    if (s.savingsRate == null) notYet($("kSave"), "Not calculated: no income found"); else $("kSave").textContent = pct(s.savingsRate);
     $("kSaveS").textContent = s.savingsRate == null ? "Income not detected, so the savings rate can't be calculated" : "kept " + H.ghost.rupees(s.income - s.spend);
     var bars = $("gBars"); clear(bars);
     var max = s.breakdown.length ? s.breakdown[0].amount : 1;
@@ -166,7 +171,7 @@
       if (r.withheld) tr.className = "withheld";
       tr.tabIndex = 0;
       var who = (r.parties || []).slice(0, 3).join(", ") + ((r.parties || []).length > 3 ? " +" + (r.parties.length - 3) : "");
-      var kept = { incoming: "Money in (salary, refunds)", saved: "Savings", unclear: "Unrecognised lines", withheld: "Fixed-price items" };
+      var kept = { incoming: "Money in (salary, refunds)", saved: "Savings", unclear: "Unrecognised lines", withheld: "Fixed-price items", tiny: "Amounts under ₹1" };
       var label = r.withheld ? kept[r.key] : (CAT[r.category] || r.category);
       tr.setAttribute("aria-label", label + ", " + H.ghost.rupees(r.real) + ": " + (r.withheld ? "kept on this device" : "Gemini gets " + r.category + " " + r.sent));
       /* "Money in (salary, refunds)" already says "in"; other credit rows get the marker. */
@@ -394,12 +399,13 @@
     var said = function (v, same, fmt) { return v == null ? "the model gave no figure" : (same ? "the model's own sum agrees: " : "the model's own sum differs: about ") + fmt(v); };
     $("aSpend").textContent = H.ghost.rupees(full.spend);
     $("aSpendS").textContent = "the rules' figure · " + said(x.spend, x.spendExact || (r.agreement && r.agreement.spend), H.ghost.rupees) +
+      " (checked against the " + H.ghost.rupees(rules.spend) + " of spending Gemini was shown" + (rules.spend !== full.spend ? ", without the fixed plans kept on this device)" : ")") +
       (rules.spend !== full.spend ? ". Your verified spending here is " + H.ghost.rupees(full.spend) + "; Gemini was shown " + H.ghost.rupees(rules.spend) +
         ". The other " + H.ghost.rupees(full.spend - rules.spend) + " (fixed-price items and lines the rules could not sort) stayed on this device" : "");
     $("aRentL").textContent = full.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("aRent").textContent = pct(full.rentEmiShare);
     $("aRentS").textContent = "the rules' figure · " + said(x.rentEmiShare, r.agreement && r.agreement.rentEmiShare, pct) + " (share of the spending it was shown)";
-    $("aSave").textContent = full.savingsRate == null ? "-" : pct(full.savingsRate);
+    if (full.savingsRate == null) notYet($("aSave"), "Not calculated: no income found"); else $("aSave").textContent = pct(full.savingsRate);
     $("aSaveS").textContent = full.savingsRate == null ? "Income not detected, so the savings rate can't be calculated" : "the rules' figure · income never leaves this device, so only the rules work this out";
     var tips = $("aTips"); clear(tips);
     x.tips.forEach(function (t) {

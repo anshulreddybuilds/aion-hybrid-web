@@ -59,7 +59,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .pill {
   display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 4px 9px;
   border: 1px solid var(--hair-2); background: rgba(5, 6, 8, .8);
-  font: 400 11.5px/1.35 var(--mono); color: var(--bone-2);
+  font: 400 12px/1.35 var(--mono); color: var(--bone-2);
 }
 .pill::before { content: ""; width: 6px; height: 6px; background: currentColor; flex: none; }
 .pill.ok { color: var(--fit); border-color: rgba(236, 230, 218, .34); }
@@ -67,7 +67,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .pill.bad { color: var(--block); border-color: rgba(255, 92, 77, .45); }
 .nano-btn {
   min-height: 44px; padding: 0 12px; border: 1px solid var(--hair-2); background: transparent;
-  font: 500 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--bone);
+  font: 500 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--bone);
   cursor: pointer;
 }
 .nano-btn:hover { background: rgba(236, 230, 218, .08); }
@@ -93,7 +93,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
   border: 1px solid var(--hair); background: rgba(5, 6, 8, .55);
 }
 .gside { padding: clamp(14px, 2.4vw, 22px) clamp(12px, 2vw, 20px); min-width: 0; }
-.gside .k { margin: 0; font: 500 10px/1.3 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.gside .k { margin: 0; font: 500 12px/1.3 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
 .gside .v { margin: 9px 0 0; font: 400 clamp(13px, 1.4vw, 15px)/1.5 var(--sans); color: var(--bone-2); }
 .gside.dev { background: linear-gradient(90deg, rgba(94, 168, 255, .14), transparent 88%); }
 .gside.dev .k { color: var(--cold); }
@@ -120,7 +120,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .paste-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .mini {
   min-height: 44px; padding: 0 14px; border: 1px solid var(--hair-2); background: transparent;
-  color: var(--bone-2); font: 500 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--bone-2); font: 500 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase;
   cursor: pointer; transition: color .16s var(--ease), background-color .16s var(--ease), border-color .16s var(--ease);
 }
 .mini:hover { color: var(--bone); background: rgba(236, 230, 218, .07); }
@@ -135,9 +135,9 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 /* figures */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 1px; background: var(--hair); border: 1px solid var(--hair); }
 .kpi { padding: 13px 14px; background: var(--ink); min-width: 0; }
-.kpi .l { font: 500 10px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
+.kpi .l { font: 500 12px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
 .kpi .v { margin-top: 7px; font: 400 clamp(19px, 2.4vw, 25px)/1.15 var(--serif); color: var(--bone); font-variant-numeric: tabular-nums; }
-.kpi .s { margin-top: 5px; font: 400 11.5px/1.45 var(--mono); color: var(--mute); }
+.kpi .s { margin-top: 5px; font: 400 12px/1.45 var(--mono); color: var(--mute); }
 
 .gbars .bar {
   position: static; height: auto; padding: 8px 0; display: grid;
@@ -157,7 +157,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .lens-t { width: 100%; display: block; border-collapse: collapse; }
 .lens thead { display: block; }
 .lens thead tr { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); column-gap: 12px; padding-bottom: 9px; }
-.lens thead th { padding: 0; border: 0; text-align: left; font: 500 9.5px/1.35 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.lens thead th { padding: 0; border: 0; text-align: left; font: 500 12px/1.35 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
 .lens thead th.lh-l { color: var(--cold); }
 .lens thead th.lh-r { color: var(--caution); text-align: right; }
 .lens thead th.lh-gap { background: transparent; }
@@ -173,7 +173,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .lens td.gem { grid-row: 1; grid-column: 3; text-align: right; }
 .lens td.gem-amt { grid-row: 2; grid-column: 3; text-align: right; }
 .lens td.you .nm, .lens td.gem .nm { display: block; font: 400 13px/1.35 var(--sans); color: var(--bone); overflow-wrap: anywhere; }
-.lens td.you .ct, .lens td.gem .ct { display: block; margin-top: 3px; font: 400 11px/1.4 var(--mono); color: var(--mute); overflow-wrap: anywhere; }
+.lens td.you .ct, .lens td.gem .ct { display: block; margin-top: 3px; font: 400 12px/1.4 var(--mono); color: var(--mute); overflow-wrap: anywhere; }
 .lens td.amt { margin-top: 5px; font: 400 13px/1.2 var(--mono); color: var(--bone); font-variant-numeric: tabular-nums; }
 .lens td.amt.cr { color: var(--fit); }
 .lens tr:hover td.gap, .lens tr:focus-visible td.gap { background: var(--bone); }
@@ -187,11 +187,24 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 .lens tr.withheld td.gap { background: var(--hair); }
 .lens tr.withheld td.gem .nm, .lens tr.withheld td.gem-amt { color: var(--mute); }
 .lens tr.withheld td.gem .ct { color: var(--hair-2); }
+/* Below 480 px, or with large text (the em query grows with the browser's text size),
+ * the two sides stack: what you see, then what Gemini gets. */
+@media (max-width: 30em) {
+  .lens thead tr { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .lens thead th.lh-gap { display: none; }
+  .lens thead th.lh-r { text-align: left; }
+  .lens tr { grid-template-columns: minmax(0, 1fr); }
+  .lens td.you { grid-row: 1; grid-column: 1; }
+  .lens td.you-amt { grid-row: 2; grid-column: 1; }
+  .lens td.gap { display: none; }
+  .lens td.gem { grid-row: 3; grid-column: 1; text-align: left; margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--caution); }
+  .lens td.gem-amt { grid-row: 4; grid-column: 1; text-align: left; padding-left: 10px; border-left: 2px solid var(--caution); }
+}
 
 /* why the numbers still work */
 .why { margin-top: 18px; padding: 15px 16px; border: 1px solid var(--hair); background: rgba(5, 6, 8, .6); }
 .why .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.why .lbl { font: 500 10px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
+.why .lbl { font: 500 12px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
 .why .pair { display: flex; align-items: baseline; gap: 10px; font: 400 15px/1 var(--mono); }
 .why .pair .you { color: var(--cold); }
 .why .pair .gem { color: var(--caution); }
@@ -206,7 +219,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 details.raw { margin-top: 14px; border: 1px solid var(--hair); }
 details.raw > summary {
   padding: 12px 14px; min-height: 44px; cursor: pointer; list-style: none;
-  font: 500 11px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--bone-2);
+  font: 500 12px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--bone-2);
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 details.raw > summary::-webkit-details-marker { display: none; }
@@ -216,12 +229,12 @@ details.raw > summary:hover { color: var(--bone); }
 details.raw > summary:focus-visible { outline: 2px solid var(--cold); outline-offset: -2px; }
 details.raw .body { padding: 0 14px 14px; }
 details.raw pre { max-height: 320px; overflow: auto; }
-details.raw .note { margin: 0 0 8px; font: 400 11.5px/1.5 var(--sans); color: var(--mute); }
+details.raw .note { margin: 0 0 8px; font: 400 12px/1.5 var(--sans); color: var(--mute); }
 
 /* send */
 .sendbox { display: grid; gap: 10px; border: 1px solid var(--hair); padding: clamp(13px, 2.2vw, 18px); background: rgba(5, 6, 8, .5); }
 .route-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.route-row label { font: 500 10px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
+.route-row label { font: 500 12px/1.3 var(--sans); letter-spacing: .15em; text-transform: uppercase; color: var(--mute); }
 select#gRoute {
   min-height: 44px; padding: 0 12px; border: 1px solid var(--hair-2); background: var(--ink); color: var(--bone);
   font: 400 12.5px/1 var(--sans);
@@ -243,7 +256,7 @@ select#gRoute:focus-visible { outline: 2px solid var(--cold); outline-offset: 2p
 .retry {
   min-height: 40px; padding: 0 14px; margin-top: 4px; cursor: pointer;
   border: 1px solid var(--caution); background: transparent; color: var(--caution);
-  font: 500 11.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase;
+  font: 500 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase;
 }
 .retry:hover { background: rgba(255, 168, 64, .14); color: var(--bone); }
 .retry:focus-visible { outline: 2px solid var(--caution); outline-offset: 2px; }
@@ -254,13 +267,13 @@ select#gRoute:focus-visible { outline: 2px solid var(--cold); outline-offset: 2p
 .answered { display: block; font: 400 12px/1.6 var(--mono); color: var(--bone-2); }
 .answered::before {
   content: "On-device"; display: inline-block; margin-right: 9px; padding: 3px 7px;
-  font: 500 9.5px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase;
+  font: 500 12px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase;
   vertical-align: 1px;
 }
 .answered.device::before { content: "On-device"; background: var(--cold); color: var(--ink); }
 .answered.cloud::before { content: "Cloud"; background: var(--caution); color: var(--ink); }
 .answered.recorded-src::before { content: "Recorded"; background: var(--bone); color: var(--ink); }
-.recorded { margin: 8px 0 0; font: 400 11.5px/1.55 var(--sans); color: var(--mute); }
+.recorded { margin: 8px 0 0; font: 400 12px/1.55 var(--sans); color: var(--mute); }
 .answer .bodypad { padding: 15px; display: grid; gap: 14px; }
 .agree { margin: 0; font: 400 12px/1.55 var(--sans); color: var(--mute); }
 
@@ -276,18 +289,18 @@ select#gRoute:focus-visible { outline: 2px solid var(--cold); outline-offset: 2p
 }
 body.demo-on { padding-bottom: 104px; }
 .cap .c { min-width: 0; }
-.cap .n { font: 400 10.5px/1 var(--mono); color: var(--cold); letter-spacing: .06em; }
+.cap .n { font: 400 12px/1 var(--mono); color: var(--cold); letter-spacing: .06em; }
 .cap .t { margin: 6px 0 0; font: 400 13px/1.55 var(--sans); color: var(--bone-2); }
 .cap .t b { color: var(--bone); font-weight: 500; }
 .cap button {
   flex: none; min-height: 36px; padding: 0 11px; border: 1px solid var(--hair-2); background: transparent;
-  color: var(--bone-2); font: 500 10.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
+  color: var(--bone-2); font: 500 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
 }
 .cap button:hover { color: var(--bone); border-color: var(--bone-2); }
 .cap button:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; }
 
 .gfoot { margin-top: clamp(34px, 6vw, 64px); padding-top: 18px; border-top: 1px solid var(--hair); display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
-.gfoot p { margin: 0; font: 400 11.5px/1.6 var(--sans); color: var(--mute); }
+.gfoot p { margin: 0; font: 400 12px/1.6 var(--sans); color: var(--mute); }
 .gfoot a { color: var(--bone-2); }
 
 .skip { position: absolute; left: -9999px; }
@@ -360,9 +373,9 @@ body.demo-on { padding-bottom: 104px; }
     <div class="hd"><span class="gnum">02</span><h2>What the rules find, here</h2></div>
     <p class="gnote">Calculated by local rules on this device. No AI.</p>
     <div class="kpis">
-      <div class="kpi"><div class="l" id="kSpendL">Spent</div><div class="v" id="kSpend">-</div><div class="s" id="kSpendS"></div></div>
-      <div class="kpi"><div class="l" id="kRentL">Rent + EMI share</div><div class="v" id="kRent">-</div><div class="s" id="kRentS"></div></div>
-      <div class="kpi"><div class="l">Savings rate</div><div class="v" id="kSave">-</div><div class="s" id="kSaveS"></div></div>
+      <div class="kpi"><div class="l" id="kSpendL">Spent</div><div class="v" id="kSpend"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kSpendS"></div></div>
+      <div class="kpi"><div class="l" id="kRentL">Rent + EMI share</div><div class="v" id="kRent"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kRentS"></div></div>
+      <div class="kpi"><div class="l">Savings rate</div><div class="v" id="kSave"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="kSaveS"></div></div>
     </div>
     <div class="gbars" id="gBars" aria-label="Spending by category, on this device"></div>
     <ul class="gtips" id="gLocalTips"></ul>
@@ -423,9 +436,9 @@ body.demo-on { padding-bottom: 104px; }
       <div class="hd"><span class="answered" id="gWho"></span><p class="recorded" id="gRecorded" hidden></p></div>
       <div class="bodypad">
         <div class="kpis">
-          <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend">-</div><div class="s" id="aSpendS"></div></div>
-          <div class="kpi"><div class="l" id="aRentL">Rent + EMI share</div><div class="v" id="aRent">-</div><div class="s" id="aRentS"></div></div>
-          <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave">-</div><div class="s" id="aSaveS"></div></div>
+          <div class="kpi"><div class="l">Spent</div><div class="v" id="aSpend"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aSpendS"></div></div>
+          <div class="kpi"><div class="l" id="aRentL">Rent + EMI share</div><div class="v" id="aRent"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aRentS"></div></div>
+          <div class="kpi"><div class="l">Savings rate</div><div class="v" id="aSave"><span aria-hidden="true">-</span><span class="sr">Not calculated yet</span></div><div class="s" id="aSaveS"></div></div>
         </div>
         <p class="gnote">The tips below are AI suggestions from Gemini. The figures above are the local rules' own.</p>
         <ul class="gtips" id="aTips"></ul>

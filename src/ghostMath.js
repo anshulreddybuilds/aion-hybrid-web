@@ -32,13 +32,13 @@ export const MAX_ENTRIES = 200;
 
 /* ------------------------------ amounts ------------------------------ */
 
-/* Rs 1,02,345.67 | INR 450 | ₹2,340.5 | Rs. 2.4 lakh | Rs 1.2 crore | रु 500 | 650 rupees */
+/* Rs 1,02,345.67 | INR 450 | ₹2,340.5 | Rs. 2.4 lakh | Rs 1.2 crore | रु 500 | రూ 500 | ரூ 500 | ರೂ 500 | 650 rupees */
 /* (?![0-9]) after the number stops it backing off a digit ("Rs500debited" must
  * read 500, not 50); the unit, when there is one, must end its word. */
 const NUMBER = "([0-9][0-9,]*(?:\\.[0-9]{1,2})?)(?![0-9])";
 /* "L" after a number is lakh ("Rs 1.2L"), as Indian budgets write it. */
 const UNIT = "(?:(lakhs?|lacs?|crores?|cr|k|l)(?![a-z]))?";
-const AMOUNT_RE = new RegExp("(?:\\brs\\.?|\\binr|₹|रु\\.?|रुपये)\\s*" + NUMBER + "\\s*" + UNIT +
+const AMOUNT_RE = new RegExp("(?:\\brs\\.?|\\binr|₹|रु\\.?|रुपये|రూ\\.?|ரூ\\.?|ರೂ\\.?)\\s*" + NUMBER + "\\s*" + UNIT +
   "|" + NUMBER + "\\s*(?:rupees|rupaye|rupay|रुपये|रुपए)", "gi");
 const NOT_THE_AMOUNT = /(?:avl\.?|available|avbl|a\/c)\s*(?:bal(?:ance)?|lmt|limit)?\s*(?:is|:)?\s*$|bal(?:ance)?\s*(?:is|:)?\s*$|limit\s*(?:is|:)?\s*$/i;
 
@@ -246,7 +246,7 @@ function parseSmsLine(line) {
 
 /* "Rent: 25,000" | "Home loan EMI - ₹12,450" | "Salary 85000" | "Groceries 6k" |
  * "Rent for flat 4B: 22,000" (the amount is the LAST number on the line). */
-const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k|l)?\b\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
+const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?|రూ\.?|ரூ\.?|ರೂ\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k|l)?\b\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
 /* A typed line with one of these words is money coming in, not a spend. */
 const INCOME_LABEL = /\b(salary|sal|payroll|income|stipend|bonus|freelance|take[- ]?home|in[- ]?hand|earnings|pay|received|reimburse(?:d|ments?)?|refund(?:ed|s)?|reversed|reversal|cash ?back|charge ?back|money back|interest credited)\b|वेतन|सैलरी|तनख्वाह/i;
 /* A typed line that MAY be money coming in ("fuel allowance", "maid wages"):
@@ -291,7 +291,7 @@ function parseBudgetLine(line) {
   if (amount == null || amount <= 0) return null;
   /* A label needs a word in it (not just "Rs" or another number), and no currency
    * sign of its own (that would make the line an SMS, not a budget line). */
-  if (!/[A-Za-zऀ-ॿ]{2}/.test(label.replace(/\b(?:rs|inr)\b/gi, "")) || /₹|\brs\.?\s*\d/i.test(label)) return null;
+  if (!/[A-Za-zऀ-ॿ]{2}/.test(label.replace(/\b(?:rs|inr)\b/gi, "")) || /₹|৳|\brs\.?\s*\d/i.test(label)) return null;
   const direction = INCOME_LABEL.test(label) ? "credit" : "debit";
   const category = categorize(label, direction, "merchant");
   /* A budget label is treated as private too ("Rent to Mr Sharma"): it is
@@ -304,6 +304,21 @@ function parseBudgetLine(line) {
  * requests ...) are `ignored` with the reason, exact repeats are `duplicates`,
  * and lines past MAX_ENTRIES are counted in `overLimit`. */
 export const MAX_RAW_CHARS = 250000;
+/* Many alerts pasted as one long line (no line breaks): a line over 250 characters
+ * is cut before each bank marker (Rs., INR, ₹, "Dear Customer", "Sent Rs"). A piece
+ * with no paid/received word ("Rs 500 on 05-11" after "debited for", or an
+ * "Avl Bal Rs ..." tail) is joined back to the piece before it, so one alert stays whole. */
+const SPLIT_AT = /(?=\bdear customer\b|\bsent rs\b)|(?<!\bsent\s{0,3}|\bdear customer[,:\s]{0,3})(?=(?:\brs\.?|\binr|₹)\s*\d)/i;
+const MOVES_MONEY = /\b(debited|credited|spent|sent|received|paid|refund(?:ed)?|withdrawn|transferred|deposited|reversed)\b/i;
+export function splitLongLine(line) {
+  if (String(line).length <= 250) return [line];
+  const out = [];
+  String(line).split(new RegExp(SPLIT_AT.source, "gi")).forEach((piece) => {
+    if (out.length && !(MOVES_MONEY.test(piece) && /\d/.test(piece))) out[out.length - 1] += piece;
+    else out.push(piece);
+  });
+  return out.map((p) => p.trim()).filter(Boolean);
+}
 export function parseInput(text) {
   let raw = String(text || "").replace(/\r/g, "");
   /* A huge paste is cut BEFORE any parsing, at the last full line inside the
@@ -316,8 +331,9 @@ export function parseInput(text) {
     rawCut = { chars: rest.length, lines: rest.split("\n").filter((l) => l.trim()).length };
     raw = raw.slice(0, cutAt);
   }
-  const chunks = /\n\s*\n/.test(raw) && raw.split(/\n\s*\n/).some((c) => c.indexOf("\n") >= 0 && SMS_HINT.test(c))
+  let chunks = /\n\s*\n/.test(raw) && raw.split(/\n\s*\n/).some((c) => c.indexOf("\n") >= 0 && SMS_HINT.test(c))
     ? raw.split(/\n\s*\n/).map((c) => c.replace(/\n/g, " ")) : raw.split("\n");
+  chunks = chunks.flatMap(splitLongLine);
   const entries = [], skipped = [], ignored = [];
   const seen = new Set();
   let duplicates = 0, overLimit = 0, overLimitTotal = 0, unclearDirection = 0;
@@ -507,7 +523,12 @@ export function splitWithheld(entries) {
   const sent = [], withheld = [], incoming = [], saved = [], unclear = [];
   (entries || []).forEach((e) => (e.direction !== "debit" ? incoming : isKnownPrice(e) ? withheld
     : e.category === "savings" ? saved : e.unclear ? unclear : sent).push(e));
-  return { sent, withheld, incoming, saved, unclear };
+  /* A category whose whole total is under ₹1 (₹0.50) would round to 0 or 1 once
+   * scaled: it is not sent at all, and the page says so. */
+  const byCat = new Map();
+  sent.forEach((e) => byCat.set(e.category, (byCat.get(e.category) || 0) + e.amount));
+  const tiny = sent.filter((e) => byCat.get(e.category) < 1);
+  return { sent: sent.filter((e) => byCat.get(e.category) >= 1), withheld, incoming, saved, unclear, tiny };
 }
 
 function defaultRandom() {
@@ -542,7 +563,7 @@ export function createSession(opts) {
   return {
     /** Category rows for the screen, and the exact lines that may leave the device. */
     mask(entries) {
-      const { sent, withheld, incoming, saved, unclear } = splitWithheld(entries);
+      const { sent, withheld, incoming, saved, unclear, tiny } = splitWithheld(entries);
       names = Array.from(new Set((entries || []).map((e) => e.party).filter(Boolean)));
       const groups = new Map();
       sent.forEach((e) => {
@@ -570,7 +591,8 @@ export function createSession(opts) {
       if (saved.length) keep("saved", "savings", saved, "savings are not spending");
       if (unclear.length) keep("unclear", "unrecognised lines", unclear, "not clearly a spend: it could be income");
       if (withheld.length) keep("withheld", "fixed-price items", withheld, "known prices could reveal the secret number");
-      return { rows, lines, withheld: withheld.concat(incoming, saved, unclear) };
+      if (tiny.length) keep("tiny", "amounts under ₹1", tiny, "a category total under ₹1 is too small to scale, so it isn't sent");
+      return { rows, lines, withheld: withheld.concat(incoming, saved, unclear, tiny) };
     },
     /** Real names (for the private-value scanner, a last line of defence). */
     realNames() { return names.filter(isPrivateName); },

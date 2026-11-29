@@ -737,7 +737,10 @@ async function plannerLocalCall(prompt, jsonSchema, opts) {
  * approval by a real click, private-name scan, outbound monitor). Whatever
  * answers - Gemini Nano here or cloud Gemini - gets the scaled text, so a cloud
  * fallback never sees real rupees or names. k lives in this closure only. */
-const ghostSession = ghostMath.createSession();
+/* A fresh secret k and wobble for every paste you check, so two sends in one
+ * visit can't be compared to learn ratios or trends. Stand-in names seen so far
+ * stay on the private list for the outbound scan. */
+const ghostNames = new Set();
 /* The sample has its own secret number: a saved demo recording holds it, and it must
  * never be the one that hides anyone's real figures. */
 const ghostSampleSession = ghostMath.createSession();
@@ -763,9 +766,10 @@ async function ghostPrepare(text) {
   const sentSummary = ghostMath.summarize(ghostMath.splitWithheld(parsed.entries).sent);
   /* The bundled sample (invented data) is the only input a demo recording may be made from or replayed for. */
   const isSample = String(text).replace(/\r/g, "").trim() === SAMPLE_SMS.trim();
-  const session = isSample ? ghostSampleSession : ghostSession;
+  const session = isSample ? ghostSampleSession : ghostMath.createSession();
   const masked = session.mask(parsed.entries);
-  egress.setPrivate("ghost_party", Array.from(new Set(ghostSession.realNames().concat(ghostSampleSession.realNames()))));
+  session.realNames().concat(ghostSampleSession.realNames()).forEach((n) => ghostNames.add(n));
+  egress.setPrivate("ghost_party", Array.from(ghostNames));
   const disclosure = parsed.entries.length
     ? await egress.createDisclosure({ purpose: "ghost_math", payload: ghostMath.buildPayload(masked.lines) }) : null;
   const outgoing = disclosure ? egress.serialize(disclosure) : "";
@@ -773,7 +777,7 @@ async function ghostPrepare(text) {
   return {
     count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
     withheld: masked.withheld.length,
-    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, crossDuplicates: (parsed.crossDuplicates || []).length, overLimit: parsed.overLimit, overLimitTotal: parsed.overLimitTotal, maxEntries: ghostMath.MAX_ENTRIES,
+    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, crossDuplicates: (parsed.crossDuplicates || []).length, overLimit: parsed.overLimit, overLimitTotal: parsed.overLimitTotal, maxEntries: ghostMath.MAX_ENTRIES, rawCut: parsed.rawCut, maxRawChars: ghostMath.MAX_RAW_CHARS,
     rows: masked.rows.map((r) => Object.assign({}, r)),
     outgoing, outgoingChars: outgoing.length,
     leak: ghostMath.leakCheck(outgoing, parsed.entries),

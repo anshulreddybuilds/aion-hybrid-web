@@ -360,7 +360,7 @@ body.demo-on { padding-bottom: 104px; }
     <div class="hd"><span class="gnum">02</span><h2>What the rules find, here</h2></div>
     <p class="gnote">Calculated by local rules on this device. No AI.</p>
     <div class="kpis">
-      <div class="kpi"><div class="l">Spent</div><div class="v" id="kSpend">-</div><div class="s" id="kSpendS"></div></div>
+      <div class="kpi"><div class="l" id="kSpendL">Spent</div><div class="v" id="kSpend">-</div><div class="s" id="kSpendS"></div></div>
       <div class="kpi"><div class="l" id="kRentL">Rent + EMI share</div><div class="v" id="kRent">-</div><div class="s" id="kRentS"></div></div>
       <div class="kpi"><div class="l">Savings rate</div><div class="v" id="kSave">-</div><div class="s" id="kSaveS"></div></div>
     </div>
@@ -370,7 +370,7 @@ body.demo-on { padding-bottom: 104px; }
 
   <section class="gstep" id="gReceiptStep" hidden>
     <div class="hd"><span class="gnum">03</span><h2>The disguise: your column, and the one Gemini gets</h2></div>
-    <p class="gnote">Left is what this device knows. Right is exactly what leaves it — the same shapes, multiplied by one secret factor picked for this tab.</p>
+    <p class="gnote">Left is what this device knows. Right is exactly what leaves it — the same shapes, multiplied by one secret factor, picked fresh for each paste you check.</p>
     <div class="lens">
       <table class="lens-t">
         <thead><tr><th scope="col" class="lh-l">What you see · on this device</th><th class="lh-gap" aria-hidden="true"></th><th scope="col" class="lh-r">What Gemini gets · in the cloud</th></tr></thead>
@@ -439,7 +439,7 @@ body.demo-on { padding-bottom: 104px; }
     <div class="hd"><span class="gnum">05</span><h2>What this build promises</h2></div>
     <ul class="facts">
       <li>The rules, the scaling and the masking are plain JavaScript on this device; the page never sends the raw text.</li>
-      <li>One secret factor per tab gives every cloud number the same shape, and items with a public price stay here, so a known price is much harder to use against it.</li>
+      <li>One secret factor per check, new each time, gives every cloud number the same shape, so two sends don't share one scale, and items with a public price stay here, so a known price is much harder to use against it.</li>
       <li>App Check gates every cloud call, and a refusal is shown as a plain sentence, never as a raw error code.</li>
       <li>If the cloud is unreachable and Nano is ready, the same question is answered on this device instead.</li>
     </ul>

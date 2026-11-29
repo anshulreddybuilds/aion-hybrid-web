@@ -42,8 +42,13 @@ const AMOUNT_RE = new RegExp("(?:\\brs\\.?|\\binr|₹|रु\\.?|रुपये
   "|" + NUMBER + "\\s*(?:rupees|rupaye|rupay|रुपये|रुपए)", "gi");
 const NOT_THE_AMOUNT = /(?:avl\.?|available|avbl|a\/c)\s*(?:bal(?:ance)?|lmt|limit)?\s*(?:is|:)?\s*$|bal(?:ance)?\s*(?:is|:)?\s*$|limit\s*(?:is|:)?\s*$/i;
 
+/* Commas must sit where a person groups digits: international (100,000) or
+ * Indian (1,00,000). "1,2,3" is not read as 123: the line is listed as not understood. */
+const GROUPED = /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$/;
 export function toNumber(digits, unit) {
-  const n = parseFloat(String(digits).replace(/,/g, ""));
+  const d = String(digits).replace(/,+$/, "");
+  if (!GROUPED.test(d)) return null;
+  const n = parseFloat(d.replace(/,/g, ""));
   if (!isFinite(n)) return null;
   const u = String(unit || "").toLowerCase();
   const v = /^(?:la(?:kh|c)s?|l)$/.test(u) ? n * 100000 : /^(?:crores?|cr)$/.test(u) ? n * 10000000 : u === "k" ? n * 1000 : n;
@@ -298,8 +303,19 @@ function parseBudgetLine(line) {
  * silently: unreadable lines are `skipped`, non-transactions (OTP, failed,
  * requests ...) are `ignored` with the reason, exact repeats are `duplicates`,
  * and lines past MAX_ENTRIES are counted in `overLimit`. */
+export const MAX_RAW_CHARS = 250000;
 export function parseInput(text) {
-  const raw = String(text || "").replace(/\r/g, "");
+  let raw = String(text || "").replace(/\r/g, "");
+  /* A huge paste is cut BEFORE any parsing, at the last full line inside the
+   * limit, and the page says how much was left unread. */
+  let rawCut = null;
+  if (raw.length > MAX_RAW_CHARS) {
+    const end = raw.lastIndexOf("\n", MAX_RAW_CHARS);
+    const cutAt = end > 0 ? end : MAX_RAW_CHARS;
+    const rest = raw.slice(cutAt);
+    rawCut = { chars: rest.length, lines: rest.split("\n").filter((l) => l.trim()).length };
+    raw = raw.slice(0, cutAt);
+  }
   const chunks = /\n\s*\n/.test(raw) && raw.split(/\n\s*\n/).some((c) => c.indexOf("\n") >= 0 && SMS_HINT.test(c))
     ? raw.split(/\n\s*\n/).map((c) => c.replace(/\n/g, " ")) : raw.split("\n");
   const entries = [], skipped = [], ignored = [];
@@ -337,7 +353,7 @@ export function parseInput(text) {
   });
   kept.forEach((e, i) => { e.id = "T" + (i + 1); });
   /* unclearDirection: skipped lines that had a rupee amount but no paid / received word. */
-  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, overLimitTotal: r2(overLimitTotal), unclearDirection };
+  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, rawCut, overLimitTotal: r2(overLimitTotal), unclearDirection };
 }
 
 /* ------------------------------ the rule engine ------------------------------ */
@@ -373,9 +389,10 @@ export function summarize(entries) {
   const housing = (by.rent || 0) + (by.emi || 0);
   /* Net spending: what went out, less what came back (never below zero). The
    * breakdown stays gross, per category, so each bar is what was paid there. */
+  const grossSpend = spend;
   spend = Math.max(0, spend - refunds);
   return {
-    income: r2(income), spend: r2(spend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), cashback: r2(cashback), breakdown,
+    income: r2(income), spend: r2(spend), grossSpend: r2(grossSpend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), cashback: r2(cashback), breakdown,
     rentEmi: r2(housing),
     /* Share of income when income is known, otherwise of spending (and labelled so). */
     rentEmiShare: income > 0 ? housing / income : spend > 0 ? housing / spend : 0,
@@ -506,7 +523,7 @@ function defaultRandom() {
 export function pickK(random) { return K_MIN * Math.pow(K_MAX / K_MIN, random()); }
 
 /**
- * One per page load. k and the wobble per category live only in this closure:
+ * One per paste checked (the bundled sample keeps its own). k and the wobble per category live only in this closure:
  * no getter, never stored, never sent. Tests may pass opts.k / opts.random / opts.wobble.
  */
 export function createSession(opts) {

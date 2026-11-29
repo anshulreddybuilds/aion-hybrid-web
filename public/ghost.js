@@ -37,9 +37,11 @@
     if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
     if (p.overLimit) parts.push(p.overLimit + (p.overLimit === 1 ? " line" : " lines") + " past the " + p.maxEntries + "-line limit, not counted (" +
       H.ghost.rupees(p.overLimitTotal || 0) + " in all; paste fewer lines to include them)");
+    if (p.rawCut) parts.push("the paste was too long, so the last " + p.rawCut.lines + (p.rawCut.lines === 1 ? " line" : " lines") +
+      " (" + Math.round(p.rawCut.chars / 1000) + " KB past the " + Math.round((p.maxRawChars || 250000) / 1000) + " KB limit) were not read at all");
     var dupes = (p.duplicates || 0) + (p.crossDuplicates || 0);
     var count = "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ": " + p.count + " recognised · " + (p.ignored || []).length + " ignored · " +
-      dupes + (dupes === 1 ? " duplicate" : " duplicates") + " · " + p.skipped.length + " unrecognised · " + (p.overLimit || 0) + " over the limit.";
+      dupes + (dupes === 1 ? " duplicate" : " duplicates") + (p.crossDuplicates ? " (" + p.crossDuplicates + " possible)" : "") + " · " + p.skipped.length + " unrecognised · " + (p.overLimit || 0) + " over the limit.";
     return parts.length ? count + " Left out: " + parts.join(" · ") + "." : count;
   }
 
@@ -121,9 +123,11 @@
   function renderLocal(p) {
     var s = p.summary;
     $("kSpend").textContent = H.ghost.rupees(s.spend);
+    $("kSpendL").textContent = s.refunds > 0 ? "Net spending" : "Spent";
     $("kSpendS").textContent = (s.income ? "of " + H.ghost.rupees(s.income) + " income" : "no income found") +
-      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds - (s.cashback || 0) > 0 ? " · after " + H.ghost.rupees(s.refunds - (s.cashback || 0)) + " refunded" : "") +
-      (s.cashback ? " · after " + H.ghost.rupees(s.cashback) + " cashback" : "") +
+      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") +
+      (s.refunds > 0 ? " · gross spending " + H.ghost.rupees(s.grossSpend) + " minus " + H.ghost.rupees(s.refunds) + " refunds and cashback" +
+        (s.cashback ? " (" + H.ghost.rupees(s.cashback) + " cashback)" : "") + ". The bars and the cloud use gross category totals only" : "") +
       (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste (not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
     $("kRentL").textContent = s.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
@@ -210,7 +214,7 @@
     $("gWhyLabel").textContent = "Rent + EMI ÷ spending";
     $("gWhyYou").textContent = pct(you);
     $("gWhyGem").textContent = pct(gem);
-    $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked for this tab, " +
+    $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked fresh for each paste you check, " +
       "between a quarter and four times, never shown or sent), plus a little noise per category. Multiplying everything by one number keeps every " +
       "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here. " +
       "What the cloud can still work out: each category's share of the spending it is shown (like rent's share). What it never gets: real rupee amounts, names, accounts, dates, income or savings. This cuts what leaves; it is not anonymity: someone who already knows one real total (like your exact rent) could estimate the secret number.";

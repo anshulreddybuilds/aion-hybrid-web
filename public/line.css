@@ -1979,3 +1979,5 @@ main.spread .panel + .panel { margin-top: 20px; }
 .byline b { font-weight: 600; color: var(--bone); background: linear-gradient(transparent 62%, rgba(183, 243, 74, .8) 62%); padding: 0 1px; }
 /* the signature wins over the tagline when the top bar runs short */
 @media (max-width: 1599px) { header.bar .tagline { display: none; } }
+/* the tagline, in the Ghost-Math hero */
+.hero-tag { margin: 6px 0 14px; font: italic 400 clamp(20px, 2.2vw, 28px)/1.2 var(--serif); color: var(--bone-2); }

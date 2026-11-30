@@ -269,3 +269,37 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* 30 Nov owner pass: bars and lens rows flow to their place when they scroll
+   into view, and again each time a new result redraws them. Only adds or
+   removes two classes; the numbers and widths stay exactly as rendered. */
+(function () {
+  "use strict";
+  function boot() {
+    var ids = ["gBars", "gReportBars", "qReportBars", "gLens"];
+    var seen = typeof IntersectionObserver === "function";
+    ids.forEach(function (id) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      box.classList.add("flow");
+      var visible = !seen;
+      var play = function () {
+        box.classList.remove("is-in");
+        void box.offsetWidth;
+        if (!visible) return;
+        requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add("is-in"); }); });
+      };
+      if (seen) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) {
+            var was = visible; visible = e.isIntersecting;
+            if (visible && !was) play();
+          });
+        }, { threshold: 0.2 }).observe(box);
+      } else { box.classList.add("is-in"); }
+      new MutationObserver(function () { play(); }).observe(box, { childList: true });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

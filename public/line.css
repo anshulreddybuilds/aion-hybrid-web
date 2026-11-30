@@ -1756,3 +1756,32 @@ details.exact pre, .work pre, .proofdetails pre {
 }
 
 
+
+/* ============================================================================
+   30 Nov owner pass. 1) The disguise lens gets inner margins, so no word
+   touches its glowing edge. 2) Bars and lens rows flow to their place when
+   they scroll into view (vault-fx.js adds .flow / .is-in). Reduced motion:
+   everything is simply there.
+   ========================================================================== */
+.lens { padding: 16px clamp(16px, 2.6vw, 30px) 8px; }
+.lens tbody tr:last-child { border-bottom: 0; }
+@media (max-width: 560px) { .lens { padding: 14px 14px 6px; } }
+
+.flow .fill, .flow .irc-fill {
+  transform-origin: left center; transform: scaleX(0);
+  transition: transform 1.15s cubic-bezier(.2, .8, .2, 1), width .5s var(--ease);
+}
+.flow.is-in .fill, .flow.is-in .irc-fill { transform: scaleX(1); }
+.flow > :nth-child(2) .fill, .flow > :nth-child(2) .irc-fill, .flow > tr:nth-child(2) { transition-delay: .08s; }
+.flow > :nth-child(3) .fill, .flow > :nth-child(3) .irc-fill, .flow > tr:nth-child(3) { transition-delay: .16s; }
+.flow > :nth-child(4) .fill, .flow > :nth-child(4) .irc-fill, .flow > tr:nth-child(4) { transition-delay: .24s; }
+.flow > :nth-child(5) .fill, .flow > tr:nth-child(5) { transition-delay: .32s; }
+.flow > :nth-child(6) .fill, .flow > tr:nth-child(6) { transition-delay: .40s; }
+.flow > :nth-child(7) .fill, .flow > tr:nth-child(7) { transition-delay: .48s; }
+.flow > :nth-child(8) .fill, .flow > tr:nth-child(8) { transition-delay: .56s; }
+.flow > :nth-child(n+9) .fill, .flow > tr:nth-child(n+9) { transition-delay: .64s; }
+tbody.flow > tr { opacity: 0; transform: translateY(10px); transition: opacity .7s var(--ease), transform .7s cubic-bezier(.2, .8, .2, 1); }
+tbody.flow.is-in > tr { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .flow .fill, .flow .irc-fill, tbody.flow > tr { transform: none !important; opacity: 1 !important; transition: none !important; }
+}

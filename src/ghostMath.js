@@ -61,6 +61,8 @@ const CR_IS_CRORE_CONTEXT = /\b(credited|debited|received|paid|spent|deposited|t
  * read as its first part: the line is listed as not understood. */
 const RUNS_ON = /^(?:[eE][+-]?\d|\.\d|(?:\s\d){2,}\b)/;
 /* "Convenience fee Rs.35.40 charged on Rs.1,000 debited": the fee is not the payment. */
+/* "Rs 10 fee charged on Rs 500 debit": an amount named as a fee right after it. */
+const FEE_AFTER = /^\s*(?:as\s+)?(?:an?\s+)?(?:(?:convenience|processing|late|service|annual|joining|platform|handling|transaction|bank)\s+)?(?:fee|fees|charges?|surcharge)\b/i;
 const FEE_BEFORE = /\b(?:fee|fees|charges?|surcharge|gst|tax)\s*(?:of|is|:)?\s*$/i;
 export function findAmount(text) {
   return findAmounts(text).amount;
@@ -81,11 +83,13 @@ export function findAmounts(text) {
     if (unit && /^cr$/i.test(unit) && (/\.\d{2}$|,/.test(m[1]) || !CR_IS_CRORE_CONTEXT.test(text))) unit = undefined;
     const v = m[1] != null ? toNumber(m[1], unit) : toNumber(m[3]);
     if (v != null && v > 0) {
-      if (FEE_BEFORE.test(before) && fee == null) { fee = v; continue; }
+      if ((FEE_BEFORE.test(before) || FEE_AFTER.test(after)) && fee == null) { fee = v; continue; }
       if (fee == null) {
-        /* "Rs.1,000 debited ... plus convenience fee Rs.35.40": note the fee too. */
+        /* "Rs.1,000 debited ... plus convenience fee Rs.35.40" or "... and Rs 10 fee has
+         * been charged": note the fee too. */
         const rest = text.slice(m.index + m[0].length);
-        const f = /\b(?:fee|fees|charges?|surcharge)\b[^0-9₹]{0,20}(?:\brs\.?|\binr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(rest);
+        const f = /\b(?:fee|fees|charges?|surcharge)\b[^0-9₹]{0,20}(?:\brs\.?|\binr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(rest) ||
+          /(?:\brs\.?|\binr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:as\s+)?(?:an?\s+)?(?:[a-z]+\s+)?(?:fee|fees|charges?|surcharge)\b/i.exec(rest);
         if (f) fee = toNumber(f[1]);
       }
       return { amount: v, fee };
@@ -309,7 +313,8 @@ function parseBudgetLine(line) {
   /* The minus must touch the figure or follow ":" / "="; a spaced dash is only a
    * separator ("Groceries - Rs. 5,000"). */
   if (/(?:(?:^|\s)[-−]|[:=]\s*[-−]\s*)(?:(?:rs\.?|inr|₹)\s*)?\d/i.test(line.replace(/^\s*[-*•]\s+/, ""))) return null;
-  const m = line.match(BUDGET_RE);
+  /* A full stop right after the number ends the sentence: "Food: 50." is ₹50, as "Rs.50." is in an SMS. */
+  const m = line.replace(/(\d)\.\s*$/, "$1").match(BUDGET_RE);
   if (!m) return null;
   const label = tidy(m[1] + (m[4] ? " " + m[4] : ""));
   /* "Milk 2L" or "Petrol: 5 l" is litres, not lakh: not guessed at, so it is skipped. */

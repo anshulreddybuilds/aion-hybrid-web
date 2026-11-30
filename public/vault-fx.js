@@ -304,25 +304,40 @@
   else boot();
 })();
 
-/* 30 Nov owner pass: the glass sheen follows the mouse. Writes two CSS
-   variables on the card under the cursor; nothing else. */
+/* 30 Nov owner pass: the glass sheen follows the mouse. It writes two CSS
+   variables (--mx, --my: the pointer inside the hovered card) on the card, or,
+   when the card sits inside a node another script watches, on the nearest
+   ancestor outside that node, so no watched node ever changes. */
 (function () {
   "use strict";
   var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
   if (!fine || !fine.matches || (calm && calm.matches)) return;
-  var card = null, x = 0, y = 0, queued = false;
+  var WATCHED = ["gBars", "gLocal", "gAnswer", "finalCard", "finalV"];
+  function watched(el) {
+    for (var i = 0; i < WATCHED.length; i++) {
+      var w = document.getElementById(WATCHED[i]);
+      if (w && w.contains(el)) return true;
+    }
+    return false;
+  }
+  var card = null, host = null, x = 0, y = 0, queued = false;
   function paint() {
     queued = false;
-    if (!card) return;
+    if (!card || !host) return;
     var r = card.getBoundingClientRect();
-    card.style.setProperty("--mx", (x - r.left) + "px");
-    card.style.setProperty("--my", (y - r.top) + "px");
+    host.style.setProperty("--mx", (x - r.left) + "px");
+    host.style.setProperty("--my", (y - r.top) + "px");
   }
   document.addEventListener("pointermove", function (e) {
     if (e.pointerType && e.pointerType !== "mouse") return;
-    var t = e.target && e.target.closest ? e.target.closest(".inline-report-card, .gstep, .panel") : null;
-    card = t; x = e.clientX; y = e.clientY;
-    if (card && !queued) { queued = true; requestAnimationFrame(paint); }
+    var t = e.target && e.target.closest ? e.target.closest(".gstep, .panel, .inline-report-card") : null;
+    if (!t) return;
+    if (t !== card) {
+      card = t; host = t;
+      while (host && watched(host)) host = host.parentElement;
+    }
+    x = e.clientX; y = e.clientY;
+    if (!queued) { queued = true; requestAnimationFrame(paint); }
   }, { passive: true });
 })();

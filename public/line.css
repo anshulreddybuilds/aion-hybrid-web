@@ -1794,17 +1794,19 @@ tbody.flow.is-in > tr { opacity: 1; transform: none; }
   .gstep, .panel, .inline-report-card { position: relative; }
   .gstep::after, .panel::after, .inline-report-card::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -200px), rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 38%, transparent 62%);
-    opacity: 0; transition: opacity .45s var(--ease);
-    mix-blend-mode: soft-light;
+    background:
+      radial-gradient(260px circle at var(--mx, 50%) var(--my, -400px), var(--edge-soft, rgba(183, 243, 74, .30)), transparent 70%),
+      radial-gradient(120px circle at var(--mx, 50%) var(--my, -400px), rgba(255, 255, 255, .35), transparent 75%);
+    opacity: 0; transition: opacity .35s var(--ease);
   }
   .gstep:hover::after, .panel:hover::after, .inline-report-card:hover::after { opacity: 1; }
-  .gstep, .panel, .inline-report-card { --edge: rgba(183, 243, 74, .55); }
-  [data-panel-accent="cloud"], .gstep[data-panel-accent="cloud"] { --edge: rgba(57, 221, 242, .6); }
-  [data-panel-accent="approval"], .gstep[data-panel-accent="approval"] { --edge: rgba(167, 139, 250, .6); }
+  .gstep, .panel, .inline-report-card { --edge: rgba(150, 214, 40, .9); --edge-soft: rgba(183, 243, 74, .30); }
+  [data-panel-accent="cloud"] { --edge: rgba(20, 196, 222, .9); --edge-soft: rgba(57, 221, 242, .30); }
+  [data-panel-accent="approval"] { --edge: rgba(139, 108, 240, .9); --edge-soft: rgba(167, 139, 250, .30); }
   .gstep:not([data-run="run"]):hover, .panel:not([data-run="run"]):hover, .inline-report-card:hover {
-    border-color: var(--edge);
-    transition: border-color .45s var(--ease);
+    border-color: var(--edge) !important;
+    box-shadow: var(--sh-1), 0 0 0 1px var(--edge), 0 0 34px -10px var(--edge), inset 0 1px 0 rgba(255, 255, 255, .9);
+    transition: border-color .35s var(--ease), box-shadow .35s var(--ease);
   }
   .gstep button:not(:disabled):hover, .panel button:not(:disabled):hover, .inline-report-card button:not(:disabled):hover {
     box-shadow: 0 0 0 1px rgba(255, 255, 255, .55), 0 6px 22px -8px rgba(57, 221, 242, .55);

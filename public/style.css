@@ -1155,3 +1155,78 @@ body.offline-demo .hy-bar { outline:1px dashed rgba(232,181,58,.35); outline-off
 .aion-plan-consent__actions button { min-height: 42px; padding: 0 16px; border: 1px solid #343833; background: transparent; color: inherit; cursor: pointer; }
 .aion-plan-consent__actions button:last-child { background: #343833; color: #fff; }
 .aion-plan-consent button:focus-visible { outline: 3px solid #b47d27; outline-offset: 2px; }
+
+/* ====================================================================
+   PART 2 — AION Ghost-Math V2, shared skin for the controls dashboard.
+
+   This block is scoped to body.v2 on purpose. dashboard.html does not
+   carry that class, so the dashboard renders exactly as it does today
+   while the four V2 colours, the frosted card, the pill bars and the
+   run glow live here, ready for the day the dashboard takes the same
+   skin (add class="v2" to <body>). Nothing else in this file changed.
+   ==================================================================== */
+body.v2 {
+  --lime:#b7f34a;
+  --cyan:#39ddf2;
+  --violet:#a78bfa;
+  --crimson:#ff4d4d;
+
+  --ink:#59636e;
+  --page:#7c8691;
+  --bone:#f4f7f9;
+  --bone-2:rgba(244,247,249,.82);
+  --mute:rgba(244,247,249,.66);
+  --hair:rgba(255,255,255,.16);
+
+  --glass:rgba(17,23,29,.46);
+  --glass-2:rgba(17,23,29,.30);
+  --edge:rgba(255,255,255,.52);
+  --panel:rgba(17,23,29,.46);
+  --panel-soft:rgba(17,23,29,.30);
+  --line:rgba(255,255,255,.16);
+  --line-strong:rgba(255,255,255,.30);
+
+  --green:#b7f34a;
+  --red:#ff4d4d;
+  --violet-rgb:167,139,250;
+
+  --blur:blur(22px) saturate(125%);
+  --sh-1:0 1px 2px rgba(10,14,18,.16), 0 10px 26px -14px rgba(10,14,18,.5);
+  --sh-2:0 22px 70px -22px rgba(8,12,16,.62);
+
+  background:
+    radial-gradient(120% 86% at 8% 2%, #c6cfd6 0%, rgba(198,207,214,0) 58%),
+    radial-gradient(96% 76% at 94% 8%, #d6dee3 0%, rgba(214,222,227,0) 60%),
+    radial-gradient(112% 82% at 14% 100%, #94a1ab 0%, rgba(148,161,171,0) 62%),
+    radial-gradient(126% 96% at 96% 98%, #69737f 0%, rgba(105,115,127,0) 66%),
+    linear-gradient(158deg, #b0bac3 0%, #8f9aa4 40%, #747f8a 72%, #5f6974 100%);
+  background-attachment:fixed;
+  color:var(--bone);
+}
+body.v2 .card, body.v2 .panel, body.v2 .view, body.v2 .sheet, body.v2 .box {
+  background:var(--glass);
+  -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
+  border:1px solid rgba(255,255,255,.22);
+  border-radius:var(--r-card);
+  box-shadow:var(--sh-1), inset 0 1px 0 rgba(255,255,255,.3);
+}
+body.v2 .btn, body.v2 button, body.v2 .pill, body.v2 .tag, body.v2 .chip {
+  border-radius:var(--r-pill);
+  border:1px solid rgba(255,255,255,.3);
+  min-height:44px;
+}
+body.v2 .pill, body.v2 .tag, body.v2 .chip { min-height:0; padding:5px 12px; }
+body.v2 .track { border-radius:var(--r-pill); background:rgba(255,255,255,.12); height:12px; overflow:hidden; }
+body.v2 .fill { border-radius:var(--r-pill); background:linear-gradient(90deg, rgba(183,243,74,.55), var(--lime)); }
+@keyframes v2-breathe-dash {
+  0%,100% { box-shadow:var(--sh-2), 0 0 0 1px rgba(183,243,74,.6), 0 0 40px -10px rgba(183,243,74,.7); }
+  34% { box-shadow:var(--sh-2), 0 0 0 1px rgba(57,221,242,.65), 0 0 40px -10px rgba(57,221,242,.7); }
+  67% { box-shadow:var(--sh-2), 0 0 0 1px rgba(167,139,250,.65), 0 0 40px -10px rgba(167,139,250,.7); }
+}
+body.v2 [data-run="run"] { animation:v2-breathe-dash 2.7s steps(1,end) infinite; }
+body.v2 [data-run="ok"] { box-shadow:var(--sh-2), 0 0 0 1px rgba(183,243,74,.45), 0 0 36px -14px rgba(183,243,74,.7); }
+body.v2 [data-run="wait"] { box-shadow:var(--sh-1), 0 0 0 1px rgba(167,139,250,.4); }
+body.v2 [data-run="err"] { box-shadow:var(--sh-1), 0 0 0 1px rgba(255,77,77,.45), 0 0 34px -14px rgba(255,77,77,.7); }
+@media (prefers-reduced-motion: reduce) {
+  body.v2 [data-run="run"] { animation:none; box-shadow:var(--sh-2), 0 0 0 1px rgba(183,243,74,.45); }
+}

@@ -333,7 +333,7 @@
 <h2 id="workTitle">Show the work</h2>
 <button class="btn ghost small" id="workClose" type="button">Close</button>
 </div>
-<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design. The older full view is still at <a href="./dashboard.html">the AION prototype (experimental)</a>.</p>
+<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design.</p>
 <details open=""><summary>Disclosure (allowlisted fields only)</summary><pre id="wDisclosure"></pre></details>
 <details><summary>Exact outgoing text</summary><pre id="wText"></pre></details>
 <details><summary>Receipts this session</summary><pre id="wReceipts"></pre></details>
@@ -341,6 +341,28 @@
 <details><summary>Local rules: the final decision</summary><pre id="wRules"></pre></details>
 <details><summary>Disclosure meter</summary><pre id="wMeter"></pre></details>
 </dialog>
+  <!-- V2 inline report: appears at the bottom once a check has finished. -->
+  <section class="inline-report-card" id="qReport" data-inline-report="quote" hidden aria-labelledby="qReportTitle">
+    <div class="irc-top">
+      <p class="irc-kicker" id="qReportKicker">Check complete</p>
+      <button class="irc-close" id="qReportClose" type="button" aria-label="Hide this summary">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <h2 class="irc-title" id="qReportTitle">This quote</h2>
+    <p class="irc-big" id="qReportBig">—</p>
+    <p class="irc-unit" id="qReportBigLabel">verdict</p>
+    <div class="irc-stats" id="qReportStats"></div>
+    <div class="irc-bars" id="qReportBars"></div>
+    <h3 class="irc-proof-title">Stayed on device <span>vs</span> sent to Gemini</h3>
+    <div class="irc-proof" id="qReportProof"></div>
+    <button class="irc-share" id="qReportShare" type="button">
+      Share redacted card
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="1" y="6" width="12" height="9" rx="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="9.5" cy="10.5" r="2.6" fill="currentColor"/><path d="M15 7.5h3.5M15 10.5h3.5M15 13.5h3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </button>
+    <p class="irc-note" id="qReportNote"></p>
+  </section>
+
 <div aria-atomic="true" aria-live="polite" class="sr" id="live"></div>
 <script src="./standalone.js"></script>
 <script src="./case.js"></script>
@@ -348,4 +370,5 @@
 <script src="./scene.js"></script>
 <script src="./firebase-config.js"></script>
 <script src="./hybrid.bundle.js" type="module"></script>
+<script src="./vault-fx.js"></script>
 </body></html>

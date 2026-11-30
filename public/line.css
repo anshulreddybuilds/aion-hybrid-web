@@ -11,26 +11,50 @@
    Self-hosted fonts only. */
 
 :root {
-  --ink: #050608;
-  --page: #07080b;
-  --bone: #ece6da;
-  --bone-2: rgba(236, 230, 218, .74);   /* body copy, ~11:1 on ink */
-  --mute: rgba(236, 230, 218, .6);      /* labels, ~7:1 on ink */
-  --hair: rgba(236, 230, 218, .14);
-  --hair-2: rgba(236, 230, 218, .28);
-  --cold: #a9bcff;                      /* held on this device */
-  --signal: #ff6a2b;                    /* crossed to the cloud */
-  --block: #ff5c4d;                     /* blocked or failed */
-  --caution: #f0b45a;                   /* unknown or needs an answer */
-  --fit: #cfe3c4;                       /* fits */
+  /* V2 frosted crystal. Four colours, and they always mean the same thing. */
+  --lime: #b7f34a;      /* success, held on this device */
+  --cyan: #39ddf2;      /* Gemini, the cloud */
+  --violet: #a78bfa;    /* waiting for your approval */
+  --crimson: #ff4d4d;   /* stopped, failed, refused */
+
+  /* Misty silver-slate: a bright haze in the middle, cool slate at the edges.
+     Cards are silver-white glass, so type on them is dark slate, never white:
+     --bone is 11.6:1 on the card, --bone-2 8.9:1, --mute 5.4:1 (WCAG AA). */
+  --ink: #f6f9fb;                       /* lightest base, and type on solid slate */
+  --page: #c6d1da;                      /* mid silver-slate haze */
+  --slate: #93a1ae;
+  --glass: rgba(255, 255, 255, .58);    /* the card itself */
+  --glass-2: rgba(255, 255, 255, .40);  /* quieter fill, still glass */
+  --glass-3: rgba(255, 255, 255, .55);  /* raised tint on top of glass */
+  --edge: rgba(255, 255, 255, .92);     /* the bright 1px edge */
+  --bone: #1e2933;                      /* primary text */
+  --bone-2: #35424f;                    /* body copy */
+  --mute: #4d5b69;                      /* labels */
+  --hair: rgba(30, 41, 51, .14);
+  --hair-2: rgba(30, 41, 51, .26);
+  --cold: var(--lime);                  /* held on this device */
+  --signal: var(--cyan);                /* crossed to the cloud */
+  --block: var(--crimson);              /* blocked or failed */
+  --caution: var(--violet);             /* unknown, or needs your answer */
+  --fit: var(--lime);                   /* fits */
   --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --sans: "Geist", "Noto Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --mono: "DM Mono", "Noto Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* Money text: the bundled faces carry a latin subset only, so the rupee sign
+     has to come from a system face that has U+20B9 (Android ships Noto Sans,
+     Windows and Chrome ship Segoe UI / Roboto). Never the webfont alone. */
+  --money: "Geist", "Noto Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
   --rail: 76px;
   --bar: 64px;
   --rule: 56px;
   --pad: clamp(28px, 4vw, 72px);
   --ease: cubic-bezier(.2, .7, .1, 1);
+  /* Shape, depth, motion. Two radii, two shadows, nothing one-off. */
+  --r-card: 18px;
+  --r-pill: 999px;
+  --sh-1: 0 1px 2px rgba(10, 14, 18, .16), 0 10px 26px -14px rgba(10, 14, 18, .50);
+  --sh-2: 0 22px 70px -22px rgba(8, 12, 16, .62);
+  --glass-blur: blur(22px) saturate(125%);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -676,11 +700,23 @@ body:not([data-motion="full"]) .slip, body:not([data-motion="full"]) .sky img { 
   .pgrid { grid-template-columns: 1fr; }
   .cf-grid { grid-template-columns: 1fr; }
   .cf-side.through { padding-left: 0; border-left: 0; border-top: 1px solid var(--hair); }
+  .psg { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
   .psg .tick { grid-template-columns: 16px 30px minmax(0, 1fr); }
   .psg .tick .chars { grid-column: 3; }
   .where { grid-column: 3; }
+  /* the "Read" control drops onto its own line under the passage text */
+  .psg > details {
+    grid-column: 1; grid-row: 2; justify-self: start;
+    min-width: 0 !important; max-width: 100%;
+  }
+  .psg > details > summary { white-space: normal; }
+  .psg > details[open] { grid-column: 1; grid-row: auto; }
   .routes label span { padding: 11px 12px; font-size: 13px; }
   .gatecard .row .btn:not(.ghost) { flex: 1 1 auto; }
+  /* every action row wraps inside its card instead of pushing past the edge */
+  .row { min-width: 0; row-gap: 10px; }
+  .row > * { min-width: 0; max-width: 100%; }
+  .row .btn { white-space: normal; text-align: center; }
 }
 @media (max-width: 459.98px) {
   :root { --rule: 26px; }
@@ -725,7 +761,7 @@ body[data-live="local"],
 body[data-live="thinking"] { --live: var(--cold); }
 body[data-live="waiting"]  { --live: var(--caution); }
 body[data-live="ready"]    { --live: var(--bone); }
-body[data-live="sending"]  { --live: #ffffff; }
+body[data-live="sending"]  { --live: var(--signal); }   /* crossing: cyan, never red or white */
 body[data-live="blocked"],
 body[data-live="refused"]  { --live: var(--block); }
 body[data-live="crossed"]  { --live: var(--signal); }
@@ -735,13 +771,13 @@ body[data-live="crossed"]  { --live: var(--signal); }
 .tint::before, .tint::after { content: ""; position: absolute; inset: 0; }
 .tint::before {
   background: linear-gradient(90deg, var(--tint) 0, var(--tint) calc(var(--bxp, 50%) - 6%), transparent calc(var(--bxp, 50%) + 2%));
-  mix-blend-mode: color; opacity: .42;
+  mix-blend-mode: color; opacity: .05;
 }
 .tint::after {
   background: linear-gradient(90deg, transparent calc(var(--bxp, 50%) - 7%), var(--tint) var(--bxp, 50%), transparent calc(var(--bxp, 50%) + 7%));
-  mix-blend-mode: screen; opacity: .17;
+  mix-blend-mode: screen; opacity: .05;
 }
-body[data-cloud="down"] .tint::after { opacity: .05; }
+body[data-cloud="down"] .tint::after { opacity: .03; }
 
 /* accents */
 .kicker span { color: var(--tint); }
@@ -895,3 +931,828 @@ body[data-step="quote"] .steps { padding-top: calc(var(--bar) + clamp(34px, 6vh,
 a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, [tabindex="0"]:focus-visible {
   outline: 2px solid var(--bone); outline-offset: 2px;
 }
+
+/* ============================================================================
+   PART 1 — AION Ghost-Math V2: the frosted crystal layer.
+   Misty silver-slate haze behind, one glass card in front, hairline edges that
+   catch the light, pill bars, and a glow that only ever sits on the panel that
+   is actually running. Four colours, no others: lime, cyan, violet, crimson.
+   Nothing above this line was deleted: every original rule still applies, this
+   section only overrides what the V2 look needs.
+   ========================================================================== */
+
+/* ---- the haze ---------------------------------------------------------- */
+body.ln {
+  background:
+    radial-gradient(120% 86% at 8% 2%, #c6cfd6 0%, rgba(198, 207, 214, 0) 58%),
+    radial-gradient(96% 76% at 94% 8%, #d6dee3 0%, rgba(214, 222, 227, 0) 60%),
+    radial-gradient(112% 82% at 14% 100%, #94a1ab 0%, rgba(148, 161, 171, 0) 62%),
+    radial-gradient(126% 96% at 96% 98%, #69737f 0%, rgba(105, 115, 127, 0) 66%),
+    linear-gradient(158deg, #b0bac3 0%, #8f9aa4 40%, #747f8a 72%, #5f6974 100%);
+  background-attachment: fixed;
+}
+/* The night photograph stops being a night: only its soft light survives,
+   blurred into the mist, so the page reads as glass, not landscape. */
+/* V2 is haze and light, not a night landscape: the photograph and its canvas
+   stay in the DOM but stop painting, and the haze below carries the scene. */
+.sky { background: transparent; }
+.sky img, #skyFx { opacity: 0 !important; }
+.veil::after { background: rgba(12, 18, 24, .5); }
+body[data-cloud="down"] .sky::after { opacity: .2; }
+/* Prism shafts: thin bright planes drifting through the haze. Pure CSS. */
+.sky::after {
+  content: "";
+  position: absolute; inset: -14%;
+  background:
+    repeating-linear-gradient(102deg,
+      rgba(255, 255, 255, .22) 0 1.5px,
+      rgba(255, 255, 255, 0) 1.5px 84px,
+      rgba(255, 255, 255, .12) 84px 96px,
+      rgba(255, 255, 255, 0) 96px 210px);
+  filter: blur(1.5px);
+  opacity: .5;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.15) 62%, rgba(0,0,0,.5));
+          mask-image: linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.15) 62%, rgba(0,0,0,.5));
+  pointer-events: none;
+}
+.veil { background: linear-gradient(180deg, rgba(255,255,255,.20) 0, rgba(255,255,255,.02) 20%, rgba(10,14,18,.06) 64%, rgba(10,14,18,.34) 100%); }
+.veil::before { background: radial-gradient(60% 70% at var(--bxp, 75%) 62%, rgba(57,221,242,.20), rgba(57,221,242,0) 70%); }
+.veil::after { background: rgba(10, 14, 18, .42); }
+
+/* ---- the glass card ---------------------------------------------------- */
+.panel, .work, .border, .tabs, .msg, .seg, .field, .cf-grid, .facts,
+.tray, .stamp, .slip, details.exact pre, .proofdetails pre, .ask-panel, #askPanel textarea, textarea {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+          backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-1);
+}
+/* A card catches the light along its top edge, like the reference. */
+.panel, .work, .border {
+  background-image: linear-gradient(180deg, rgba(255,255,255,.16) 0, rgba(255,255,255,.04) 26%, rgba(255,255,255,0) 60%);
+  box-shadow: var(--sh-2), inset 0 1px 0 rgba(255, 255, 255, .34);
+}
+.panel { padding: clamp(18px, 2.6vw, 30px); }
+.border { padding: clamp(20px, 3vw, 34px); }
+.next { border-top: 1px solid var(--hair); }
+.work { border-radius: var(--r-card); }
+.work::backdrop { background: rgba(24, 31, 38, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+/* Inner hairlines stay, they are the instrument lines of the card. */
+.facts, .plist, .seg, .cf-grid, .next, .b-foot, .step-head { border-color: var(--hair); }
+
+/* ---- controls: pill shapes, light edges --------------------------------- */
+.btn {
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, .34);
+  background: var(--glass-2);
+  -webkit-backdrop-filter: var(--glass-blur);
+          backdrop-filter: var(--glass-blur);
+  min-height: 44px;
+  padding: 0 20px;
+  transition: background .18s var(--ease), border-color .18s var(--ease), box-shadow .18s var(--ease), transform .18s var(--ease);
+}
+.btn:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .55); }
+.btn:active { transform: translateY(1px); }
+.btn.primary {
+  background: var(--bone); border-color: var(--bone); color: #1b2229;
+  font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 14px 34px -18px rgba(255,255,255,.9);
+}
+.btn.primary:hover { background: #ffffff; border-color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 18px 44px -18px rgba(255,255,255,1); }
+.btn[disabled], .btn:disabled { opacity: .42; box-shadow: none; transform: none; }
+.btn.device { border-color: rgba(183, 243, 74, .55); box-shadow: 0 0 0 1px rgba(183, 243, 74, .22), 0 10px 30px -18px rgba(183, 243, 74, .8); }
+.tabs { border-radius: var(--r-pill); padding: 4px; }
+.tab { border-radius: var(--r-pill); }
+.tab[aria-current="page"] { background: var(--bone); color: #1b2229; font-weight: 600; }
+.tab:hover { background: rgba(255, 255, 255, .10); }
+.routes input + span { border-radius: var(--r-pill); }
+.routes input:checked + span { background: var(--bone); color: #1b2229; border-color: var(--bone); font-weight: 600; }
+.chip, .badge { border-radius: var(--r-pill); }
+.msg { border-radius: 14px; padding: 12px 14px; }
+input, select, textarea { border-radius: 12px; }
+.switch .track { border-radius: var(--r-pill); background: rgba(255, 255, 255, .10); }
+.switch .knob { border-radius: 50%; background: rgba(255, 255, 255, .8); }
+.switch input:checked + .track { background: rgba(183, 243, 74, .22); border-color: rgba(183, 243, 74, .6); }
+.switch input:checked + .track .knob { background: var(--lime); }
+.gauge { border-radius: var(--r-pill); height: 6px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.gauge-fill { border-radius: var(--r-pill); background: linear-gradient(90deg, rgba(244,247,249,.5), var(--bone)); }
+
+/* ---- the bars: pills with a soft lit fill, exactly the reference shape -- */
+.bar .track, .bars .track, .bar-track {
+  border-radius: var(--r-pill) !important;
+  /* every bar track fills its row; the switch keeps its own 40px track */
+  width: auto !important;
+  min-width: 0;
+  height: 12px !important;
+  background: rgba(30, 41, 51, .12) !important;
+  border: 1px solid rgba(30, 41, 51, .10);
+  box-shadow: inset 0 1px 2px rgba(30, 41, 51, .16);
+  overflow: hidden;
+}
+.bar .fill, .bars .fill, .bar-fill {
+  border-radius: var(--r-pill) !important;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(183, 243, 74, .55), var(--lime)) !important;
+  box-shadow: 0 0 12px rgba(183, 243, 74, .55);
+}
+.bar:nth-child(2) .fill { background: linear-gradient(90deg, rgba(57,221,242,.55), var(--cyan)) !important; box-shadow: 0 0 12px rgba(57,221,242,.5); }
+.bar:nth-child(3) .fill { background: linear-gradient(90deg, rgba(167,139,250,.55), var(--violet)) !important; box-shadow: 0 0 12px rgba(167,139,250,.5); }
+.bar:nth-child(4) .fill { background: linear-gradient(90deg, #9aa9b6, #7c8c9a) !important; box-shadow: none; }
+.bar:nth-child(n+5) .fill { background: linear-gradient(90deg, #a7b5c1, #8b9aa7) !important; box-shadow: none; }
+
+/* ---- glow: only the panel that is running -------------------------------
+   data-run is set by vault-fx.js on the panel holding the live run:
+   run = blinking lime → cyan → violet, ok = settled lime, err = crimson,
+   wait = calm violet. Reduced motion gets the colour, never the blink.      */
+@keyframes v2-breathe {
+  0%, 100% {
+    box-shadow: var(--sh-2), 0 0 0 1px rgba(183, 243, 74, .65), 0 0 42px -8px rgba(183, 243, 74, .75), inset 0 1px 0 rgba(255,255,255,.34);
+    border-color: rgba(183, 243, 74, .55);
+  }
+  34% {
+    box-shadow: var(--sh-2), 0 0 0 1px rgba(57, 221, 242, .7), 0 0 42px -8px rgba(57, 221, 242, .75), inset 0 1px 0 rgba(255,255,255,.34);
+    border-color: rgba(57, 221, 242, .6);
+  }
+  67% {
+    box-shadow: var(--sh-2), 0 0 0 1px rgba(167, 139, 250, .7), 0 0 42px -8px rgba(167, 139, 250, .75), inset 0 1px 0 rgba(255,255,255,.34);
+    border-color: rgba(167, 139, 250, .6);
+  }
+}
+@keyframes v2-lens {
+  0%, 100% { box-shadow: var(--sh-1), 0 0 0 1px rgba(57, 221, 242, .55), 0 0 34px -10px rgba(57, 221, 242, .8); }
+  50% { box-shadow: var(--sh-1), 0 0 0 1px rgba(167, 139, 250, .55), 0 0 40px -8px rgba(167, 139, 250, .7); }
+}
+[data-run="run"] { animation: v2-breathe 2.7s steps(1, end) infinite; }
+[data-run="ok"] {
+  border-color: rgba(183, 243, 74, .5) !important;
+  box-shadow: var(--sh-2), 0 0 0 1px rgba(183, 243, 74, .45), 0 0 40px -12px rgba(183, 243, 74, .7), inset 0 1px 0 rgba(255,255,255,.34);
+}
+[data-run="wait"] {
+  border-color: rgba(167, 139, 250, .45) !important;
+  box-shadow: var(--sh-1), 0 0 0 1px rgba(167, 139, 250, .35), 0 0 30px -14px rgba(167, 139, 250, .6);
+}
+[data-run="err"] {
+  border-color: rgba(255, 77, 77, .55) !important;
+  box-shadow: var(--sh-1), 0 0 0 1px rgba(255, 77, 77, .45), 0 0 34px -12px rgba(255, 77, 77, .7);
+}
+/* The instrument on the quote page carries its own state, so it glows even
+   before the script runs: approved and waiting is calm violet. */
+.border[data-phase="approved"] { border-color: rgba(167, 139, 250, .5); box-shadow: var(--sh-2), 0 0 30px -14px rgba(167, 139, 250, .7), inset 0 1px 0 rgba(255,255,255,.34); }
+.border[data-cloud="down"] { border-color: rgba(255, 77, 77, .5); }
+@media (prefers-reduced-motion: reduce) {
+  [data-run="run"] {
+    animation: none;
+    border-color: rgba(183, 243, 74, .55) !important;
+    box-shadow: var(--sh-2), 0 0 0 1px rgba(183, 243, 74, .45), 0 0 30px -14px rgba(183, 243, 74, .55);
+  }
+  .sky::after { opacity: .32; }
+}
+
+/* ---- type on glass ----------------------------------------------------- */
+.wordmark, .num, .k, .cf-n, .seg-t { text-shadow: 0 1px 20px rgba(10, 14, 18, .35); }
+.b-case { text-shadow: none; }
+.kicker::after { background: rgba(255, 255, 255, .35); }
+.lamp { border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+[data-tone="green"] > .lamp { color: var(--lime); }
+[data-tone="amber"] > .lamp { color: var(--violet); }
+[data-tone="red"] > .lamp { color: var(--crimson); }
+[data-tone="grey"] > .lamp { color: rgba(244, 247, 249, .45); }
+:focus-visible { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 3px; box-shadow: 0 0 0 4px rgba(57, 221, 242, .35); }
+
+/* ============================================================================
+   PART 1 (cont.) — the inline report card.
+   One small card at the bottom of index.html and quote.html, after a run:
+   totals, category bars, and the proof of what stayed on this device.
+   Shape follows ref-1, the corner light bleed follows ref-2.
+   ========================================================================== */
+.inline-report-card {
+  position: relative; overflow: hidden;
+  max-width: 720px; margin: clamp(22px, 4vw, 40px) auto clamp(28px, 5vw, 56px);
+  padding: clamp(22px, 3.2vw, 34px);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  /* Misty silver-slate, like the glass in the reference: the page tint washes
+     behind the card, never the card itself, so it can't turn olive. */
+  background: linear-gradient(180deg, rgba(66, 77, 88, .84), rgba(26, 33, 40, .92));
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-2), inset 0 1px 0 rgba(255, 255, 255, .34);
+  color: var(--bone);
+  animation: irc-in .34s var(--ease) both;
+}
+@keyframes irc-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* the four lights bleeding in from the corners, one colour each, nothing else */
+.inline-report-card::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(58% 46% at 0% 0%, rgba(183, 243, 74, .22), rgba(183,243,74,0) 70%),
+    radial-gradient(58% 46% at 100% 0%, rgba(57, 221, 242, .22), rgba(57,221,242,0) 70%),
+    radial-gradient(60% 50% at 0% 100%, rgba(167, 139, 250, .2), rgba(167,139,250,0) 72%),
+    radial-gradient(60% 50% at 100% 100%, rgba(255, 77, 77, .16), rgba(255,77,77,0) 72%);
+  opacity: .9;
+}
+.inline-report-card > * { position: relative; }
+.inline-report-card[hidden] { display: none; }
+.irc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.irc-kicker {
+  margin: 0; font: 400 11px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase;
+  color: var(--bone-2);
+}
+.irc-close {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--bone-2); cursor: pointer;
+}
+.irc-close:hover { background: rgba(255, 255, 255, .12); color: var(--bone); }
+.irc-title {
+  margin: 18px 0 4px; font: 700 clamp(20px, 2.6vw, 24px)/1.25 var(--sans);
+  letter-spacing: -.01em; color: var(--bone);
+}
+.irc-big {
+  margin: 10px 0 0; font-family: var(--money);
+  font-weight: 300; font-size: clamp(44px, 8.4vw, 66px); line-height: 1;
+  letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: #fff;
+}
+.irc-unit {
+  margin: 14px 0 0; max-width: 62ch;
+  font: 400 12px/1.5 var(--sans); letter-spacing: .03em;
+  color: var(--bone-2);
+}
+.irc-stats {
+  display: grid; grid-template-columns: 1fr 1fr; margin: 18px 0 0;
+  border-top: 1px solid rgba(255,255,255,.2); border-bottom: 1px solid rgba(255,255,255,.2);
+}
+.irc-stat { padding: 14px 16px; }
+.irc-stat + .irc-stat { border-left: 1px solid rgba(255,255,255,.2); }
+.irc-stat dt, .irc-stat .irc-stat-l {
+  margin: 0; font: 400 11px/1.3 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--mute);
+}
+.irc-stat dd, .irc-stat .irc-stat-v {
+  margin: 6px 0 0; font-family: var(--money);
+  font-weight: 500; font-size: clamp(16px, 2.4vw, 20px); line-height: 1.1;
+  font-variant-numeric: tabular-nums; color: var(--bone);
+}
+.irc-bars { display: grid; gap: 14px; margin: 20px 0 0; }
+.irc-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; }
+.irc-bar-l { font: 400 12px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--bone-2); }
+.irc-bar-v { font: 400 12px/1.3 var(--money); color: var(--bone); font-variant-numeric: tabular-nums; }
+.irc-rail {
+  display: block; grid-column: 1 / -1; height: 11px; border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.3); overflow: hidden;
+}
+.irc-fill { display: block; height: 100%; border-radius: var(--r-pill); min-width: 6px; transition: width .5s var(--ease); }
+.irc-bar:nth-child(1) .irc-fill { background: linear-gradient(90deg, rgba(183,243,74,.5), var(--lime)); box-shadow: 0 0 12px rgba(183,243,74,.6); }
+.irc-bar:nth-child(2) .irc-fill { background: linear-gradient(90deg, rgba(57,221,242,.5), var(--cyan)); box-shadow: 0 0 12px rgba(57,221,242,.55); }
+.irc-bar:nth-child(3) .irc-fill { background: linear-gradient(90deg, rgba(167,139,250,.5), var(--violet)); box-shadow: 0 0 12px rgba(167,139,250,.55); }
+.irc-bar:nth-child(n+4) .irc-fill { background: linear-gradient(90deg, rgba(244,247,249,.34), rgba(244,247,249,.74)); box-shadow: 0 0 10px rgba(244,247,249,.22); }
+.irc-proof-title {
+  margin: 22px 0 12px; font: 400 11px/1 var(--sans); letter-spacing: .2em;
+  text-transform: uppercase; color: var(--bone-2);
+}
+.irc-proof-title span { color: var(--mute); }
+.irc-proof { display: flex; flex-wrap: wrap; gap: 10px; }
+.irc-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px;
+  border-radius: var(--r-pill); border: 1px solid rgba(255,255,255,.24);
+  background: rgba(255,255,255,.06);
+  font: 400 12px/1 var(--sans); letter-spacing: .06em; color: var(--bone-2);
+  font-variant-numeric: tabular-nums;
+}
+.irc-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.irc-chip.stayed { color: var(--lime); border-color: rgba(183,243,74,.4); background: rgba(183,243,74,.08); }
+.irc-chip.sent { color: var(--cyan); border-color: rgba(57,221,242,.4); background: rgba(57,221,242,.08); }
+.irc-chip.stopped { color: var(--crimson); border-color: rgba(255,77,77,.4); background: rgba(255,77,77,.08); }
+.irc-share {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 50px; margin-top: 22px; cursor: pointer;
+  border-radius: var(--r-pill); border: 1px solid rgba(255,255,255,.34);
+  background: rgba(255,255,255,.05); color: var(--bone);
+  font: 400 12px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase;
+  transition: background .18s var(--ease), border-color .18s var(--ease);
+}
+.irc-share:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.6); }
+.irc-share:active { transform: translateY(1px); }
+.irc-note { margin: 12px 0 0; min-height: 16px; font: 400 12px/1.4 var(--sans); color: var(--mute); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .inline-report-card { animation: none; }
+  .irc-fill { transition: none; }
+}
+
+/* ============================================================================
+   QA pass. Two rules the V2 layer had broken.
+   1. The instrument must clear the frozen bar at every width. The V2 card
+      padding above is a shorthand and wiped the top clearance, so at 390px
+      the quote header card sat under the bar.
+   2. The colour law: four colours only. The V1 story tints (moonlight blue,
+      sea glass, cream, amber, salmon) are remapped onto the four, and the
+      nano download bar loses its amber glow: only the running panel glows.
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .border { padding-top: calc(var(--bar) + clamp(20px, 3vw, 34px)); }
+}
+@media (max-width: 1023.98px) {
+  .border { padding-top: 196px; }
+}
+
+body, body[data-step="quote"] { --tint: var(--lime); }
+body[data-step="share"] { --tint: var(--violet); }
+body[data-step="send"] { --tint: var(--cyan); }
+body[data-step="verdict"] { --tint: var(--lime); }
+body[data-step="verdict"][data-verdict="not_suitable"] { --tint: var(--crimson); }
+body[data-step="verdict"][data-verdict="needs_answers"] { --tint: var(--violet); }
+body[data-step="proof"] { --tint: var(--lime); }
+
+.veil::before {
+  background: radial-gradient(60% 70% at var(--bxp, 75%) 62%, rgba(57, 221, 242, .16), rgba(57, 221, 242, 0) 70%);
+}
+.border[data-phase="sent"] .gatemark {
+  box-shadow: 0 0 0 4px rgba(57, 221, 242, .16), 0 0 22px rgba(57, 221, 242, .45);
+}
+.slip[data-pos="crossed"] { border-bottom-color: rgba(57, 221, 242, .42); }
+.slip[data-pos="crossed"] .s-id, .slip[data-pos="crossed"] .s-c { color: rgba(57, 221, 242, .8); }
+
+.nano-btn[data-dl]::after, .nano-ready [data-nano-btn][data-dl]::after {
+  background: linear-gradient(90deg, rgba(183, 243, 74, .55), var(--lime));
+  box-shadow: 0 0 6px 1px rgba(183, 243, 74, .5), 0 0 16px 4px rgba(183, 243, 74, .22);
+}
+.nano-btn[data-dl]::before, .nano-ready [data-nano-btn][data-dl]::before {
+  background: linear-gradient(0deg, rgba(183, 243, 74, .22), transparent 70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nano-btn[data-dl]::after, .nano-ready [data-nano-btn][data-dl]::after { animation: none; }
+}
+/* On narrow screens the step rail is fixed to the bottom of the viewport, so the
+   end-of-run card needs clearance or its share button sits underneath it. */
+@media (max-width: 1023.98px) {
+  .inline-report-card { margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ============================================================================
+   V2 LIGHT GLASS — the ref-2 pass.
+   The page is a misty silver-slate haze with clear glass crystals floating in
+   it; every card is silver-white frosted glass with a bright 1px edge, a lit
+   top edge and soft coloured light in its corners. Only the four colours.
+   Type on the glass is dark slate, so every pair below clears WCAG AA.
+   This block is the whole look: it overrides the dark V1/V2 fills above.
+   ========================================================================== */
+
+/* ---- tokens that moved -------------------------------------------------- */
+:root {
+  /* Shadows are neutral slate on a light page, never black. */
+  --sh-1: 0 1px 2px rgba(30, 41, 51, .06), 0 12px 30px -16px rgba(30, 41, 51, .34);
+  --sh-2: 0 28px 70px -26px rgba(30, 41, 51, .46);
+  --glass-blur: blur(28px) saturate(155%);
+  --lift: inset 0 1px 0 rgba(255, 255, 255, .95);
+}
+
+/* ---- the page: bright haze in the middle, cool slate at the edges -------- */
+body.ln {
+  background:
+    radial-gradient(125% 90% at 50% 6%, #f2f6f9 0%, #dee7ed 34%, #c6d2dc 68%, #b4c2ce 100%);
+  color: var(--bone);
+}
+::selection { background: var(--bone); color: var(--ink); }
+
+/* ---- the floating glass crystals, drawn in CSS (no extra file) ---------- */
+/* Slices of clear glass drifting at three depths. One fixed layer above the
+   page gradient and behind every card, on both pages, so the frosted blur has
+   something real to pick up. */
+body.ln::before {
+  content: "";
+  position: fixed; inset: 0; z-index: -1;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='.74'/%3E%3Cstop offset='.38' stop-color='%23dbe8f4' stop-opacity='.34'/%3E%3Cstop offset='.72' stop-color='%23ffffff' stop-opacity='.18'/%3E%3Cstop offset='1' stop-color='%23c3d7e6' stop-opacity='.46'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='.46'/%3E%3Cstop offset='.55' stop-color='%23aec6d8' stop-opacity='.34'/%3E%3Cstop offset='1' stop-color='%23e8f1f8' stop-opacity='.24'/%3E%3C/linearGradient%3E%3ClinearGradient id='t' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='.58'/%3E%3Cstop offset='1' stop-color='%23ffffff' stop-opacity='.96'/%3E%3C/linearGradient%3E%3Cfilter id='bl' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3C/defs%3E%3Cg stroke='%23ffffff' stroke-opacity='.58' stroke-width='1.4'%3E%3Cpolygon points='268,64 274,86 312,354 306,332' fill='url(%23s)'/%3E%3Cpolygon points='206,86 268,64 306,332 244,356' fill='url(%23f)'/%3E%3Cpolygon points='206,86 268,64 274,86 212,108' fill='url(%23t)'/%3E%3Cpolygon points='228,110 250,102 280,318 258,326' fill='%23ffffff' fill-opacity='.20' stroke='none'/%3E%3Cpolygon points='1204,120 1212,148 1276,498 1268,470' fill='url(%23s)'/%3E%3Cpolygon points='1126,150 1204,120 1268,470 1190,502' fill='url(%23f)'/%3E%3Cpolygon points='1126,150 1204,120 1212,148 1134,178' fill='url(%23t)'/%3E%3Cpolygon points='1152,180 1186,168 1240,450 1206,462' fill='%23ffffff' fill-opacity='.20' stroke='none'/%3E%3Cpolygon points='128,352 136,382 184,730 176,700' fill='url(%23s)'/%3E%3Cpolygon points='36,392 128,352 176,700 84,742' fill='url(%23f)'/%3E%3Cpolygon points='36,392 128,352 136,382 44,422' fill='url(%23t)'/%3E%3Cpolygon points='62,424 100,408 146,682 108,698' fill='%23ffffff' fill-opacity='.18' stroke='none'/%3E%3Cpolygon points='1372,520 1378,544 1446,870 1440,846' fill='url(%23s)'/%3E%3Cpolygon points='1298,548 1372,520 1440,846 1366,874' fill='url(%23f)'/%3E%3Cpolygon points='1298,548 1372,520 1378,544 1304,572' fill='url(%23t)'/%3E%3C/g%3E%3Cg filter='url(%23bl)' opacity='.82' stroke='%23ffffff' stroke-opacity='.40' stroke-width='1.2'%3E%3Cpolygon points='700,690 707,714 743,924 736,900' fill='url(%23s)'/%3E%3Cpolygon points='604,720 700,690 736,900 640,900' fill='url(%23f)'/%3E%3Cpolygon points='604,720 700,690 707,714 611,744' fill='url(%23t)'/%3E%3Cpolygon points='1040,176 1045,194 1065,410 1060,392' fill='url(%23s)'/%3E%3Cpolygon points='980,196 1040,176 1060,392 1000,412' fill='url(%23f)'/%3E%3Cpolygon points='980,196 1040,176 1045,194 985,214' fill='url(%23t)'/%3E%3Cpolygon points='452,548 455,560 469,702 466,690' fill='url(%23s)'/%3E%3Cpolygon points='420,560 452,548 466,690 434,702' fill='url(%23f)'/%3E%3Cpolygon points='420,560 452,548 455,560 423,572' fill='url(%23t)'/%3E%3Cpolygon points='986,282 991,303 1009,491 1004,470' fill='url(%23s)'/%3E%3Cpolygon points='930,300 986,282 1004,470 948,488' fill='url(%23f)'/%3E%3Cpolygon points='930,300 986,282 991,303 935,321' fill='url(%23t)'/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat,
+    repeating-linear-gradient(101deg,
+      rgba(255, 255, 255, .30) 0 2px,
+      rgba(255, 255, 255, 0) 2px 96px,
+      rgba(255, 255, 255, .16) 96px 104px,
+      rgba(255, 255, 255, 0) 104px 236px);
+  opacity: .9;
+  pointer-events: none;
+  filter: saturate(.7);
+}
+/* the photograph is a night landscape; the crystals above replace it */
+.sky img, #skyFx { opacity: 0 !important; }
+.sky::after { opacity: .40; }
+/* a thin white mist, never a dark veil */
+.veil { background: linear-gradient(180deg, rgba(255,255,255,.42) 0, rgba(255,255,255,.16) 22%, rgba(255,255,255,.04) 58%, rgba(214,224,232,.34) 100%); }
+.veil::after { background: rgba(226, 234, 240, .42); }
+.veil::before { background: radial-gradient(58% 66% at var(--bxp, 75%) 62%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); }
+
+/* the step colour washes the page, it must not turn it olive on the light haze */
+.tint::before { mix-blend-mode: soft-light; opacity: .16; }
+.tint::after { mix-blend-mode: soft-light; opacity: .45; }
+
+/* ---- the top bar: frosted silver glass, lit along its bottom edge ------- */
+.bar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .58), rgba(246, 250, 252, .34));
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+          backdrop-filter: blur(30px) saturate(170%);
+  border-bottom: 1px solid rgba(255, 255, 255, .98);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 0 rgba(30, 41, 51, .12), 0 16px 36px -26px rgba(30, 41, 51, .55);
+}
+.status { text-shadow: none; }
+/* the desktop bar used to paint a near-black slab across its left half */
+.bar::before {
+  width: auto; right: 0;
+  /* only a sheen: the bar itself is the glass, so the mist shows through */
+  background: linear-gradient(180deg, rgba(255, 255, 255, .38) 0%, rgba(255, 255, 255, .12) 62%, rgba(255, 255, 255, 0) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, .98);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+          backdrop-filter: blur(30px) saturate(170%);
+}
+
+/* ---- cards: silver-white frost, bright edge, lit top edge, corner light -- */
+.panel, .work, .border, .tabs, .msg, .seg, .field, .cf-grid, .facts,
+.tray, .stamp, .slip, details.exact pre, .proofdetails pre, .ask-panel, #askPanel textarea, textarea {
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  box-shadow: var(--sh-1), var(--lift);
+  color: var(--bone);
+}
+/* Main cards: soft coloured light bleeding in from three corners, scratched
+   through like etched glass. Lime top-left, Cyan top-right, Violet bottom-left.
+   Crimson is never here: it is for an error panel only. */
+.panel, .work, .border, .inline-report-card {
+  border: 1px solid rgba(255, 255, 255, .98);
+  background-image:
+    radial-gradient(62% 48% at 0% 0%, rgba(183, 243, 74, .40), rgba(183, 243, 74, 0) 68%),
+    radial-gradient(62% 48% at 100% 0%, rgba(57, 221, 242, .36), rgba(57, 221, 242, 0) 68%),
+    radial-gradient(64% 52% at 0% 100%, rgba(167, 139, 250, .32), rgba(167, 139, 250, 0) 70%),
+    repeating-linear-gradient(118deg,
+      rgba(255, 255, 255, .40) 0 1px,
+      rgba(255, 255, 255, 0) 1px 7px),
+    linear-gradient(180deg, rgba(255, 255, 255, .62) 0, rgba(255, 255, 255, .20) 22%, rgba(255, 255, 255, 0) 56%);
+  background-repeat: no-repeat;
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+          backdrop-filter: blur(26px) saturate(150%);
+  box-shadow:
+    var(--sh-2), var(--lift),
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+.border { border-radius: 22px; }
+.work::backdrop { background: rgba(198, 209, 218, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* the light surface inside a card */
+.kpi, .facts li { background: rgba(255, 255, 255, .52); }
+.kpis, .facts { background: var(--hair); border-color: var(--hair); }
+
+/* ---- controls ----------------------------------------------------------- */
+.btn {
+  border: 1px solid rgba(255, 255, 255, .98);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .34));
+  color: var(--bone);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 1px 2px rgba(30, 41, 51, .10);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+          backdrop-filter: blur(14px) saturate(150%);
+  transition: background .25s, border-color .25s, box-shadow .25s, transform .25s;
+}
+.btn:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .88), rgba(255, 255, 255, .60)); border-color: #fff; box-shadow: inset 0 1px 0 #fff, 0 6px 18px -10px rgba(30, 41, 51, .45); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .55; box-shadow: none; cursor: not-allowed; }
+/* every select reads as a frosted pill with a drawn chevron (no image file) */
+select {
+  -webkit-appearance: none;
+          appearance: none;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, .98);
+  background-color: rgba(255, 255, 255, .58);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%231e2933' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .18));
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 14px center, 0 0;
+  background-size: 12px 8px, 100% 100%;
+  color: var(--bone);
+  padding: 10px 38px 10px 16px;
+  min-height: 44px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 1px 2px rgba(30, 41, 51, .08);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+          backdrop-filter: blur(14px) saturate(150%);
+}
+select:hover { background-color: rgba(255, 255, 255, .74); }
+select:disabled { opacity: .55; cursor: not-allowed; }
+.btn.primary, .tab[aria-current="page"], .routes input:checked + span {
+  background: var(--bone); border-color: var(--bone); color: var(--ink);
+}
+.btn.primary { box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 16px 34px -20px rgba(30,41,51,.75); }
+.btn.primary:hover { background: #10181f; border-color: #10181f; box-shadow: 0 0 0 1px rgba(255,255,255,.6), 0 20px 42px -20px rgba(30,41,51,.85); }
+.tab:hover { background: rgba(255, 255, 255, .55); }
+.switch .track { background: rgba(30, 41, 51, .16); border-color: rgba(30,41,51,.24); }
+.switch .knob { background: #fff; box-shadow: 0 1px 2px rgba(30,41,51,.35); }
+.gauge { background: rgba(30, 41, 51, .14); }
+.lamp { box-shadow: none; }
+[data-tone="grey"] > .lamp { color: rgba(30, 41, 51, .35); }
+.wordmark, .num, .k, .cf-n, .seg-t { text-shadow: none; }
+.kicker::after { background: rgba(30, 41, 51, .28); }
+
+/* focus: a dark slate ring on light glass, with a soft cyan halo */
+:focus-visible {
+  outline: 2px solid #1e2933;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(57, 221, 242, .45);
+}
+
+/* ---- type: nothing under 14px, body 15px and up ------------------------- */
+body.ln { font-size: 16px; }
+.gnote, .gsub.gsub-note, .gnote.small { font-size: 14px; }
+.irc-unit, .irc-bar-l, .irc-bar-v, .irc-chip, .irc-note { font-size: 14px; }
+.irc-kicker, .irc-proof-title, .irc-stat dt, .irc-stat .irc-stat-l { font-size: 12.5px; }
+@media (min-width: 48em) {
+  .gnote, .gsub.gsub-note, .irc-unit, .irc-bar-l, .irc-bar-v, .irc-chip { font-size: 15px; }
+}
+
+/* ---- the end-of-run card, exactly the ref-2 shape -----------------------
+   Big rupee total, two stat boxes divided by a hairline, glowing pill bars,
+   the two proof chips, and the rounded share button across the bottom. ---- */
+.inline-report-card {
+  border: 1px solid rgba(255, 255, 255, .98);
+  background-color: rgba(255, 255, 255, .62);
+  -webkit-backdrop-filter: var(--glass-blur);
+          backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-2), var(--lift), inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .34);
+  color: var(--bone);
+}
+.irc-kicker, .irc-proof-title { color: var(--mute); letter-spacing: .22em; }
+.irc-close { color: var(--mute); }
+.irc-close:hover { background: rgba(30, 41, 51, .08); color: var(--bone); }
+.irc-title { color: var(--bone); }
+.irc-big { color: var(--bone); font-weight: 400; }
+.irc-unit { color: var(--bone-2); }
+.irc-stats { border-top: 1px solid var(--hair-2); border-bottom: 1px solid var(--hair-2); }
+.irc-stat + .irc-stat { border-left: 1px solid var(--hair-2); }
+.irc-stat dt, .irc-stat .irc-stat-l { color: var(--mute); }
+.irc-stat dd, .irc-stat .irc-stat-v { color: var(--bone); }
+.irc-rail {
+  background: rgba(30, 41, 51, .16);
+  border: 1px solid rgba(30, 41, 51, .22);
+  box-shadow: inset 0 1px 2px rgba(30, 41, 51, .18);
+  height: 12px;
+}
+/* The fill keeps a dark hairline so its outline stays visible on the pale
+   rail (the name and value are printed beside it, so length is not the only
+   cue). Bars 1-3 are Lime, Cyan, Violet; 4 and later are slate grey. */
+.irc-fill { box-shadow: inset 0 0 0 1px rgba(30, 41, 51, .30); }
+.irc-bar:nth-child(1) .irc-fill { background: linear-gradient(90deg, rgba(183,243,74,.72), var(--lime)); box-shadow: inset 0 0 0 1px rgba(30,41,51,.30), 0 0 10px rgba(183,243,74,.85); }
+.irc-bar:nth-child(2) .irc-fill { background: linear-gradient(90deg, rgba(57,221,242,.72), var(--cyan)); box-shadow: inset 0 0 0 1px rgba(30,41,51,.30), 0 0 10px rgba(57,221,242,.85); }
+.irc-bar:nth-child(3) .irc-fill { background: linear-gradient(90deg, rgba(167,139,250,.72), var(--violet)); box-shadow: inset 0 0 0 1px rgba(30,41,51,.30), 0 0 10px rgba(167,139,250,.85); }
+.irc-bar:nth-child(n+4) .irc-fill { background: linear-gradient(90deg, #7c8c9a, #a6b4c0); box-shadow: inset 0 0 0 1px rgba(30,41,51,.42); }
+.irc-chip { border: 1px solid var(--hair-2); background: rgba(255, 255, 255, .62); color: var(--bone-2); }
+.irc-chip.stayed { color: #3f6b00; border-color: rgba(96, 132, 24, .45); background: rgba(183, 243, 74, .26); }
+.irc-chip.sent { color: #0d5f6b; border-color: rgba(17, 122, 138, .40); background: rgba(57, 221, 242, .24); }
+.irc-chip.stopped { color: #a01b1b; border-color: rgba(255, 77, 77, .45); background: rgba(255, 77, 77, .14); }
+.irc-share {
+  border: 1px solid var(--hair-2);
+  background: rgba(255, 255, 255, .58);
+  color: var(--bone);
+  min-height: 52px;
+  font-size: 12.5px;
+}
+.irc-share:hover { background: rgba(255, 255, 255, .88); border-color: rgba(30,41,51,.34); }
+.irc-share:focus-visible { outline: 2px solid #1e2933; outline-offset: 3px; }
+.irc-note { color: var(--mute); }
+
+/* the one error panel may carry Crimson in its corner instead of Violet */
+.inline-report-card[data-inline-report-tone="error"] {
+  border-color: rgba(255, 77, 77, .55);
+}
+.inline-report-card[data-inline-report-tone="error"] {
+  background-image:
+    radial-gradient(58% 46% at 0% 0%, rgba(255, 77, 77, .26), rgba(255, 77, 77, 0) 70%),
+    radial-gradient(58% 46% at 100% 100%, rgba(255, 77, 77, .20), rgba(255, 77, 77, 0) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, .55) 0, rgba(255, 255, 255, .18) 22%, rgba(255, 255, 255, 0) 56%);
+}
+
+/* ---- the last near-black fills, and the quote page's dark column -------- */
+/* quote.html's content column painted rgba(7,8,11,.94); it is glass now, so
+   the crystals stay visible beside the border card. */
+.steps {
+  background: rgba(255, 255, 255, .42);
+  -webkit-backdrop-filter: var(--glass-blur);
+          backdrop-filter: var(--glass-blur);
+  border-right: 1px solid rgba(255, 255, 255, .80);
+}
+@media (max-width: 1023.98px) {
+  .steps { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .80); }
+  .veil { background: linear-gradient(180deg, rgba(255,255,255,.40) 0, rgba(255,255,255,.12) 24%, rgba(255,255,255,.06) 60%, rgba(214,224,232,.30) 100%); }
+}
+.pgrid input[type="text"], #askPanel textarea, .answer, .plist, .field {
+  background: rgba(255, 255, 255, .62);
+  border-color: rgba(255, 255, 255, .95);
+  color: var(--bone);
+}
+textarea::placeholder, input::placeholder, .pgrid input[type="text"]::placeholder { color: var(--mute); }
+.plist { border-color: var(--hair-2); }
+.plist li, .plist .nm, .plist small, .tick, .poison, .override, .pgrid .inline { color: var(--bone-2); }
+.plist li + li { border-top: 1px solid var(--hair); }
+.tick::before, .poison::before, .override::before { border-color: rgba(30, 41, 51, .45); }
+.ask-jump { border-color: rgba(30, 41, 51, .30); background: rgba(255, 255, 255, .66); color: var(--bone); }
+.ask-jump:hover { background: var(--bone); color: var(--ink); }
+
+/* ---- the last near-white text and bars that vanish on light glass ------- */
+[data-tone="grey"] > .lamp, .nano-ready[data-nano="off"] .lamp { background: rgba(30, 41, 51, .34); }
+[data-tone="grey"] > .lamp { color: rgba(30, 41, 51, .34); }
+.border[data-cloud="down"] .b-side.cloud .num { color: rgba(30, 41, 51, .40); }
+/* bars 4 and later are slate grey, on the page as well as in the card */
+.bar:nth-child(n+4) .fill {
+  background: linear-gradient(90deg, #7c8c9a, #a6b4c0) !important;
+  box-shadow: inset 0 0 0 1px rgba(30, 41, 51, .42) !important;
+}
+.bar .fill { box-shadow: inset 0 0 0 1px rgba(30, 41, 51, .30); }
+
+/* ---- the mobile step rail: frosted silver, not a black slab ------------ */
+@media (max-width: 1023.98px) {
+  .stepper {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .82), rgba(246, 250, 252, .92));
+    border-top: 1px solid rgba(255, 255, 255, .98);
+    box-shadow: 0 -1px 0 rgba(30, 41, 51, .10), 0 -16px 34px -28px rgba(30, 41, 51, .45);
+    -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+  }
+  .stepper a, .stepper .p, .stepper span { color: var(--bone-2); }
+  .stepper [aria-current], .stepper .is-now { color: var(--bone); }
+}
+/* the collapsed ask banner inside the border card */
+.ask-panel > summary, #askPanel > summary, details.ask > summary {
+  background: rgba(255, 255, 255, .62);
+  border: 1px solid rgba(255, 255, 255, .95);
+  color: var(--bone);
+}
+
+/* the last dark banner inside the border card (its "paste a quote" strip) */
+.border summary {
+  background-color: rgba(255, 255, 255, .66) !important;
+  border-color: rgba(255, 255, 255, .95) !important;
+  color: var(--bone) !important;
+}
+
+/* the "paste a quote" jump button was a solid white pill on the old dark theme
+   (background: var(--bone)); on light glass it needs the inverse */
+.ask-jump, .b-head .ask-jump {
+  background: rgba(255, 255, 255, .74) !important;
+  border: 1px solid rgba(255, 255, 255, .98) !important;
+  color: #1e2933 !important;
+  box-shadow: 0 1px 2px rgba(30, 41, 51, .08);
+}
+.ask-jump:hover, .b-head .ask-jump:hover {
+  background: #1e2933 !important;
+  color: #f6f9fb !important;
+}
+
+/* ======================================================================
+   V2 FINAL: the quote page joins the same sheet of glass.
+   Only shape, colour and depth: every id and every runtime rule stays.
+   ====================================================================== */
+
+/* 1. no mint/sage wash: the page is one silver-slate sheet. The step colour
+      survives only as a whisper at the light, never as a half-page tint. */
+.tint::before { opacity: 0; }
+.tint::after { opacity: .10; mix-blend-mode: normal; }
+
+/* 2. the top bar reads as glass, not white paper, over the bright haze */
+.bar, .gbar {
+  background: linear-gradient(180deg, rgba(246, 250, 252, .74) 0%, rgba(214, 224, 232, .58) 100%) !important;
+}
+@media (max-width: 719px) { .bar { background: linear-gradient(180deg, rgba(246,250,252,.84), rgba(220,229,236,.70)) !important; } }
+
+/* 3. the rail stops where the content stops: the footer paints over it */
+.foot {
+  z-index: 40;
+  background: linear-gradient(180deg, rgba(232, 238, 243, 1), rgba(206, 216, 224, 1));
+  border-top: 1px solid rgba(255, 255, 255, .98);
+  box-shadow: 0 -24px 60px -40px rgba(30, 41, 51, .5);
+}
+@media (min-width: 1024px) { .stepper { padding-bottom: 22px; } }
+
+/* 4. the slips: one list, one left edge, equal rows. A Lime edge means it
+      leaves, a Cyan edge means it has crossed; never indentation. */
+.field { margin: clamp(20px, 4vh, 40px) 0 0; display: flex; flex-direction: column; gap: 6px; height: auto !important; }
+.field .slip {
+  position: static; transform: none !important;
+  width: auto !important; height: auto !important; min-height: 38px;
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+  padding: 9px 12px 9px 13px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid rgba(30, 41, 51, .18);
+  border-radius: 12px;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+          backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-1), inset 0 1px 0 rgba(255, 255, 255, .9);
+  font-size: 14px; color: var(--bone);
+}
+.field .slip:empty, .field .slip[hidden] { display: none; }
+/* the cloud tray is a note under the slips: one full-width row of its own, so
+   its sentence never lands in the 40px id column and wraps into a sliver */
+.field .tray {
+  position: static; transform: none !important;
+  display: block; width: auto !important; height: auto !important; min-height: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--cyan);
+  border-radius: 12px;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+          backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-1), inset 0 1px 0 rgba(255, 255, 255, .9);
+  font: 400 13px/1.55 var(--sans); color: var(--bone-2);
+  overflow-wrap: anywhere;
+}
+.field .slip::after, .field .tray::after { content: none !important; display: none !important; }
+.field .tray[hidden] { display: none !important; }
+.field .slip[data-pos="queued"] { border-left-color: var(--lime); background: linear-gradient(rgba(183, 243, 74, .16), rgba(183, 243, 74, .16)), var(--glass); }
+.field .slip[data-pos="queued"] .s-id { color: #3f6b00; }
+.field .slip[data-pos="crossed"] { border-left-color: var(--cyan); background: linear-gradient(rgba(57, 221, 242, .16), rgba(57, 221, 242, .16)), var(--glass); }
+.field .slip[data-pos="crossed"] .s-id, .field .slip[data-pos="crossed"] .s-c { color: #0d5f6b; }
+.field .slip[data-pos="held"] { border-left-color: var(--block); }
+.field .slip[data-pos="private"] { color: var(--bone-2); }
+.field .slip[data-approved="true"] { border-left-color: var(--violet); background: linear-gradient(rgba(167, 139, 250, .14), rgba(167, 139, 250, .14)), var(--glass); }
+.field .slip .s-id { color: var(--mute); }
+.field .slip .s-c { color: var(--mute); }
+.field .slip[data-stamp="true"] .stamp {
+  display: block; position: static; background: none; color: var(--block);
+  font: 500 11px/1.4 var(--sans); letter-spacing: .14em; text-transform: uppercase;
+}
+
+/* 5. the cloud box: a compact glass note in its own column, never a plain
+      white slab over the slips. */
+.cloudword {
+  grid-column: 3; grid-row: 3; align-self: start; justify-self: stretch;
+  margin-top: 14px; padding: 12px 14px 12px 14px;
+  min-height: 0; max-width: none; width: auto;
+  border: 1px solid rgba(255, 255, 255, .96);
+  border-left: 3px solid var(--cyan);
+  border-radius: var(--r-md, 14px);
+  background: rgba(255, 255, 255, .52);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92), 0 6px 20px -14px rgba(30, 41, 51, .5);
+  font: 500 11.5px/1.5 var(--sans); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--bone-2); text-shadow: none;
+}
+.cloudword::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+  border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 3px rgba(57, 221, 242, .22);
+  vertical-align: 1px;
+}
+
+/* the slips sit on the glass itself: no white slab behind them */
+.field {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+          backdrop-filter: none !important;
+}
+
+/* the share rows: every part on one line inside the card, nothing clipped.
+   On phones the chars and the leave-note take their own line, so the tick
+   never pushes the "Read" control past the card's right edge. */
+.psg { gap: 0 12px; }
+.psg .tick { min-width: 0; }
+.psg .chars { white-space: nowrap; }
+@media (min-width: 641px) {
+  .psg .tick { grid-template-columns: 16px 26px minmax(0, 1fr) auto; gap: 3px 10px; }
+  .psg .where { grid-column: 3 / -1; }
+  .psg > details { min-width: max-content; }
+  .psg > details > summary { white-space: nowrap; }
+}
+.counts { font-size: 12px; }
+
+/* ---- text that still carried the dark theme onto the light glass --------
+   Measured on the rendered page: these sat between 1.3:1 and 3.3:1. Each
+   label keeps its colour as a dot or bar; the words go dark slate. */
+.kicker span { color: var(--bone); }
+.stepper button[aria-current="step"] .n { color: var(--bone); }
+.b-side.device .k { color: var(--bone); }
+.b-side.device .k::before,
+.b-side.cloud .k::before,
+.border[data-phase="sent"] .b-side.cloud .k::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px;
+  border-radius: 50%; vertical-align: middle;
+}
+.b-side.device .k::before { background: var(--cold); box-shadow: 0 0 0 3px rgba(183, 243, 74, .30); }
+.b-side.cloud .k::before { background: var(--signal); box-shadow: 0 0 0 3px rgba(57, 221, 242, .30); }
+.border[data-phase="sent"] .b-side.cloud .k { color: var(--bone); }
+.border[data-phase="sent"] .b-side.cloud .k::before { background: var(--signal); box-shadow: 0 0 0 3px rgba(57, 221, 242, .34); }
+/* the live status line: the dot carries the state colour, the words stay legible */
+.live-k { color: var(--bone); text-shadow: none; }
+.live-k i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 26%, transparent); }
+/* the held-back count reads on light glass (was .40, 2.36:1) */
+.border[data-cloud="down"] .b-side.cloud .num { color: rgba(30, 41, 51, .62); }
+/* raw output panels were near-black with dark text; they are glass now */
+details.exact pre, .work pre, .proofdetails pre {
+  background: rgba(255, 255, 255, .55);
+  border-left-color: var(--hair-2);
+  color: var(--bone);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-radius: 10px;
+}
+/* the summary card's proof heading must not split a word on a phone */
+.irc-proof-title { word-break: keep-all; overflow-wrap: normal; hyphens: none; }
+@media (max-width: 480px) {
+  .irc-proof-title { letter-spacing: .12em; font-size: 10.5px; }
+}
+
+

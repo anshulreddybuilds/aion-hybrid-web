@@ -63,7 +63,7 @@
       var sub = document.getElementById("phSub");
       if (authRequired) {
         if (tokenBlock) tokenBlock.hidden = false;
-        if (sub) sub.innerHTML = "This AION requires your API token.<br />It is sent as a header, and kept in this browser's local storage until you clear it.";
+        if (sub) sub.innerHTML = "This AION requires your API token.<br />It is sent as a header and kept only in memory for this tab: reloading or closing the tab forgets it.";
       } else if (stayChosen()) {
         // A screen-size nuisance the owner already dismissed. A 401 is
         // not dismissible this way - there is nothing to show without it.

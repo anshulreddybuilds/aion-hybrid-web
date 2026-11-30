@@ -78,6 +78,7 @@ body[data-app="ghost"] { --bar: 0px; min-height: 100vh; }
 }
 .ghead em { font-style: italic; color: var(--bone-2); }
 .gsub { margin: 20px 0 0; max-width: 62ch; font: 300 clamp(15px, 1.5vw, 17.5px)/1.62 var(--sans); color: var(--bone-2); }
+.gsub.gsub-note { margin-top: 10px; font-size: 14px; color: var(--mute); }
 .gsub b { font-weight: 500; color: var(--bone); }
 
 /* the border: device left in blue, cloud right in amber, the light line between */
@@ -341,15 +342,17 @@ body.demo-on { padding-bottom: 104px; }
     <div>
       <p class="kicker"><span>Ghost-Math</span> · #BuildHybridAI 2026</p>
       <h1 class="ghead">Gemini does your money maths on numbers that <em>aren’t yours</em>.</h1>
-      <p class="gsub">Paste a month of SMS. <strong>This device</strong> finds the names, the real rupees and a secret factor; the cloud model only ever sees
-        category totals multiplied by that factor. Every answer below says which side of the line made it.</p>
+      <p class="gsub">Paste a month of SMS. <strong>This device</strong> reads them: the SMS text, payee names and real rupees stay here. Only after you approve
+        does Gemini get spending totals by category, each multiplied by a secret factor; those totals can still show the rough shape of your spending.
+        Every answer below says which side of the line made it.</p>
+      <p class="gsub gsub-note">Ghost-Math reads the text you paste. It doesn't check that a message really came from your bank.</p>
     </div>
 
     <!-- THE LINE: what stays here on the left, what crosses on the right. -->
     <section class="gband" aria-label="What stays on this device and what goes to the cloud">
       <div class="gside dev">
         <p class="k">On this device</p>
-        <p class="v">Names, real rupees, categories, the secret factor. Nothing here is uploaded.</p>
+        <p class="v">The SMS text, payee names, real rupees and the secret factor. None of these is uploaded.</p>
       </div>
       <div class="gline" aria-hidden="true"></div>
       <div class="gside cloud">

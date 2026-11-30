@@ -106,16 +106,17 @@ function notifyAuthRequired() {
    outbound link, and in any server log that records paths. */
 const AION_TOKEN_KEY = "aion_api_token";
 
-function storedToken() {
-  try { return localStorage.getItem(AION_TOKEN_KEY) || ""; } catch (e) { return ""; }
-}
+/* The token is kept in memory only, for this tab: never written to localStorage
+   (a token saved there can be read by any script on the page later). A token an
+   older version saved is removed on load. */
+let memoryToken = "";
+try { localStorage.removeItem(AION_TOKEN_KEY); } catch (e) { /* private mode */ }
+
+function storedToken() { return memoryToken; }
 
 function storeToken(value) {
   if (value) authBlocked = false;
-  try {
-    if (value) localStorage.setItem(AION_TOKEN_KEY, value);
-    else localStorage.removeItem(AION_TOKEN_KEY);
-  } catch (e) { /* private mode - the page still works, per request */ }
+  memoryToken = value ? String(value) : "";
 }
 
 window.__aionStoreToken = storeToken;

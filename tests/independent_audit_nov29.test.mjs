@@ -177,5 +177,24 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   ok("L3-14: quote.html no longer registers /sw.js", !/serviceWorker\.register/.test(qh));
 }
 
+/* ChatGPT level 3 audit (source review of e827b8c). */
+{
+  const fe = (t) => { const e = G.parseInput(t).entries[0] || {}; return [e.amount, e.fee || null].join("/"); };
+  ok("C3-fee: 'debited by Rs 500 for ABC, and Rs 10 fee has been charged' keeps ₹500 and labels the ₹10 fee", fe("Your a/c XX12 is debited by Rs 500 for ABC, and Rs 10 fee has been charged") === "500/10");
+  ok("C3-fee: 'Rs 10 fee charged on Rs 500 debited' keeps ₹500 and labels the ₹10 fee", fe("Rs 10 fee charged on Rs 500 debited from a/c XX12") === "500/10");
+  ok("C3-fee: 'processing charges Rs 18' after the payment is labelled as a fee", fe("Rs.250 debited from a/c XX12 towards processing charges Rs 18 GST") === "250/18");
+  ok("C3-fee: a fee that is the only amount ('Annual fee Rs 499 debited') is the payment", fe("Annual fee Rs 499 debited from your card XX1234") === "499/");
+  ok("C3-dot: a full stop after the number ends the sentence ('Food: 50.' and 'Rs.50.' are ₹50)", amt("Food: 50.") === 50 && amt("Rs.50. debited from a/c XX12 to Swiggy") === 50);
+  const idx = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const qh = readFileSync(new URL("../public/quote.html", import.meta.url), "utf8");
+  ok("C3-wording: no 'private numbers never leave' claim; the page says what stays and what goes after approval", !/never leave it/i.test(qh) && /SMS text, payee names and real rupees stay here/.test(idx) && /rough shape of your spending/.test(idx));
+  ok("C3-wording: the page says it doesn't check the bank or sender", /doesn't check that a message really came from your bank/.test(idx) && /check who really sent it/.test(qh));
+  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  ok("C3-token: the dashboard token is kept in memory only, never written to localStorage", !/localStorage\.setItem\(AION_TOKEN_KEY/.test(app) && /memoryToken/.test(app));
+  const fbh = JSON.parse(readFileSync(new URL("../firebase.json", import.meta.url), "utf8")).hosting.headers.find((h) => h.source === "**").headers;
+  const ro = (fbh.find((h) => h.key === "Content-Security-Policy-Report-Only") || {}).value || "";
+  ok("C3-csp: a report-only CSP lists Firebase AI Logic, App Check and reCAPTCHA", /firebasevertexai\.googleapis\.com/.test(ro) && /content-firebaseappcheck\.googleapis\.com/.test(ro) && /www\.google\.com\/recaptcha/.test(ro), ro);
+}
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

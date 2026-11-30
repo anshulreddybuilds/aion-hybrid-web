@@ -6,7 +6,7 @@ Paste a month of Indian bank or UPI SMS alerts, or a simple budget. Plain code o
 
 **What that protects, honestly:** Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending. Spending categories and their proportions are sent (scaled), because that's what the advice needs: rent + EMI is 79% of spending on your numbers and about 79% on Gemini's. Your income, savings, savings rate and rent-to-income share stay on the device.
 
-Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server, no sign-in, nothing stored.
+Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server of its own, no sign-in, nothing stored on a server. It reads the text you paste and does not verify that a message came from your bank.
 
 - **Try it:** https://aion-hybrid-ai.web.app (Ghost-Math is the home page; Quote check is the second tab).
 - **Fastest look:** click **Play the demo**. It runs the whole flow on an invented sample with captions, in about a minute.
@@ -86,7 +86,7 @@ Firebase (project `aion-hybrid-ai`; use your own project for a fork):
 | `python tests/ghost_attack.py` | a hostile month (HTML, emoji, Hindi in names); **every request the page makes** searched for real names and amounts; nothing in browser storage or the console; cloud down / hanging / prose; Nano download and answers; keyboard + reduced motion; 320 px to tablet sizes | 49/49 |
 | `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 23 |
 | `node tests/ghost_nov29.test.mjs`, `firstuser_nov29.test.mjs` | fixes from the 29 Nov real-PC and first-time-user tests (bank "Cr" not read as crore, loan spam not counted as income, dates without a year, fresh pages after an update) | 33/33, 29/29 |
-| `node tests/independent_audit_nov29.test.mjs` | independent code-audit tests: bad comma grouping rejected, huge pastes cut before reading, a fresh secret factor per paste, categories under ₹1 kept back, రూ/ரூ/ರೂ read as rupees, partial refunds taken off, one long pasted line split into alerts, "1.2L" read as 1.2 lakh (not litres), the same payment as an SMS and a typed line counted once with a note, a refund only lowers spending when its payment is in the paste | 69/69 |
+| `node tests/independent_audit_nov29.test.mjs` | independent code-audit tests: bad comma grouping rejected, huge pastes cut before reading, a fresh secret factor per paste, categories under ₹1 kept back, రూ/ரூ/ರೂ read as rupees, partial refunds taken off, one long pasted line split into alerts, "1.2L" read as 1.2 lakh (not litres), the same payment as an SMS and a typed line counted once with a note, a refund only lowers spending when its payment is in the paste | 78/78 |
 
 In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. The mock cloud does honest maths on exactly the lines in the request body it receives.
 

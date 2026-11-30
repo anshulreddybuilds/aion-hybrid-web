@@ -1894,3 +1894,26 @@ main.spread .panel + .panel { margin-top: 20px; }
 .samples .seg button { padding-left: 20px; padding-right: 20px; }
 .samples .seg button[aria-checked="true"] { padding-left: 46px; }
 .samples .seg button[aria-checked="true"]::before { left: 20px; }
+
+/* 30 Nov owner pass: why this matters, problem and solution, what's next. */
+.why, .next-scope {
+  margin: 22px 0 0; padding: 18px 18px 16px; border-radius: 18px;
+  background: rgba(255, 255, 255, .55); border: 1px solid rgba(255, 255, 255, .95);
+  box-shadow: var(--sh-1); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  text-align: left; box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere;
+}
+.next-scope { grid-column: 1 / -1; margin: 28px auto 8px; width: min(100%, 1180px); }
+.why-k { margin: 0 0 4px; font: 500 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone-2); }
+.why-h { margin: 0 0 12px; font: 400 clamp(20px, 2.4vw, 26px)/1.2 var(--serif, serif); color: var(--bone); }
+.why-cases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.why-cases li { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .6); border: 1px solid rgba(30, 41, 51, .08); min-width: 0; }
+.why-cases strong { font: 600 13px/1.2 var(--sans); color: var(--bone); }
+.why-cases span { font: 400 12.5px/1.4 var(--sans); color: var(--bone-2); }
+.why-cases a, .why-stakes a { font: 500 11.5px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--bone); text-decoration: underline; text-underline-offset: 3px; margin-top: auto; padding-top: 4px; }
+.why-stakes { margin: 10px 0 0; font: 400 13px/1.4 var(--sans); color: var(--bone-2); }
+.why-ps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.why-ps p { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .6); font: 400 13px/1.4 var(--sans); color: var(--bone); }
+.why-ps b { display: block; font: 500 11px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--bone-2); margin-bottom: 3px; }
+.why-line { margin: 12px 0 0; font: 500 14px/1.35 var(--sans); color: var(--bone); }
+.web-note { margin-top: 8px; opacity: .85; }
+@media (max-width: 899px) { .why-cases { grid-template-columns: 1fr; } .why-ps { grid-template-columns: 1fr; } }

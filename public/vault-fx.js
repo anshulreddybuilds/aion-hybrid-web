@@ -437,7 +437,7 @@
 (function () {
   "use strict";
   var LONG = 240;
-  var SKIP = ".howto, table, .lens, label, button, .inline-report-card, .slip, .tip, .msg, .foot, header, .stepper, .work";
+  var SKIP = ".howto, .why, .next-scope, table, .lens, label, button, .inline-report-card, .slip, .tip, .msg, .foot, header, .stepper, .work";
   var done = typeof WeakSet === "function" ? new WeakSet() : null;
   function scan() {
     var main = document.getElementById("main");

@@ -301,7 +301,7 @@
     if (e && e.code === "nano_unavailable") return String(e.message);
     if (/user_gesture_required/.test(s)) return "Sending needs a direct click on the send button.";
     if (/REFERRER_BLOCKED|referer .* (?:are|is) blocked/i.test(s))
-      return "This web address isn't on the app's allowed list, so Google refused the request (expected on a local copy; the live page works).";
+      return "This web address isn't on the app's allowed list, so Google refused the request. This happens on test copies and preview links; the main live link is on the list.";
     if (/app.?check/i.test(s)) return "App Check didn't let this browser through, so Gemini refused the request.";
     if (/timeout/i.test(s)) return "Gemini didn't answer in time (timeout).";
     if ((typeof navigator !== "undefined" && navigator.onLine === false) || /failed to fetch|network|internet|offline|ERR_/i.test(s)) return "There's no internet connection right now.";

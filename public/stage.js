@@ -153,7 +153,7 @@
   function cloudBlockedReason() {
     var st = HS();
     if (st.offlineDemo) return "The plug is pulled (Offline Demo Mode), so nothing can be sent.";
-    if (routeMode() === "only_on_device") return "The route is ONLY_ON_DEVICE, so this page does not send the case.";
+    if (routeMode() === "only_on_device") return "The route is set to this device only, so this page does not send the case.";
     if (navigator.onLine === false && !sendRunsHere()) return "This browser is offline.";
     if (!st.ready) return "The Firebase AI module is not initialised in this browser.";
     return "";
@@ -164,7 +164,7 @@
     if (st.offlineDemo) return { tone: "grey", text: "unplugged", down: true, why: "The plug is pulled: this page's fetch() calls are blocked (offline demo, not a firewall)." };
     if (navigator.onLine === false) return { tone: "grey", text: "offline", down: true, why: "This browser reports no network." };
     if (!st.ready) return { tone: "grey", text: "not initialised", down: true, why: "The Firebase AI module did not start in this browser." };
-    if (routeMode() === "only_on_device") return { tone: "grey", text: "off by route", down: true, why: "The route is ONLY_ON_DEVICE, so the case is not sent." };
+    if (routeMode() === "only_on_device") return { tone: "grey", text: "off by route", down: true, why: "The route is set to this device only, so the case is not sent." };
     var ls = S.lastSend;
     if (ls && !ls.ok && ls.kind && ls.kind !== "blocked") return { tone: "red", text: ls.kind.replace(/_/g, " "), down: ls.kind === "offline" || ls.kind === "app_check", why: "The last cloud request failed (" + ls.kind.replace(/_/g, " ") + ")." };
     if (ls && ls.ok) return { tone: "amber", text: "answered", down: false, why: "The last approved send was answered in " + ms(ls.latencyMs) + "." };

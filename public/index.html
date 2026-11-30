@@ -600,10 +600,23 @@ details.raw, .proofdetails { border-color: var(--hair-2); }
     <div>
       <p class="kicker"><span>Ghost-Math</span> · #BuildHybridAI 2026</p>
       <h1 class="ghead">Gemini does your money maths on numbers that <em>aren’t yours</em>.</h1>
-      <p class="gsub">Paste a month of SMS. <strong>This device</strong> reads them: the SMS text, payee names and real rupees stay here. Only after you approve
-        does Gemini get spending totals by category, each multiplied by a secret factor; those totals can still show the rough shape of your spending.
-        Every answer below says which side of the line made it.</p>
+      <p class="gsub">Paste a month of SMS. The SMS text, payee names and real rupees stay here. After you approve, Gemini gets disguised totals, which can still show the rough shape of your spending.</p>
       <p class="gsub gsub-note">Ghost-Math reads the text you paste. It doesn't check that a message really came from your bank.</p>
+      <section class="why" aria-labelledby="whyH1">
+  <p class="why-k">Why this matters</p>
+  <h2 class="why-h" id="whyH1">Once your data leaves your device, you can&#8217;t take it back.</h2>
+  <ul class="why-cases">
+    <li><strong>Samsung, 2023</strong><span>Engineers pasted secret chip code into ChatGPT. Samsung couldn&#8217;t pull it back, so it banned AI chatbots at work.</span><a href="https://www.tomshardware.com/news/samsung-fab-workers-leak-confidential-data-to-chatgpt" target="_blank" rel="noopener noreferrer">Read</a></li>
+    <li><strong>DeepSeek, 2025</strong><span>Researchers found its database open online, with users&#8217; chat histories readable by anyone.</span><a href="https://techcrunch.com/2025/01/30/deepseek-exposed-internal-database-containing-chat-histories-and-sensitive-data" target="_blank" rel="noopener noreferrer">Read</a></li>
+    <li><strong>ChatGPT, 2025</strong><span>Shared chats turned up in Google search, private details included, until OpenAI removed the feature.</span><a href="https://www.theregister.com/2025/08/01/openai_removes_chatgpt_selfdoxing_option/" target="_blank" rel="noopener noreferrer">Read</a></li>
+  </ul>
+  <p class="why-stakes">The stakes in India: people lost &#8377;22,845 crore to cyber fraud in 2024, and bank details are what scammers hunt for. <a href="https://scroll.in/latest/1084796/indians-lost-rs-22845-crore-to-cyber-fraud-in-2024-a-206-rise-from-previous-year-centre" target="_blank" rel="noopener noreferrer">Source</a></p>
+  <div class="why-ps">
+    <p><b>Problem</b> To get AI help with money, you paste bank SMS into a chatbot, and every name, account and rupee goes to the cloud.</p>
+    <p><b>AION</b> Your messages stay on this device. Gemini gets only disguised totals, and you see proof of exactly what left.</p>
+  </div>
+  <p class="why-line">AION isn&#8217;t against the cloud. It&#8217;s against the cloud seeing what it doesn&#8217;t need.</p>
+</section>
       <ol class="howto" aria-label="How Ghost-Math works, in four steps">
         <li><b>1</b><strong>Paste</strong><span>A month of bank SMS.</span></li>
         <li><b>2</b><strong>Kept here</strong><span>Names and real rupees never leave this device.</span></li>
@@ -633,6 +646,7 @@ details.raw, .proofdetails { border-color: var(--hair-2); }
         <button class="mini" type="button" id="gSampleBudget">Sample budget</button>
         <button class="mini primary" type="button" id="gRead">Read it on this device</button>
       </div>
+      <p class="gnote web-note">In this web demo you paste messages or try the sample. Next: an AION Android app reads bank SMS on the phone automatically, and still uploads none of them.</p>
       <p class="msg" id="gReadMsg" role="status" aria-live="polite" hidden></p>
     </div>
   </div>
@@ -754,6 +768,15 @@ details.raw, .proofdetails { border-color: var(--hair-2); }
     <p class="irc-note" id="gReportNote"></p>
   </section>
 
+<section class="next-scope" aria-labelledby="nextH1">
+  <p class="why-k">What&#8217;s next</p>
+  <h2 class="why-h" id="nextH1">From web demo to everyday app</h2>
+  <ul class="why-cases">
+    <li><strong>Android app</strong><span>Reads bank SMS on the phone, with your permission, and uploads none of them.</span></li>
+    <li><strong>Statement files</strong><span>Open your bank&#8217;s monthly statement on the device, on any phone or computer.</span></li>
+    <li><strong>On-device AI on phones</strong><span>Install it from the home screen, and use Gemini on the phone itself as Google rolls it out.</span></li>
+  </ul>
+</section>
   <footer class="gfoot">
     <p>AION · Ghost-Math, built by Anshul Reddy for #BuildHybridAI 2026 · Apache 2.0 · <a href="https://github.com/anshulreddybuilds/aion-hybrid-web" rel="noopener">Source on GitHub</a></p>
     <p><a href="./quote.html">Quote check</a></p>

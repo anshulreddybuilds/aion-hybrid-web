@@ -297,7 +297,18 @@
           });
         }, { threshold: 0.2 }).observe(box);
       } else { box.classList.add("is-in"); }
-      new MutationObserver(function () { play(); }).observe(box, { childList: true });
+      /* Replay only when the bars really changed: a page script may redraw the
+         same bars many times a second, and that must not restart the flow. */
+      var sig = function () {
+        var w = Array.prototype.map.call(box.querySelectorAll(".fill, .irc-fill"), function (f) { return f.style.width; });
+        return box.textContent + "|" + w.join(",");
+      };
+      var last = sig();
+      new MutationObserver(function () {
+        var now = sig();
+        if (now === last) return;
+        last = now; play();
+      }).observe(box, { childList: true });
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

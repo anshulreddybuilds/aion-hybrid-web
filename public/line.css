@@ -2012,3 +2012,9 @@ main.spread .panel + .panel { margin-top: 20px; }
 .rm-plans .rm::before { border-top-color: rgba(124, 98, 214, .45); }
 .rm-plans .rm-tag { color: #5a48a8; }
 @container (max-width: 520px) { .rm-plans .rm { grid-template-columns: 1fr; } .rm-plans .rm::before { border-left-color: rgba(124, 98, 214, .45); } }
+/* One name badge everywhere: the roadmap signature matches the one near the
+   top (bold sans, same size and padding); "Built by" reads the same in both. */
+.rm-name, .hero-by .name-hl { font: 700 20px/1.2 var(--sans); padding: .14em .5em; border-radius: 8px; letter-spacing: 0; }
+.rm-sign { align-items: center; }
+.rm-by { font: 500 15px/1.3 var(--sans); letter-spacing: .01em; text-transform: none; color: var(--bone-2); }
+.hero-by { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }

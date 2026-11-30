@@ -352,3 +352,29 @@
     if (!queued) { queued = true; requestAnimationFrame(paint); }
   }, { passive: true });
 })();
+
+/* 30 Nov owner pass: the step rail ends where the footer starts, so the
+   footer never covers steps 04 and 05. Desktop only; moves the rail's bottom
+   edge, nothing else. */
+(function () {
+  "use strict";
+  function boot() {
+    var rail = document.querySelector(".stepper");
+    var foot = document.querySelector(".foot");
+    if (!rail || !foot) return;
+    var wide = window.matchMedia("(min-width: 1024px)");
+    var queued = false;
+    function fit() {
+      queued = false;
+      if (!wide.matches) { rail.style.bottom = ""; return; }
+      var overlap = window.innerHeight - foot.getBoundingClientRect().top;
+      rail.style.bottom = overlap > 0 ? overlap + "px" : "";
+    }
+    function ask() { if (!queued) { queued = true; requestAnimationFrame(fit); } }
+    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("resize", ask);
+    fit();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

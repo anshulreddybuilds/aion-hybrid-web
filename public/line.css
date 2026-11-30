@@ -1795,17 +1795,17 @@ tbody.flow.is-in > tr { opacity: 1; transform: none; }
   .gstep::after, .panel::after, .inline-report-card::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background:
-      radial-gradient(260px circle at var(--mx, 50%) var(--my, -400px), var(--edge-soft, rgba(183, 243, 74, .30)), transparent 70%),
+      radial-gradient(260px circle at var(--mx, 50%) var(--my, -400px), var(--glow-soft, rgba(183, 243, 74, .30)), transparent 70%),
       radial-gradient(120px circle at var(--mx, 50%) var(--my, -400px), rgba(255, 255, 255, .35), transparent 75%);
     opacity: 0; transition: opacity .35s var(--ease);
   }
   .gstep:hover::after, .panel:hover::after, .inline-report-card:hover::after { opacity: 1; }
-  .gstep, .panel, .inline-report-card { --edge: rgba(150, 214, 40, .9); --edge-soft: rgba(183, 243, 74, .30); }
-  [data-panel-accent="cloud"] { --edge: rgba(20, 196, 222, .9); --edge-soft: rgba(57, 221, 242, .30); }
-  [data-panel-accent="approval"] { --edge: rgba(139, 108, 240, .9); --edge-soft: rgba(167, 139, 250, .30); }
+  .gstep, .panel, .inline-report-card { --glow-edge: rgba(150, 214, 40, .9); --glow-soft: rgba(183, 243, 74, .30); }
+  [data-panel-accent="cloud"] { --glow-edge: rgba(20, 196, 222, .9); --glow-soft: rgba(57, 221, 242, .30); }
+  [data-panel-accent="approval"] { --glow-edge: rgba(139, 108, 240, .9); --glow-soft: rgba(167, 139, 250, .30); }
   .gstep:not([data-run="run"]):hover, .panel:not([data-run="run"]):hover, .inline-report-card:hover {
-    border-color: var(--edge) !important;
-    box-shadow: var(--sh-1), 0 0 0 1px var(--edge), 0 0 34px -10px var(--edge), inset 0 1px 0 rgba(255, 255, 255, .9);
+    border-color: var(--glow-edge) !important;
+    box-shadow: var(--sh-1), 0 0 0 1px var(--glow-edge), 0 0 34px -10px var(--glow-edge), inset 0 1px 0 rgba(255, 255, 255, .9);
     transition: border-color .35s var(--ease), box-shadow .35s var(--ease);
   }
   .gstep button:not(:disabled):hover, .panel button:not(:disabled):hover, .inline-report-card button:not(:disabled):hover {
@@ -1888,3 +1888,9 @@ main.spread .panel + .panel { margin-top: 20px; }
   color: var(--bone); text-decoration: underline; text-underline-offset: 3px;
 }
 .fold-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* 30 Nov owner pass: the sample list on the quote check gets inner margins,
+   so no title or tag touches its edge. */
+.samples .seg button { padding-left: 20px; padding-right: 20px; }
+.samples .seg button[aria-checked="true"] { padding-left: 46px; }
+.samples .seg button[aria-checked="true"]::before { left: 20px; }

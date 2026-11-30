@@ -475,3 +475,28 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* 30 Nov owner pass: Ghost-Math's step numbers count only the steps on
+   screen, so they never jump (01, 02, 03 … with no gap while some are hidden). */
+(function () {
+  "use strict";
+  function boot() {
+    var steps = document.querySelectorAll("section.gstep");
+    if (!steps.length) return;
+    function renum() {
+      var n = 1;
+      Array.prototype.forEach.call(steps, function (s) {
+        var g = s.querySelector(".gnum");
+        if (!g || s.hidden) return;
+        n++;
+        var want = (n < 10 ? "0" : "") + n;
+        if (g.textContent !== want) g.textContent = want;
+      });
+    }
+    renum();
+    var mo = new MutationObserver(renum);
+    Array.prototype.forEach.call(steps, function (s) { mo.observe(s, { attributes: true, attributeFilter: ["hidden"] }); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

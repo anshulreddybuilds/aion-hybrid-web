@@ -1854,3 +1854,37 @@ main.spread .panel + .panel { margin-top: 20px; }
   header.gbar > .status { flex-wrap: nowrap; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
   header.gbar > .status .pill { white-space: nowrap; font-size: 10.5px; letter-spacing: .02em; padding: 5px 10px; }
 }
+
+/* 30 Nov owner pass: the whole process in four steps, at the top of each page. */
+.howto {
+  list-style: none; margin: 22px 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+.howto li {
+  --tone: var(--lime);
+  display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; align-items: center;
+  padding: 12px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, .62); border: 1px solid rgba(255, 255, 255, .95);
+  box-shadow: var(--sh-1);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.howto li[data-tone="cyan"] { --tone: var(--cyan); }
+.howto li[data-tone="violet"] { --tone: var(--violet); }
+.howto b {
+  grid-row: 1 / span 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  font: 500 12px/1 var(--mono); color: var(--bone);
+  background: color-mix(in srgb, var(--tone) 45%, #fff); box-shadow: inset 0 0 0 1px rgba(30, 41, 51, .18);
+}
+.howto strong { font: 600 13px/1.2 var(--sans); color: var(--bone); letter-spacing: .02em; }
+.howto span { font: 400 12.5px/1.35 var(--sans); color: var(--bone-2); }
+@media (max-width: 899px) { .howto { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 459px) { .howto { grid-template-columns: 1fr; } }
+
+/* 30 Nov owner pass: long paragraphs show two lines; "Details" opens the rest. */
+.fold:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fold-btn {
+  appearance: none; border: 0; background: none; padding: 2px 0; margin: 2px 0 6px; cursor: pointer;
+  font: 500 11.5px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--bone); text-decoration: underline; text-underline-offset: 3px;
+}
+.fold-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }

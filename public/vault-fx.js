@@ -430,3 +430,48 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* 30 Nov owner pass: long paragraphs fold to two lines with a "Details"
+   button. The text itself is never changed, so every page script keeps
+   writing to the same paragraph; this only adds a class and a button. */
+(function () {
+  "use strict";
+  var LONG = 240;
+  var SKIP = ".howto, table, .lens, label, button, .inline-report-card, .slip, .tip, .msg, .foot, header, .stepper, .work";
+  var done = typeof WeakSet === "function" ? new WeakSet() : null;
+  function scan() {
+    var main = document.getElementById("main");
+    if (!main || !done) return;
+    Array.prototype.forEach.call(main.querySelectorAll("p"), function (p) {
+      if (done.has(p)) return;
+      if (p.closest(SKIP)) return;
+      var t = (p.textContent || "").trim();
+      if (t.length < LONG) return;
+      if (window.getComputedStyle(p).display !== "block") return;
+      done.add(p);
+      p.classList.add("fold");
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "fold-btn";
+      b.textContent = "Details";
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", function () {
+        var open = p.classList.toggle("open");
+        b.textContent = open ? "Less" : "Details";
+        b.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      p.parentNode.insertBefore(b, p.nextSibling);
+      var follow = function () { b.hidden = p.hidden || !(p.textContent || "").trim(); };
+      follow();
+      new MutationObserver(follow).observe(p, { attributes: true, attributeFilter: ["hidden"], childList: true, characterData: true, subtree: true });
+    });
+  }
+  var timer = 0;
+  function later() { clearTimeout(timer); timer = setTimeout(scan, 250); }
+  function boot() {
+    scan();
+    var main = document.getElementById("main");
+    if (main) new MutationObserver(later).observe(main, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

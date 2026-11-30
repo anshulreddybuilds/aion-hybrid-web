@@ -416,3 +416,17 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* 30 Nov owner pass: a status tag cut short shows its full text on hover. */
+(function () {
+  "use strict";
+  function boot() {
+    Array.prototype.forEach.call(document.querySelectorAll("header .pill"), function (p) {
+      var sync = function () { p.title = (p.textContent || "").trim(); };
+      sync();
+      new MutationObserver(sync).observe(p, { childList: true, characterData: true, subtree: true });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

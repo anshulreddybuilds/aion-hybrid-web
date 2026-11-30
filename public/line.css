@@ -1847,3 +1847,10 @@ main.spread .panel + .panel { margin-top: 20px; }
   header.bar > .tabs { justify-self: center; }
   header.bar > .status { justify-self: end; margin-left: 0; }
 }
+
+/* 30 Nov owner pass: Ghost-Math's two status tags sit in one line in the
+   top right corner, in tighter type so both fit. */
+@media (min-width: 1024px) {
+  header.gbar > .status { flex-wrap: nowrap; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+  header.gbar > .status .pill { white-space: nowrap; font-size: 10.5px; letter-spacing: .02em; padding: 5px 10px; }
+}

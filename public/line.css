@@ -1940,3 +1940,7 @@ main.spread .panel + .panel { margin-top: 20px; }
 .facts div:nth-child(4) dd { font-size: 12.5px; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 /* 5. The summary card's three stats sit in one row. */
 .irc-stats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+/* 6. Quote check: "What's next" and the summary card live in the left steps
+      column, so the sticky Border panel on the right can never slide over them. */
+.steps > .next-scope { grid-column: auto; width: auto; max-width: 720px; margin: 36px 0 8px; }
+.steps > .inline-report-card { margin-left: 0; margin-right: 0; max-width: 720px; }

@@ -337,6 +337,7 @@
 <button class="btn" id="receiptBtn" type="button">Download session receipt (JSON)</button>
 <button class="btn ghost" id="challengeBtn" type="button">Receipt integrity challenge</button>
 </div>
+<p class="sub">A receipt shows what this browser sent. It can't prove what Google keeps.</p>
 <p class="sub" id="receiptMsg"></p>
 <p class="sub" id="challengeMsg" role="status"></p>
 </div>
@@ -353,24 +354,6 @@
 </section>
 </main>
 
-<footer class="foot">
-<p class="credit"><span class="wordmark small">AION</span> built by <b>Anshul Reddy</b> for #BuildHybridAI 2026</p>
-<p class="links"><span>Apache 2.0</span><a href="https://github.com/anshulreddybuilds/aion-hybrid-web" rel="noopener">Source on GitHub</a></p>
-</footer>
-
-<dialog aria-labelledby="workTitle" class="work" id="work">
-<div class="work-head">
-<h2 id="workTitle">Show the work</h2>
-<button class="btn ghost small" id="workClose" type="button">Close</button>
-</div>
-<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design.</p>
-<details open=""><summary>Disclosure (allowlisted fields only)</summary><pre id="wDisclosure"></pre></details>
-<details><summary>Exact outgoing text</summary><pre id="wText"></pre></details>
-<details><summary>Receipts this session</summary><pre id="wReceipts"></pre></details>
-<details><summary>Injection report (simple rules)</summary><pre id="wInjection"></pre></details>
-<details><summary>Local rules: the final decision</summary><pre id="wRules"></pre></details>
-<details><summary>Disclosure meter</summary><pre id="wMeter"></pre></details>
-</dialog>
   <!-- V2 inline report: appears at the bottom once a check has finished. -->
   <section class="inline-report-card" id="qReport" data-inline-report="quote" hidden aria-labelledby="qReportTitle">
     <div class="irc-top">
@@ -392,6 +375,25 @@
     </button>
     <p class="irc-note" id="qReportNote"></p>
   </section>
+
+<footer class="foot">
+<p class="credit"><span class="wordmark small">AION</span> built by <b>Anshul Reddy</b> for #BuildHybridAI 2026</p>
+<p class="links"><span>Apache 2.0</span><a href="https://github.com/anshulreddybuilds/aion-hybrid-web" rel="noopener">Source on GitHub</a></p>
+</footer>
+
+<dialog aria-labelledby="workTitle" class="work" id="work">
+<div class="work-head">
+<h2 id="workTitle">Show the work</h2>
+<button class="btn ghost small" id="workClose" type="button">Close</button>
+</div>
+<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design.</p>
+<details open=""><summary>Disclosure (allowlisted fields only)</summary><pre id="wDisclosure"></pre></details>
+<details><summary>Exact outgoing text</summary><pre id="wText"></pre></details>
+<details><summary>Receipts this session</summary><pre id="wReceipts"></pre></details>
+<details><summary>Injection report (simple rules)</summary><pre id="wInjection"></pre></details>
+<details><summary>Local rules: the final decision</summary><pre id="wRules"></pre></details>
+<details><summary>Disclosure meter</summary><pre id="wMeter"></pre></details>
+</dialog>
 
 <div aria-atomic="true" aria-live="polite" class="sr" id="live"></div>
 <script src="./standalone.js"></script>

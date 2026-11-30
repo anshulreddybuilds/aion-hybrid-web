@@ -145,14 +145,19 @@
     var readMsg = txt($("gReadMsg"));
     var readCount = /(\d+)\s+transactions?/i.exec(readMsg);
     var kept = readCount ? parseInt(readCount[1], 10) : bars.length;
+    /* Only a request this page really made counts as sent: the captured-request
+       box appears after a send. Before that, the prepared text is only ready. */
+    var bodyBox = $("gBodyBox");
+    var wasSent = !!(bodyBox && !bodyBox.hidden);
     var sent = 0;
-    var m = /\(([\d,]+)\s*characters/i.exec(txt($("gOutSummary")));
+    var m = /\(([\d,]+)\s*characters/i.exec(txt($(wasSent ? "gBodySum" : "gOutSummary")));
     if (m) sent = parseInt(m[1].replace(/,/g, ""), 10) || 0;
 
     var proof = $("gReportProof");
     proof.textContent = "";
     proof.appendChild(chip("stayed", "Stayed on device · " + kept + (kept === 1 ? " transaction" : " transactions")));
-    if (sent > 0) proof.appendChild(chip("sent", "Sent to Gemini · " + sent.toLocaleString("en-IN") + " chars, numbers only"));
+    if (wasSent && sent > 0) proof.appendChild(chip("sent", "Sent to Gemini · " + sent.toLocaleString("en-IN") + " chars, numbers only"));
+    else if (sent > 0) proof.appendChild(chip("stayed", "Nothing sent yet · " + sent.toLocaleString("en-IN") + " chars ready, after you approve"));
     else proof.appendChild(chip("stayed", "Nothing sent · cloud untouched"));
 
     $("gReportNote").textContent = "Totals and counts only. No sentence from your document is in this card.";

@@ -1917,3 +1917,26 @@ main.spread .panel + .panel { margin-top: 20px; }
 .why-line { margin: 12px 0 0; font: 500 14px/1.35 var(--sans); color: var(--bone); }
 .web-note { margin-top: 8px; opacity: .85; }
 @media (max-width: 899px) { .why-cases { grid-template-columns: 1fr; } .why-ps { grid-template-columns: 1fr; } }
+
+/* 30 Nov audit batch: layout fixes found in a real browser.
+   1. Header: the status column may grow to its own width, so the centred
+      tabs never sit on top of the status tags (the name shrinks instead). */
+@media (min-width: 1024px) {
+  header.bar { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); column-gap: 16px; }
+}
+/* 2. The "Why this matters" heading inside a step header keeps its own size,
+      not the giant step title. */
+#step-quote .step-head .why-h, .step-head .why .why-h {
+  font: 400 clamp(20px, 2.4vw, 26px)/1.2 var(--serif, serif);
+  letter-spacing: normal; max-width: none; animation: none;
+}
+/* 3. Share rows: an opened passage stays inside its card. */
+.psg > details[open] { min-width: 0 !important; max-width: 100%; }
+.psg .ptext { max-width: 100%; overflow-wrap: anywhere; }
+.plist textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+/* 4. Send: the disclosure facts get inner padding, and the fingerprint wraps
+      instead of being cut. */
+.facts div, .facts div + div { padding: 14px 14px; }
+.facts div:nth-child(4) dd { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+/* 5. The summary card's three stats sit in one row. */
+.irc-stats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

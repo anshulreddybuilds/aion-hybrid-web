@@ -891,7 +891,7 @@
         queueEdit(function (c) { c.paragraphs.forEach(function (x) { if (x.id === p.id && x.injection) x.injectionOverride = on; }); }, 60);
       });
       li.appendChild(h("div", { class: "flag", role: "note" },
-        h("span", { text: "A simple rule flagged this as instructions or hidden characters, so it is held back even if ticked" + (p.injectionOverride ? "; you allowed it, so it leaves if ticked." : ".") }),
+        h("span", { text: "A rule-based check flagged this as instructions or hidden characters, so it is held back even if ticked. It catches known hostile wording, not every trick; the final verdict never follows the cloud's instructions either" + (p.injectionOverride ? "; you allowed it, so it leaves if ticked." : ".") }),
         h("br"), h("span", { class: "rules", text: (p.injection.rules || []).join(" · ") }),
         h("label", { class: "override", for: "over-" + p.id }, ov, h("span", { text: "I read it: allow sharing anyway" }))));
     }

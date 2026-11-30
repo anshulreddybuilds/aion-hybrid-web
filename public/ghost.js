@@ -201,7 +201,7 @@
     [
       p.count + (p.count === 1 ? " entry" : " entries") + " read on this device" +
         (p.skipped.length ? "; " + p.skipped.length + (p.skipped.length === 1 ? " line" : " lines") + " not understood and left out" : "") + ". " +
-        "Gemini gets one total per category, with no names and no single payments" +
+        "Gemini gets one total per category, with no names (a category with only one payment is still one scaled figure)" +
         (p.leak.namesChecked ? " (checked for all " + p.leak.namesChecked + (p.leak.namesChecked === 1 ? " name" : " names") + ": " +
           (p.leak.nameHits.length ? p.leak.nameHits.length + " found" : "none found") + ")" : "") + ".",
       "Money in, savings and unrecognised lines stay on this device. " +
@@ -462,7 +462,7 @@
     $("gBodySum").textContent = (r.recorded ? "Show the request Gemini received when this was recorded" : "Show the full request Gemini actually received") +
       " (" + raw.length.toLocaleString("en-IN") + " characters: the disguised text plus the answer format)";
     $("gBodyNote").textContent = r.recorded ? "From the recording: the disguised sample, as it was sent then."
-      : "Captured from this page's own fetch() call to the Firebase AI endpoint, exactly as sent. The check watches that call only, not other browser traffic (fonts, App Check, page files), which carries none of your entries. Look for any real name, account number or single payment: there are none. The totals are scaled by a secret factor between 0.25× and 4×.";
+      : "Captured from this page's own fetch() call to the Firebase AI endpoint, exactly as sent. The check watches that call only, not other browser traffic (fonts, App Check, page files), which carries none of your entries. Look for any real name, account number or real rupee amount: there are none. The totals are scaled by a secret factor between 0.25× and 4×. This shows what this browser sent; it can't prove what Google keeps.";
   }
 
   /* --------------------------- demo recording --------------------------- */

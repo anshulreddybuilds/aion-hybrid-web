@@ -12,15 +12,6 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AION" />
-<script>
-  // Register the service worker so the shell is cached for flaky connections.
-  // Best-effort: a failure here must never break the dashboard.
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/sw.js").catch(function () {});
-    });
-  }
-</script>
 <link rel="stylesheet" href="/fonts.css" />
 <script src="/vendor/chart.umd.min.js"></script>
 <link rel="stylesheet" href="/style.css" />
@@ -231,7 +222,7 @@
         <p class="axis"><b>YOU</b> &nbsp;&times;&nbsp; <b>AION</b> &nbsp;&rarr;&nbsp; <b>REAL PROGRESS</b></p>
 
         <section class="tour" id="tour" aria-label="Two-minute tour">
-          <div class="tour-head"><b>Two-minute tour</b><span>The cloud gets the question. Never your life.</span>
+          <div class="tour-head"><b>Two-minute tour</b><span>Saved tasks and notes stay as placeholders; only your question and the context you approve go to the cloud.</span>
             <button type="button" class="tour-hide" id="tourHide" aria-label="Hide the tour">HIDE</button></div>
           <ol class="tour-steps">
             <li><button type="button" class="pill hy-btn" data-tour="chat">1 · SEALED CHAT</button>
@@ -457,8 +448,8 @@
             </div>
             <div class="row-item" hidden>
               <div>
-                <div class="row-title">Stored credential</div>
-                <div class="row-sub">Clears this browser's saved token. The token itself lives in one place; this button only asks for it to be dropped.</div>
+                <div class="row-title">Session token (in memory only)</div>
+                <div class="row-sub">Forgets the token this tab holds in memory. Nothing is saved in the browser; reloading the tab forgets it too.</div>
               </div>
               <button class="hud-btn" type="button" id="forgetTokenBtn">FORGET</button>
             </div>

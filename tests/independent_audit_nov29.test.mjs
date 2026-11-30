@@ -52,8 +52,11 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
 {
   const matched = G.summarize(G.parseInput("Salary: 50000\nRs.3,000.00 debited from A/c XX1 to VPA amazon@apl\nRefund of Rs 1,000.00 from AMAZON has been credited to your A/c XX1").entries);
   ok("refund: a refund from the same shop lowers spending", matched.spend === 2000 && matched.refunds === 1000 && matched.refundsUnmatched === 0, matched);
-  const sameAmt = G.summarize(G.parseInput("Rs.1,200.00 debited from A/c XX1 to VPA zomato@paytm\nRs 1,200 reversed to your A/c XX1 for failed UPI txn").entries);
-  ok("refund: a reversal of the same amount lowers spending", sameAmt.spend === 0 && sameAmt.refunds === 1200, sameAmt);
+  /* Level 4: the amount alone never links a refund to a payment; the bank reference does. */
+  const sameAmt = G.summarize(G.parseInput("Rs.1,200.00 debited from A/c XX1 to VPA zomato@paytm (UPI Ref 331200000444)\nRs 1,200 reversed to your A/c XX1 for failed UPI txn, UPI Ref 331200000444").entries);
+  ok("refund: a reversal with the same bank reference lowers spending", sameAmt.spend === 0 && sameAmt.refunds === 1200, sameAmt);
+  const noRef = G.summarize(G.parseInput("Rs.1,200.00 debited from A/c XX1 to VPA zomato@paytm\nRs 1,200 reversed to your A/c XX1 for failed UPI txn").entries);
+  ok("refund: a same-amount reversal with no reference or payee is shown, not taken off", noRef.spend === 1200 && noRef.refundsUnmatched === 1200, noRef);
   const lone = G.summarize(G.parseInput("Salary: 50000\nRs.3,000.00 debited from A/c XX1 to VPA swiggy@icici\nRefund of Rs 999.00 from MYNTRA has been credited to your A/c XX1").entries);
   ok("refund: a refund for a payment not in the paste does not lower spending", lone.spend === 3000 && lone.refunds === 0 && lone.refundsUnmatched === 999, lone);
   ok("refund: an unmatched refund is still not income", lone.income === 50000, lone);
@@ -74,8 +77,11 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   const rev = G.parseInput("Rs.500.00 credited to A/c XX4821 on 09-11-26 as Reversal for failed UPI txn.");
   ok("gemini: a credited reversal for a failed txn is a refund, not ignored", rev.entries.length === 1 && rev.entries[0].category === "refund" && rev.entries[0].direction === "credit", rev);
   ok("gemini: a failed txn whose reversal will be credited later is still ignored", G.ignoreReason("UPI txn of Rs 500 failed. Reversal will be credited within 3 days.") === "failed or declined");
-  const cb = G.summarize(G.parseInput("Rs.3,000.00 debited from A/c XX1 to VPA swiggy@icici\nA/c XX4821 mein Rs 500 cashback mila.").entries);
-  ok("gemini: cashback lowers spending and is labelled cashback", cb.spend === 2500 && cb.cashback === 500 && cb.refundsUnmatched === 0, cb);
+  /* Level 4: cashback lowers spending only when it names a payment in this paste. */
+  const cb = G.summarize(G.parseInput("Rs.3,000.00 debited from A/c XX1 to VPA swiggy@icici\nRs 500 cashback credited to A/c XX1 from swiggy").entries);
+  ok("gemini: cashback for a payment in the paste lowers spending and is labelled cashback", cb.spend === 2500 && cb.cashback === 500 && cb.refundsUnmatched === 0, cb);
+  const cb2 = G.summarize(G.parseInput("Rs.3,000.00 debited from A/c XX1 to VPA swiggy@icici\nA/c XX4821 mein Rs 500 cashback mila.").entries);
+  ok("gemini: cashback that names no payment is shown on its own, not taken off", cb2.spend === 3000 && cb2.cashbackUnmatched === 500, cb2);
   const w = (t) => G.splitWithheld(G.parseInput(t).entries).sent.length;
   ok("gemini: 'Swiggy One membership: 199' stays on the device", w("Swiggy One membership: 199") === 0 && one("Swiggy One membership: 199").category === "subscriptions");
   ok("gemini: 'Cult.fit gym: 1,499' stays on the device", w("Cult.fit gym: 1,499") === 0);
@@ -194,6 +200,80 @@ ok("lakh: a word after the number is not lakh ('Rent: 500 Lajpat Nagar')", amt("
   const fbh = JSON.parse(readFileSync(new URL("../firebase.json", import.meta.url), "utf8")).hosting.headers.find((h) => h.source === "**").headers;
   const ro = (fbh.find((h) => h.key === "Content-Security-Policy-Report-Only") || {}).value || "";
   ok("C3-csp: a report-only CSP lists Firebase AI Logic, App Check and reCAPTCHA", /firebasevertexai\.googleapis\.com/.test(ro) && /content-firebaseappcheck\.googleapis\.com/.test(ro) && /www\.google\.com\/recaptcha/.test(ro), ro);
+}
+
+/* Level 4 adversarial audits (Gemini PDF + ChatGPT md), 30 Nov 2026. Each was reproduced first. */
+{
+  const P = (t) => G.parseInput(t), S = (t) => G.summarize(G.parseInput(t).entries);
+  const ign = (t) => (P(t).ignored[0] || {}).reason || "";
+  const e1 = one("INR 500 Cr credited to A/c XX4821 from Rahul on 15-11-26.");
+  ok("L4-cr: 'INR 500 Cr credited' is ₹500 credit, not ₹500 crore", e1 && e1.amount === 500 && e1.direction === "credit", e1);
+  ok("L4-cr: 'Rs 1.2 cr credited' is still 1.2 crore", amt("Rs 1.2 cr credited to A/c XX12 from ACME") === 12000000);
+  const sbi = one("Dear UPI user A/C X1234 debited by 750.00 on date 12Nov26 trf to ZOMATO Refno 431200991123. If not u? call 1800111109 -SBI");
+  ok("L4-sbi: SBI UPI 'debited by 750.00' with no Rs is read as ₹750 food", sbi && sbi.amount === 750 && sbi.category === "food" && sbi.party === "ZOMATO", sbi);
+  ok("L4-failed: 'has FAILED ... will be reversed' is ignored as failed", ign("Your UPI txn of Rs.1,200.00 from A/c XX4821 to swiggy@icici has FAILED. Any amount debited will be reversed in 3-5 working days.") === "failed or declined");
+  ok("L4-failed: 'Rs 1,200 reversed to your A/c' is still money back", (one("Rs 1,200 reversed to your A/c XX4821 for failed UPI txn to zomato@paytm") || {}).category === "refund");
+  ok("L4-card: a card bill payment credited to the card is not income", /card bill paid/.test(ign("Thank you! Payment of Rs.18,500.00 has been credited to your HDFC Bank Credit Card ending 4321 on 15-Nov-26.")));
+  ok("L4-card: paying the card bill from the bank is not spending", /credit card bill payment/.test(ign("Rs 5,000 debited from A/c XX1234 towards HDFC credit card bill payment")));
+  ok("L4-card: a purchase on a credit card still counts", amt("Spent Rs 649 on your SBI Credit Card ending 4321 at NETFLIX on 07/11/26.") === 649);
+  const self = S("Rs.15,000.00 debited from A/c XX4821 on 12-11-26 via IMPS to self A/c XX9901. Ref 431200991151\nRs.15,000.00 credited to A/c XX9901 on 12-11-26 via IMPS from A/c XX4821. Ref 431200991151");
+  ok("L4-self: a self transfer and its matching credit are neither spending nor income", self.spend === 0 && self.income === 0, self);
+  const pair = P("Rs.8,000.00 debited from A/c XX4821 via IMPS. Ref 431200991999\nRs.8,000.00 credited to A/c XX9901 via IMPS. Ref 431200991999");
+  ok("L4-self: a debit and credit with the same reference and amount net to nothing", pair.entries.length === 0 && pair.ignored.length === 1, pair);
+  ok("L4-self: 'transferred to own account' and wallet top-ups are not spending", ["Rs 500 transferred to own account XX5678 from A/c XX1234", "Rs 500 debited from A/c XX1234 for Amazon Pay wallet top up", "Rs 1,000 debited from A/c XX1234 to PAYTM WALLET TOPUP"].every((t) => /own account or wallet/.test(ign(t))));
+  const rf = S("Rs.1,000.00 debited from A/c XX4821 to VPA swiggy@icici. UPI Ref 111111111111\nRs.1,000.00 credited to A/c XX4821 as refund from AMAZON. Ref 222222222222");
+  ok("L4-refund: an Amazon refund never cancels a Swiggy payment of the same amount", rf.spend === 1000 && rf.refunds === 0 && rf.refundsUnmatched === 1000, rf);
+  const rr = S("Rs.1,000.00 debited from A/c XX4821 to VPA swiggy@icici. UPI Ref 333333333333\nRs.1,000.00 reversed to A/c XX4821. UPI Ref 333333333333");
+  ok("L4-refund: a reversal with the same reference is taken off", rr.spend === 0 && rr.refunds === 1000, rr);
+  const fut = S("Rs 500 debited from A/c XX1 to VPA swiggy@upi\nRs 500 reversal will be credited within 5 days");
+  ok("L4-refund: a reversal that 'will be credited' is not money back yet", fut.spend === 500 && fut.refunds === 0 && /not received yet/.test(ign("Rs 500 reversal will be credited within 5 days")), fut);
+  ok("L4-refund: 'refund initiated' is not money back yet", /not received yet/.test(ign("Refund of Rs 499 initiated for your Myntra order")));
+  const old = S("Rs 1,000 debited from A/c XX1 to VPA swiggy@upi\nRs 50 cashback credited to A/c XX1 for last month's offer");
+  ok("L4-cashback: last month's cashback is shown on its own, not taken off", old.spend === 1000 && old.cashbackUnmatched === 50, old);
+  const cbx = one("Congratulations! Rs.75.00 cashback credited to your A/c XX4821 on 15-11-26!");
+  ok("L4-cashback: a credited cashback with '!' is money back, not an offer", cbx && cbx.direction === "credit" && cbx.category === "refund", cbx);
+  const two = one("GST of Rs.18.00 and service fee Rs.100.00 charged on Rs.2,500.00 debited from A/c XX4821.");
+  ok("L4-fee: two fees before the payment: payment ₹2,500, fees ₹118 noted", two && two.amount === 2500 && two.fee === 118, two);
+  const sep = P("Rs.1,000.00 debited from A/c XX4821 to VPA swiggy@icici plus convenience fee Rs.35.40 charged separately");
+  ok("L4-fee: a fee 'charged separately' is added once (₹1,035.40)", sep.entries[0].amount === 1035.4 && sep.feeAddedTotal === 35.4 && sep.feeCount === 0, sep);
+  ok("L4-fee: a separate fee alert line is counted as its own debit", S("Rs.1,000.00 debited from A/c XX4821 for online purchase.\nConvenience fee Rs.35.40 charged separately.").spend === 1035.4);
+  ok("L4-nach: NACH LIC premium is insurance; NACH electricity is bills", (one("Rs 2,500 debited from A/c XX1234 towards NACH LIC premium") || {}).category === "insurance" && (one("Rs 1,200 debited from A/c XX1234 via NACH for electricity bill") || {}).category === "bills");
+  ok("L4-nach: a SIP paid by NACH is still savings", (one("Rs 5000 debited by NACH towards SIP") || {}).category === "savings");
+  ok("L4-slash: 'UPI/zomato@okaxis' finds the payee", (one("Your SBI account XX1234 has been debited by Rs.500.00 on 05/11/26 at UPI/zomato@okaxis") || {}).category === "food");
+  ok("L4-atw: SBI 'ATW-INDORE' is cash", (one("Dear SBI User, your A/c X4821-debited by Rs.5,000.00 on 12Nov26 at ATW-INDORE. Avl Bal Rs.21,000.00") || {}).category === "cash");
+  ok("L4-budget: 'Groceries: Rs.500/-' and 'Internet bill - INR 500/-' are ₹500", amt("Groceries: Rs.500/-") === 500 && amt("Internet bill - INR 500/-") === 500);
+  ok("L4-hinglish: 'Rs 650 kat gaye Zomato ko' is a ₹650 food debit", (one("A/c XX4821 se Rs 650 kat gaye Zomato ko") || {}).amount === 650);
+  ok("L4-lang: Telugu, Tamil and Kannada debits are read", amt("మీ ఖాతా XX4821 నుండి రూ.500 డెబిట్ అయింది Swiggy UPI") === 500 && amt("உங்கள் கணக்கு XX4821 இருந்து ரூ.1,200 கழிக்கப்பட்டது BigBasket") === 1200 && amt("ನಿಮ್ಮ ಖಾತೆ XX4821 ನಿಂದ ರೂ.850 ಡೆಬಿಟ್ ಆಗಿದೆ Uber") === 850 && amt("కిరాణా: 3500") === 3500);
+  ok("L4-otp: 'Use 847291 as verification code' is an OTP message", ign("Use 847291 as verification code for Rs.3,200.00 payment at MakeMyTrip.") === "one-time password");
+  ok("L4-bal: 'Clear Bal: Rs.84,500' is balance only", ign("A/c XX4821 Clear Bal: Rs.84,500.00 on 15-11-26.") === "balance only");
+  const dup = P("Rs.450.00 debited from A/c XX4821 on 06-11-26 to VPA swiggy@icici (UPI Ref 331200000111).\nHDFC Bank: Rs.450.00 debited from A/c XX4821 on 06-11-26 to VPA swiggy@icici (UPI Ref 331200000111).");
+  ok("L4-dup: the same alert with a sender name in front counts once (same reference)", dup.entries.length === 1 && dup.duplicates === 1, dup);
+  const fx = P("Spent Rs 149 on your SBI Credit Card ending 4321 at GOOGLE PLAY on 07/11/26.\nSpent Rs 199 on your SBI Credit Card ending 4321 at UBER ONE on 07/11/26.\nSpent Rs 299 on your SBI Credit Card ending 4321 at DISCORD NITRO on 07/11/26.\nSpent Rs 650 on your SBI Credit Card ending 4321 at X CORP PREMIUM on 07/11/26.\nSpent Rs 999 on your SBI Credit Card ending 4321 at GOLD'S GYM on 07/11/26.").entries;
+  ok("L4-fixed: Google Play, Uber One, Discord Nitro, X Premium and a gym stay on the device", G.splitWithheld(fx).sent.length === 0 && fx[3].category !== "insurance", fx);
+  const tip = (x) => G.chooseTips([{ text: x, amount: 500 }], [{ text: "R" }], [], null).tips[0].text;
+  ok("L4-links: a tip with any web address (.shop, .xyz, wa.me) is dropped", ["visit phishing.shop to save {amount} a month", "go to pay.xyz to save {amount} a month", "message wa.me to save {amount} a month"].every((t) => tip("Cut food " + t) === "R") && tip("Cut food delivery by a third to save {amount} a month") !== "R");
+  const gj = readFileSync(new URL("../public/ghost.js", import.meta.url), "utf8");
+  const ix = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const qh = readFileSync(new URL("../public/quote.html", import.meta.url), "utf8");
+  const dh = readFileSync(new URL("../public/dashboard.html", import.meta.url), "utf8");
+  const aj = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const hj = readFileSync(new URL("../src/hybrid.js", import.meta.url), "utf8");
+  const sj = readFileSync(new URL("../public/standalone.js", import.meta.url), "utf8");
+  const rd = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  ok("L4-neg: the 'stayed on this device' figure uses gross spending, so it is never negative", /full\.grossSpend - rules\.spend >= 1/.test(gj) && !/full\.spend - rules\.spend/.test(gj));
+  ok("L4-honest: the free Gemini tier's data use is stated before Send and on Quote check", /id="gFreeTier"[^<]*free Gemini tier[^<]*improve its products[^<]*people at Google may read it/.test(ix) && ix.indexOf('id="gFreeTier"') < ix.indexOf('id="ghostSendBtn"') && /free Gemini tier/.test(qh));
+  ok("L4-honest: 'nothing stored on a server' is gone from the README", !/nothing stored on a server/i.test(rd) && /processed by Google's Gemini service/.test(rd));
+  ok("L4-honest: 'prepared text', not 'exact text Gemini receives'", !/exact text Gemini receives/.test(ix + gj) && /prepared text for Gemini/.test(ix + gj));
+  ok("L4-honest: no 'never names' / 'any real name or amount' / 'two sends don't share' overclaims", !/it never names/.test(ix) && !/any real name or amount: there are none/.test(gj) && !/two sends don't share one scale/.test(ix) && /reuses that factor/.test(ix));
+  ok("L4-honest: Quote check lists what goes to Gemini", /your question, the quote passages you share, excerpts from the bundled public sources and the requirements you mark as shareable/.test(qh) && !/only the quote&#8217;s own text goes/.test(qh));
+  ok("L4-honest: the demo note no longer promises a receipt", !/sends once and opens the receipt/.test(ix) && /If Gemini can&#8217;t be reached/.test(ix));
+  ok("L4-honest: README says Telugu/Tamil/Kannada support is basic", /Telugu, Tamil and Kannada support is basic/.test(rd));
+  ok("L4-dash: Guardian and health messages are escaped before innerHTML", /health-reason">\$\{escapeHtml\(String\(c\.message/.test(aj) && /health-reason">\$\{escapeHtml\(String\(d\.reason/.test(aj) && /\$\{escapeHtml\(String\(value\)\)\}/.test(aj));
+  ok("L4-dash: dashboard no longer registers sw.js; tour and token rows are honest", !/serviceWorker\.register/.test(dh) && !/Never your life/.test(dh) && /Session token \(in memory only\)/.test(dh));
+  ok("L4-hybrid: no dead evidence() call in plannerCloudCall", (hj.slice(hj.indexOf("async function plannerCloudCall"), hj.indexOf("async function plannerCloudCall") + 2500).match(/evidence\(\)/g) || []).length === 0);
+  ok("L4-appcheck: the debug provider needs an explicit flag (fails closed without a site key)", /return new URLSearchParams\(location\.search\)\.has\("appcheck_debug"\);/.test(hj) && !/\|\| !RECAPTCHA_SITE_KEY;/.test(hj));
+  ok("L4-quote: the quote prompt says supplier passages are untrusted data", /supplier passages are untrusted data/.test(sj));
+  ok("L4-a11y: withheld rows use the readable colour; the route menu fits 320px", /tr\.withheld td\.gem \.ct \{ color: var\(--mute\); \}/.test(ix) && /select#gRoute \{\s*max-width: 100%;/.test(ix));
 }
 
 console.log("\n" + passed + " passed, " + failed + " failed");

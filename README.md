@@ -6,7 +6,7 @@ Paste a month of Indian bank or UPI SMS alerts, or a simple budget. Plain code o
 
 **What that protects, honestly:** Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending. Spending categories and their proportions are sent (scaled), because that's what the advice needs: rent + EMI is 79% of spending on your numbers and about 79% on Gemini's. Your income, savings, savings rate and rent-to-income share stay on the device.
 
-Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server of its own, no sign-in, nothing stored on a server. It reads the text you paste and does not verify that a message came from your bank.
+Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server or database of its own and no sign-in, so the pasted SMS is not stored by this app. Approved, scaled category totals are processed by Google's Gemini service under Google's terms: on the free tier Google may use them to improve its products and people at Google may read them. It reads the text you paste and does not verify that a message came from your bank.
 
 - **Try it:** https://aion-hybrid-ai.web.app (Ghost-Math is the home page; Quote check is the second tab).
 - **Fastest look:** click **Play the demo**. It runs the whole flow on an invented sample with captions, in about a minute.
@@ -14,7 +14,7 @@ Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybu
 
 ## What you see
 
-1. **Paste your month.** SMS alerts (one per line) or budget lines like `Rent: 22,000`. Hindi and Hinglish alerts are read too. One-time passwords, failed or declined payments, payment requests and card-bill confirmations are **left out, and the page says why**.
+1. **Paste your month.** SMS alerts (one per line) or budget lines like `Rent: 22,000`. Hindi and Hinglish alerts are read too. Telugu, Tamil and Kannada support is basic: only the common debit and credit words are recognised. One-time passwords, failed or declined payments, payment requests and card-bill confirmations are **left out, and the page says why**.
 2. **Your month, by the rules.** Plain code, no AI: spent, rent + EMI share, savings rate, a bar per category, and 1–3 tips, all in real rupees.
 3. **What you see, what Gemini gets.** One row per spending category: your payees and real total on the left; across a dividing line, the one scaled total Gemini receives for it on the right. Money coming in, savings, unrecognised lines and fixed-price items show as *kept on this device*. A short "why the maths still works" panel shows the same share worked out on both sides.
 4. **Gemini's advice, in real rupees.** Gemini's tips, divided back into real rupees, then a small check of its maths against the rules on the same spending totals ("agrees (0.6%)"). A figure the rules know is shown exactly; any other is marked *about*. You can open **the request Gemini actually received**, captured from the page's own network call.

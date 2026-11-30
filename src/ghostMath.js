@@ -80,10 +80,14 @@ export function findAmounts(text) {
      * only when it cannot be that: no paise, no thousands commas, and another word
      * already says paid or received ("Rs 1.2 cr credited"). */
     let unit = m[2];
-    if (unit && /^cr$/i.test(unit) && (/\.\d{2}$|,/.test(m[1]) || !CR_IS_CRORE_CONTEXT.test(text))) unit = undefined;
+    /* "INR 500 Cr credited": with "credit" in the message, a bare "Cr" is the credit
+     * mark. Only a small figure with a decimal ("Rs 1.2 cr credited") is crore. */
+    if (unit && /^cr$/i.test(unit) && (/\.\d{2}$|,/.test(m[1]) || !CR_IS_CRORE_CONTEXT.test(text) ||
+        (/\bcredit(?:ed)?\b/i.test(text) && !(/\./.test(m[1]) && parseFloat(m[1]) < 100)))) unit = undefined;
     const v = m[1] != null ? toNumber(m[1], unit) : toNumber(m[3]);
     if (v != null && v > 0) {
-      if ((FEE_BEFORE.test(before) || FEE_AFTER.test(after)) && fee == null) { fee = v; continue; }
+      /* "GST of Rs.18 and service fee Rs.100 charged on Rs.2,500": every fee before the payment adds up. */
+      if (FEE_BEFORE.test(before) || FEE_AFTER.test(after)) { fee = r2((fee || 0) + v); continue; }
       if (fee == null) {
         /* "Rs.1,000 debited ... plus convenience fee Rs.35.40" or "... and Rs 10 fee has
          * been charged": note the fee too. */
@@ -94,6 +98,11 @@ export function findAmounts(text) {
       }
       return { amount: v, fee };
     }
+  }
+  if (fee == null) {
+    /* SBI's UPI alert has no Rs/INR: "A/C X1234 debited by 750.00 on date 12Nov26". */
+    const n = /\b(?:debited|credited)\s+(?:by|for|with)\s+([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![0-9.,]*\d)(?!\s*(?:%|cr\b))/i.exec(text);
+    if (n && !RUNS_ON.test(text.slice(n.index + n[0].length))) { const v = toNumber(n[1]); if (v != null && v > 0) return { amount: v, fee: null }; }
   }
   return { amount: fee, fee: null };
 }
@@ -119,7 +128,7 @@ export function findParty(text, direction) {
   if (m) return tidy(m[1].replace(/^(?:NEFT|IMPS|UPI|RTGS|ACH|NACH)[\s\-\/:]*/i, "").replace(/^[A-Z0-9]{8,}[\s\-\/:]*/, ""));
   m = t.match(/;\s*([A-Za-z][A-Za-z0-9&.' ]{1,40}?)\s+credited/i);
   if (m && direction === "debit") return tidy(m[1]);
-  const stop = "(?=\\s+(?:on|via|ref|upi|using|from|for|avl|dated|txn|is|has|thru|through)\\b|[.;,(\\n]|$)";
+  const stop = "(?=\\s+(?:on|via|ref|refno|upi|using|from|for|avl|dated|txn|is|has|thru|through|if)\\b|[.;,(\\n]|$)";
   if (direction === "debit") {
     m = t.match(new RegExp("\\b(?:to|at|towards|paid to|sent to)\\s+(?!a\\/c|ac\\b|your\\b)([A-Za-z][A-Za-z0-9&.' \\-]{1,40}?)" + stop, "i"));
     if (m) return tidy(m[1]);
@@ -128,7 +137,7 @@ export function findParty(text, direction) {
     if (m && !/^(?:neft|imps|upi|rtgs)$/i.test(m[1].trim())) return tidy(m[1]);
   }
   /* Any UPI handle left in the message (Hindi alerts put it before "को"). */
-  m = t.match(/(?:^|[\s(])([A-Za-z][\w.\-]{1,40})@[a-z][\w.\-]*/);
+  m = t.match(/(?:^|[\s(\/])([A-Za-z][\w.\-]{1,40})@[a-z][\w.\-]*/);
   if (m) { const h = m[1].replace(/[._\-]+/g, " ").replace(/\d{6,}/g, "").trim(); if (h) return tidy(h); }
   return "";
 }
@@ -151,8 +160,8 @@ export const CATEGORIES = [
   ["income", /\b(salary|sal\b|payroll|stipend|bonus|income|freelance|interest credited)\b|वेतन|सैलरी/i],
   /* Cash taken out at an ATM moves money from the bank to your pocket. It is
    * counted once here, as "Cash withdrawn", so cash spent later is not counted twice. */
-  ["cash", /\b(atm|cash withdrawal|cash wdl|cash withdrawn|withdrawn at|nwd)\b/i],
-  ["emi", /\b(emi|loan|nach|ach d|hdfc ltd|bajaj fin|finserv|home loan|car loan|personal loan)\b/i],
+  ["cash", /\b(atm|atw|cash withdrawal|cash wdl|cash withdrawn|withdrawn at|nwd)\b/i],
+  ["emi", /\b(emi|loan|hdfc ltd|bajaj fin|finserv|home loan|car loan|personal loan)\b/i],
   ["rent", /\b(rent|landlord|house owner|pg\b|hostel|maintenance)\b/i],
   ["groceries", /\b(bigbasket|blinkit|zepto|dmart|instamart|grocery|groceries|kirana|supermarket|vegetables?|milk|dairy)\b/i],
   ["food", /\b(swiggy|zomato|restaurant|cafe|starbucks|dominos|mcdonalds|kfc|food|dining|dinner|lunch|breakfast|eat|eating out)\b/i],
@@ -168,7 +177,7 @@ export const CATEGORIES = [
   ["shopping", /\b(amazon|flipkart|myntra|ajio|meesho|nykaa|croma|reliance digital|shopping|clothes|mall)\b/i],
   ["bills", /\b(airtel|jio|vodafone|bsnl|internet|mobile|phone|gas|water|power)\b/i],
   ["health", /\b(pharmacy|apollo|medplus|pharmeasy|hospital|clinic|doctor|medicine|medical|health|gym)\b/i],
-  ["insurance", /\b(insurance|lic|premium|policy)\b/i],
+  ["insurance", /\b(insurance|lic|policy|(?:insurance|policy|lic|health|term|life|motor|car|bike) premium)\b/i],
   ["savings", /\b(sip|mutual fund|zerodha|groww|ppf|rd\b|fd\b|fixed deposit|(?<!\bfrom (?:your |my |the )?(?:\w+ )?)savings?|invest(?:ment)?)\b/i],
   ["education", /\b(school|college|tuition|fees|course|udemy|books?)\b/i],
 ];
@@ -207,9 +216,9 @@ export function categorize(label, direction, kind) {
 
 /* English, Hindi and common Hinglish words. (?<![a-z]) instead of \b so that
  * "Rs500debited" still reads; Devanagari words need no boundary. */
-const DEBIT_RE = /(?<![a-z])(debited|debit|spent|paid|sent|withdrawn|purchase|txn of|transferred to|dr\b|bheje|bheja|kharch|kata|kate)|डेबिट|कटे|काटे|भेजे|भुगतान|खर्च/i;
-const CREDIT_RE = /(?<![a-z])(credited|received|deposited|cr\b|refund|reversed|cashback|mile|mila|aaye)|जमा|क्रेडिट|प्राप्त|मिले/i;
-const SMS_HINT = /\b(a\/c|acct|account|upi|vpa|card|neft|imps|debited|credited|spent|ref\s*no)\b|खाते|यूपीआई/i;
+const DEBIT_RE = /(?<![a-z])(debited|debit|spent|paid|sent|withdrawn|purchase|txn of|transferred to|charged(?!\s+back)|dr\b|bheje|bheja|kharch|kata|kate|kat(?= +(?:gaye|gaya|gye|gya)\b))|डेबिट|कटे|काटे|भेजे|भुगतान|खर्च|డెబిట్|டெபிட்|கழிக்கப்பட்ட|ಡೆಬಿಟ್|ಕಡಿತ/i;
+const CREDIT_RE = /(?<![a-z])(credited|received|deposited|cr\b|refund|reversed|cashback|mile|mila|aaye)|जमा|क्रेडिट|प्राप्त|मिले|క్రెడిట్|జమ|கிரெடிட்|வரவு|ಕ್ರೆಡಿಟ್|ಜಮಾ/i;
+const SMS_HINT = /\b(a\/c|acct|account|upi|vpa|card|neft|imps|debited|credited|spent|ref\s*no)\b|खाते|यूपीआई|ఖాతా|கணக்கு|ಖಾತೆ/i;
 
 /* Messages that mention money but are not a transaction: they are left out and
  * counted, never added to the month. */
@@ -217,17 +226,23 @@ const SMS_HINT = /\b(a\/c|acct|account|upi|vpa|card|neft|imps|debited|credited|s
  * OTP" or "Thank you for banking with us", and those must still count. */
 export const IGNORE_RULES = [
   /* an actual code is in the message, not just a warning about OTPs */
-  ["one-time password", /\b(?:otp|one[- ]time password|verification code)\b[^\n]{0,60}?\b(?:is|:)\s*\d{4,8}\b|\b\d{4,8}\s+is\s+(?:your|the)\s+(?:otp|one[- ]time password)\b|\b(?:use|enter)\s+(?:the\s+)?(?:otp|one[- ]time password|code)\s*:?\s*\d{4,8}\b|\botp\s*:?\s*\d{4,8}\s+(?:to|for)\b/i],
+  ["one-time password", /\b(?:use|enter)\s+\d{4,8}\s+as\s+(?:your\s+|the\s+)?(?:otp|one[- ]time password|verification code|code)\b|\b(?:otp|one[- ]time password|verification code)\b[^\n]{0,60}?\b(?:is|:)\s*\d{4,8}\b|\b\d{4,8}\s+is\s+(?:your|the)\s+(?:otp|one[- ]time password)\b|\b(?:use|enter)\s+(?:the\s+)?(?:otp|one[- ]time password|code)\s*:?\s*\d{4,8}\b|\botp\s*:?\s*\d{4,8}\s+(?:to|for)\b/i],
   /* A budget line or message in another currency is not counted as rupees. */
   ["not in rupees (another currency)", /^(?!.*(?:₹|\brs\.?\s*\d|\binr\b|रु|రూ|ரூ|ರೂ)).*(?:(?:^|[\s:=(])(?:usd|us\$|eur|aed|gbp|sgd|cad|aud|bdt)\s*\d|[$€£¥৳]\s*\d|\d\s*(?:usd|eur|aed|gbp|dollars?|euros?|pounds?|dirhams?)\b)/i],
   /* "Get Rs 200 cashback", "cashback will be credited", "valid till": an offer, not money back.
    * Cashback counts only once it says it was credited. */
-  ["cashback offer, not money back yet", /^(?=.*\bcash ?back\b)(?=.*(?:\b(?:get|earn|win|will be|shall be|would be|within|valid (?:till|until|upto|up to)|on your next|spend|pay with|use code)\b|!)).*/i],
+  ["cashback offer, not money back yet", /^(?=.*\bcash ?back\b)(?:(?=.*(?:\b(?:get|earn|win|will be|shall be|would be|within|valid (?:till|until|upto|up to)|on your next|spend|pay with|use code)\b))|(?!.*\bcash ?back\s+(?:of\s+\S+\s+)?(?:has been\s+|is\s+|was\s+)?credited\b)(?=.*!)).*/i],
   /* a failed payment; but a "reversed" or "refunded to your account" one is money back */
-  ["failed or declined", /^(?!.*\b(?:reversed|credited back|has been (?:refunded|credited)|refunded to)\b).*\b(failed|declined|unsuccessful|could not be (?:processed|completed)|not been processed)\b/i],
+  ["failed or declined", /^(?!.*\b(?:(?<!\b(?:will|shall|would|to|may)\s+be\s+)reversed|credited back|has been (?:refunded|credited)|refunded to)\b).*\b(failed|declined|unsuccessful|could not be (?:processed|completed)|not been processed)\b/i],
+  /* "Reversal will be credited within 5 days", "refund initiated": not money back yet. */
+  ["refund or reversal not received yet", /\b(?:refund|reversal|cash ?back)\b.{0,40}\b(?:will be|shall be|would be|to be)\s+(?:credited|processed|refunded|reversed)\b|\b(?:refund|reversal)\s+(?:of\s+.{0,25}?)?(?:has been\s+|is\s+)?(?:initiated|requested|in process|under process|being processed)\b|\bwill be (?:refunded|reversed)\b/i],
   ["payment request, not a payment", /\b(has requested|requested (?:money|rs|inr|₹|payment)|collect request|is requesting)\b/i],
-  ["card bill paid (already counted where it left your bank)", /received towards your\b.*\bcard\b|\bpayment of\b.*\breceived\b.*\b(?:credit )?card\b/i],
-  ["balance only", /^(?!.*\b(debited|credited|spent|paid|sent|received)\b).*\b(?:balance|bal)\b.*\b(?:is|as on)\b/i],
+  ["card bill paid (already counted where it left your bank)", /received towards your\b.*\bcard\b|\bpayment of\b.*\b(?:received|credited)\b.*\b(?:credit )?card\b|\bcredited to your\b.{0,25}\bcredit ?card\b/i],
+  /* Paying the card bill from the bank: the card's own purchases are the spending. */
+  ["credit card bill payment (the card's purchases are the spending)", /\b(?:towards|for|to)\b.{0,30}\bcredit ?card\b.{0,20}\b(?:bill|dues|payment|outstanding)\b|\bcredit ?card (?:bill|dues) (?:payment|paid)\b/i],
+  /* Money moved to your own account or loaded into a wallet is not spent yet. */
+  ["moved to your own account or wallet (not spending)", /\b(?:to|from)\s+self\b|\bself\s+(?:a\/c|ac|acct|account|transfer)\b|\bown\s+(?:a\/c|ac|acct|account)\b|\bwallet\s*(?:load(?:ed)?|top[- ]?up|topup|recharge)\b|\b(?:add(?:ed)?|load(?:ed)?)\s+(?:money\s+)?to\s+(?:your\s+)?(?:\w+\s+){0,2}wallet\b/i],
+  ["balance only", /^(?!.*\b(debited|credited|spent|paid|sent|received)\b).*\b(?:balance|bal)\b(?:.*\b(?:is|as on)\b|\s*:)/i],
   /* Loan and card offers ("Pre-approved personal loan of Rs.5,00,000 ... Apply now",
    * "Get up to Rs 2 lakh credited in 10 minutes"). A real alert names a masked account,
    * a card's last digits or a reference number; a promo does not, so with one of
@@ -277,7 +292,7 @@ function parseSmsLine(line) {
 
 /* "Rent: 25,000" | "Home loan EMI - ₹12,450" | "Salary 85000" | "Groceries 6k" |
  * "Rent for flat 4B: 22,000" (the amount is the LAST number on the line). */
-const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?|రూ\.?|ரூ\.?|ರೂ\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k|l)?\b\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
+const BUDGET_RE = /^\s*[-*•]?\s*(.{2,60}?)\s*[:=\-–—]?\s*(?:rs\.?|inr|₹|रु\.?|రూ\.?|ரூ\.?|ರೂ\.?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(lakhs?|lacs?|crores?|cr|k|l)?\b\s*(?:\/-)?\s*(?:\/\s*(?:month|mo|m)\b|per month|a month|pm\b)?\s*(?:\(([^)]{0,60})\))?\s*$/i;
 /* A typed line with one of these words is money coming in, not a spend. */
 const INCOME_LABEL = /\b(salary|sal|payroll|income|stipend|bonus|freelance|take[- ]?home|in[- ]?hand|earnings|pay|received|reimburse(?:d|ments?)?|refund(?:ed|s)?|reversed|reversal|cash ?back|charge ?back|money back|interest credited)\b|वेतन|सैलरी|तनख्वाह/i;
 /* A typed line that MAY be money coming in ("fuel allowance", "maid wages"):
@@ -323,7 +338,7 @@ function parseBudgetLine(line) {
   if (amount == null || amount <= 0) return null;
   /* A label needs a word in it (not just "Rs" or another number), and no currency
    * sign of its own (that would make the line an SMS, not a budget line). */
-  if (!/[A-Za-zऀ-ॿ]{2}/.test(label.replace(/\b(?:rs|inr)\b/gi, "")) || /₹|৳|\brs\.?\s*\d/i.test(label)) return null;
+  if (!/[\p{L}\p{M}]{2}/u.test(label.replace(/\b(?:rs|inr)\b/gi, "")) || /₹|৳|\brs\.?\s*\d/i.test(label)) return null;
   const direction = INCOME_LABEL.test(label) ? "credit" : "debit";
   const category = categorize(label, direction, "merchant");
   /* A budget label is treated as private too ("Rent to Mr Sharma"): it is
@@ -369,6 +384,16 @@ export function normalizeText(text) {
 /* A line that reads like a bank alert never falls back to the budget-line reader,
  * which takes the last number ("... Call 18001234" is not ₹1,80,01,234). */
 const BANK_LIKE = /\b(?:debited|credited|debit|credit)\b|\b(?:a\/c|acct|account)\s*(?:no\.?\s*)?[x*]+\d|\b(?:upi|ref)\s*(?:ref|no)\b|\bnot you\b|\bavl\.? ?bal\b/i;
+/* A bank reference ("UPI Ref 331200000111", "Ref 4312009911", "Refno 4312..."). */
+const REF_RE = /\b(?:upi\s*)?ref(?:erence)?\.?\s*(?:no\.?|id|#)?\s*[:.]?\s*(\d{8,16})\b|\bupi[:\/\s]*(\d{10,16})\b|\butr\s*(?:no\.?)?\s*:?\s*(\w{10,22})\b/i;
+export function findRef(line) {
+  const m = REF_RE.exec(String(line));
+  return m ? (m[1] || m[2] || m[3]) : null;
+}
+/* A fee the bank says was charged on top ("plus convenience fee Rs.35.40 charged
+ * separately") is part of what was paid; one that may already be inside the debit is not added. */
+const FEE_ON_TOP = /\b(?:charged separately|separately charged|charged additionally|additionally charged|extra charge|in addition|over and above|on top)\b/i;
+const OWN_MOVE = "moved to your own account or wallet (not spending)";
 export function parseInput(text) {
   let raw = normalizeText(text).replace(/\r/g, "");
   /* A huge paste is cut BEFORE any parsing, at the last full line inside the
@@ -386,6 +411,7 @@ export function parseInput(text) {
   chunks = chunks.flatMap(splitLongLine);
   const entries = [], skipped = [], ignored = [];
   const seen = new Set();
+  const ownMoveRefs = new Set();
   let duplicates = 0, overLimit = 0, overLimitTotal = 0, unclearDirection = 0;
   chunks.forEach((chunk) => {
     const line = chunk.trim();
@@ -395,13 +421,26 @@ export function parseInput(text) {
     if (seen.has(key)) { duplicates++; return; }
     seen.add(key);
     const why = ignoreReason(line);
-    if (why) { ignored.push({ line: line.slice(0, 80), reason: why }); return; }
+    if (why) {
+      if (why === OWN_MOVE) { const ref = findRef(line), a = findAmount(line); if (ref && a != null) ownMoveRefs.add(ref + "|" + a); }
+      ignored.push({ line: line.slice(0, 80), reason: why }); return;
+    }
     const bankLike = SMS_HINT.test(line) && BANK_LIKE.test(line);
     const e = bankLike ? parseSmsLine(line) : (SMS_HINT.test(line) ? parseSmsLine(line) : null) || parseBudgetLine(line) || parseSmsLine(line);
+    if (e) {
+      const ref = findRef(line);
+      if (ref) e.ref = ref;
+      /* The other half of a move between your own accounts (same reference and amount). */
+      if (ref && ownMoveRefs.has(ref + "|" + e.amount)) { ignored.push({ line: line.slice(0, 80), reason: OWN_MOVE }); return; }
+      /* The same alert with a sender name in front ("HDFC Bank: Rs.450 ..."): same reference, amount and direction. */
+      if (ref && entries.some((x) => x.ref === ref && x.amount === e.amount && x.direction === e.direction)) { duplicates++; return; }
+      if (e.fee && FEE_ON_TOP.test(line)) { e.amount = r2(e.amount + e.fee); e.feeAdded = true; }
+    }
     if (!e) { skipped.push(line.slice(0, 80)); if (findAmount(line) != null) unclearDirection++; }
     else if (entries.length >= MAX_ENTRIES) { overLimit++; overLimitTotal += e.amount; }
     else entries.push(Object.assign({ id: "T" + (entries.length + 1), unclear: mayBeIncome(e, line), fixedPrice: namesPlan(e, line),
-      cashback: e.direction === "credit" && e.category === "refund" && /\bcash ?back\b/i.test(line) }, e));
+      cashback: e.direction === "credit" && e.category === "refund" && /\bcash ?back\b/i.test(line),
+      earlier: /\b(?:last|previous|earlier|prior)\s+(?:month|order|purchase|offer|txn|transaction)/i.test(line) }, e));
   });
   /* The same payment typed as a budget line and pasted as a bank SMS ("Rent: 20,000"
    * and "Rs.20,000 debited ... landlord@upi Rent") is one payment: same direction,
@@ -418,9 +457,21 @@ export function parseInput(text) {
     crossDuplicates.push({ line: b.party.slice(0, 60), amount: b.amount, category: b.category });
     return false;
   });
+  /* A debit and a credit with the same reference and amount, neither a refund, is money
+   * moved between your own accounts: neither half is spending or income. */
+  for (let i = kept.length - 1; i >= 0; i--) {
+    const c = kept[i];
+    if (c.direction !== "credit" || c.category === "refund" || !c.ref) continue;
+    const j = kept.findIndex((d) => d.direction === "debit" && d.ref === c.ref && Math.abs(d.amount - c.amount) < 1);
+    if (j < 0) continue;
+    ignored.push({ line: "two halves of one transfer (reference " + "…" + String(c.ref).slice(-4) + ")", reason: OWN_MOVE });
+    kept.splice(i, 1); kept.splice(j < i ? j : j, 1); i = Math.min(i, kept.length);
+  }
   kept.forEach((e, i) => { e.id = "T" + (i + 1); });
   /* unclearDirection: skipped lines that had a rupee amount but no paid / received word. */
-  const fees = kept.filter((e) => e.fee); return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, rawCut, feeCount: fees.length, feeTotal: r2(fees.reduce((a, e) => a + e.fee, 0)), overLimitTotal: r2(overLimitTotal), unclearDirection };
+  const fees = kept.filter((e) => e.fee && !e.feeAdded), feesAdded = kept.filter((e) => e.feeAdded);
+  return { entries: kept, skipped, ignored, duplicates, crossDuplicates, overLimit, rawCut, feeCount: fees.length, feeTotal: r2(fees.reduce((a, e) => a + e.fee, 0)),
+    feeAddedCount: feesAdded.length, feeAddedTotal: r2(feesAdded.reduce((a, e) => a + e.fee, 0)), overLimitTotal: r2(overLimitTotal), unclearDirection };
 }
 
 /* ------------------------------ the rule engine ------------------------------ */
@@ -429,7 +480,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 /** Real-rupee figures, computed here and only here. */
 export function summarize(entries) {
-  let income = 0, spend = 0, invested = 0, refunds = 0, refundsUnmatched = 0, cashback = 0;
+  let income = 0, spend = 0, invested = 0, refunds = 0, refundsUnmatched = 0, cashback = 0, cashbackUnmatched = 0;
   const by = {}, count = {};
   const list = entries || [];
   /* A refund lowers spending only when the payment it gives back is in this paste
@@ -437,13 +488,19 @@ export function summarize(entries) {
    * otherwise make this month look cheaper than it was. */
   const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const debits = list.filter((e) => e.direction === "debit" && e.category !== "savings");
-  const matches = (r) => debits.some((d) => (norm(r.party) && (norm(d.party).includes(norm(r.party)) || norm(r.party).includes(norm(d.party))) && norm(d.party).length > 2 && r.amount <= d.amount + 1) || Math.abs(d.amount - r.amount) < 1);
+  /* Matched by the bank reference first, then by the same payee for no more than was
+   * paid. The amount alone never links two payments (₹1,000 back from Amazon does not
+   * cancel ₹1,000 paid to Swiggy). */
+  const samePayee = (r, d) => norm(r.party) && norm(d.party).length > 2 && (norm(d.party).includes(norm(r.party)) || norm(r.party).includes(norm(d.party)));
+  const matches = (r) => debits.some((d) => (r.ref && d.ref === r.ref && r.amount <= d.amount + 1) || (samePayee(r, d) && r.amount <= d.amount + 1));
   list.forEach((e) => {
     /* A refund or reversal is money back, not income: it lowers spending. */
     if (e.direction === "credit" && e.category === "refund") {
       /* Cashback rarely names the payment it came with, but it is money back on this
        * month's spending, so it always lowers it (and is labelled as cashback). */
-      if (e.cashback) { cashback += e.amount; refunds += e.amount; }
+      /* Cashback counts against this month only when it names a payment in this paste;
+       * otherwise (or "for last month's offer") it is shown on its own, not taken off. */
+      if (e.cashback) { if (!e.earlier && matches(e)) { cashback += e.amount; refunds += e.amount; } else cashbackUnmatched += e.amount; }
       else if (matches(e)) refunds += e.amount; else refundsUnmatched += e.amount;
     }
     else if (e.direction === "credit") income += e.amount;
@@ -459,7 +516,7 @@ export function summarize(entries) {
   const grossSpend = spend;
   spend = Math.max(0, spend - refunds);
   return {
-    income: r2(income), spend: r2(spend), grossSpend: r2(grossSpend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), cashback: r2(cashback), breakdown,
+    income: r2(income), spend: r2(spend), grossSpend: r2(grossSpend), invested: r2(invested), refunds: r2(refunds), refundsUnmatched: r2(refundsUnmatched), cashback: r2(cashback), cashbackUnmatched: r2(cashbackUnmatched), breakdown,
     rentEmi: r2(housing),
     /* Share of income when income is known, otherwise of spending (and labelled so). */
     rentEmiShare: income > 0 ? housing / income : spend > 0 ? housing / spend : 0,
@@ -535,17 +592,17 @@ export function fillTip(text, shown) {
  * rent share of income). */
 
 /* Merchants whose prices are public plan prices. */
-export const KNOWN_PRICE_RE = /\b(netflix|spotify|prime|hotstar|jiohotstar|disney|youtube|apple|icloud|google one|zee5|sonyliv|sony liv|jiocinema|jio cinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|gemini|claude|grok|canva|notion|microsoft 365|office 365|xbox|playstation|tata ?play|dish ?tv|d2h|airtel|jio|vodafone|vi|bsnl|recharge|prepaid|postpaid|dth|ott|mobile|phone|broadband|wi-?fi|internet|fib(?:er|re)(?:net)?|data pack)\b/i;
+export const KNOWN_PRICE_RE = /\b(google ?play|play store|uber one|discord|nitro|x premium|x corp|twitter blue|steam|gym|fastag|ola money|netflix|spotify|prime|hotstar|jiohotstar|disney|youtube|apple|icloud|google one|zee5|sonyliv|sony liv|jiocinema|jio cinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|gemini|claude|grok|canva|notion|microsoft 365|office 365|xbox|playstation|tata ?play|dish ?tv|d2h|airtel|jio|vodafone|vi|bsnl|recharge|prepaid|postpaid|dth|ott|mobile|phone|broadband|wi-?fi|internet|fib(?:er|re)(?:net)?|data pack)\b/i;
 
 /* The same merchants spelled run-together, as UPI handles often are ("mobileplan@ybl",
  * "netflixupi@icici"). Matched inside the party with spaces and punctuation removed.
  * Only longer, distinctive names: a false match just keeps a line on the device. */
-export const KNOWN_PRICE_JOINED_RE = /(netflix|amazonprime|primevideo|spotify|hotstar|youtube|icloud|googleone|zee5|sonyliv|jiocinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|microsoft365|office365|playstation|tataplay|dishtv|airtel|vodafone|bsnl|recharge|prepaid|postpaid|mobile|phone(?!pe)|broadband|wifi|internet|fiber|fibre|datapack)/i;
+export const KNOWN_PRICE_JOINED_RE = /(googleplay|playstore|uberone|discord|xpremium|twitterblue|fastag|netflix|amazonprime|primevideo|spotify|hotstar|youtube|icloud|googleone|zee5|sonyliv|jiocinema|mxplayer|audible|kindle|linkedin|chatgpt|openai|microsoft365|office365|playstation|tataplay|dishtv|airtel|vodafone|bsnl|recharge|prepaid|postpaid|mobile|phone(?!pe)|broadband|wifi|internet|fiber|fibre|datapack)/i;
 
 /* The payee is not always readable ("debited ... for Airtel recharge"), so a bank
  * alert is searched whole for the distinctive names and plan words. Words that sit in
  * bank boilerplate ("mobile banking", "call our phone line") are not in this list. */
-const PLAN_IN_ALERT_RE = /\b(netflix|spotify|prime (?:video|membership|subscription|plan|lite|music)|amazon prime|hotstar|jiohotstar|youtube|icloud|apple (?:music|tv|one)|google ?one|zee5|sony ?liv|jio ?cinema|mx ?player|audible|kindle|linkedin|chatgpt|openai|canva|microsoft 365|office 365|xbox|playstation|tata ?play|dish ?tv|d2h|airtel|jio|vodafone|bsnl|recharge[ds]?|prepaid|postpaid|dth|broadband|data pack|(?:mobile|phone|internet|wi-?fi) (?:bill|plan))\b/i;
+const PLAN_IN_ALERT_RE = /\b(google ?play|play store|uber one|discord|nitro|x premium|x corp|twitter blue|steam|gym|fastag|ola money|netflix|spotify|prime (?:video|membership|subscription|plan|lite|music)|amazon prime|hotstar|jiohotstar|youtube|icloud|apple (?:music|tv|one)|google ?one|zee5|sony ?liv|jio ?cinema|mx ?player|audible|kindle|linkedin|chatgpt|openai|canva|microsoft 365|office 365|xbox|playstation|tata ?play|dish ?tv|d2h|airtel|jio|vodafone|bsnl|recharge[ds]?|prepaid|postpaid|dth|broadband|data pack|(?:mobile|phone|internet|wi-?fi) (?:bill|plan))\b/i;
 function namesPlan(e, line) {
   /* A payments bank named after a phone company says nothing about what was bought. */
   return e.source === "sms" && PLAN_IN_ALERT_RE.test(line.replace(/\b(?:airtel|jio) payments? bank\b/gi, " "));
@@ -791,7 +848,8 @@ function restoreResult(json, k, exact, totals) {
  * them means "stop it entirely" (e.g. cut all shopping), which is not a
  * believable tip, so it is left out; cancelling one subscription is allowed. */
 /* A tip never carries a link, a web address or a phone number (a model can invent a phishing one). */
-const LINK_OR_NUMBER_RE = /https?:|www\.|\b[a-z0-9-]+\.(?:com|in|net|org|ly|io|app)\b|\b\d{10,}\b|\+91|@[a-z]/i;
+/* Any web address, whatever its ending (phishing.shop, pay.xyz, wa.me), drops the tip. */
+const LINK_OR_NUMBER_RE = /https?:|www\.|(?<![\d.])\b[a-z0-9-]*[a-z][a-z0-9-]*\.[a-z]{2,12}\b(?!\.\d)|\b\d{10,}\b|\+91|@[a-z]/i;
 export function chooseTips(modelTips, rulesTips, wholeAmounts, sentSummary) {
   const whole = new Set((wholeAmounts || []).filter((x) => x >= 100).map((x) => Math.round(x)));
   /* A model tip must stay inside what the model was shown (the sent totals): it may

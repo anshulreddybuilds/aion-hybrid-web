@@ -37,6 +37,7 @@
     if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
     if (p.overLimit) parts.push(p.overLimit + (p.overLimit === 1 ? " line" : " lines") + " past the " + p.maxEntries + "-line limit, not counted (" +
       H.ghost.rupees(p.overLimitTotal || 0) + " in all; paste fewer lines to include them)");
+    if (p.feeAddedCount) parts.push(p.feeAddedCount + " × fee the bank says was charged on top (" + H.ghost.rupees(p.feeAddedTotal || 0) + " in all, added to that payment)");
     if (p.feeCount) parts.push(p.feeCount + " × fee named in the same message (" + H.ghost.rupees(p.feeTotal || 0) + " in all, shown here but not added: the bank may have included it)");
     if (p.rawCut) parts.push("the paste was too long, so the last " + p.rawCut.lines + (p.rawCut.lines === 1 ? " line" : " lines") +
       " (" + Math.round(p.rawCut.chars / 1000) + " KB past the " + Math.round((p.maxRawChars || 250000) / 1000) + " KB limit) were not read at all");
@@ -123,7 +124,7 @@
     var r = $("gRoute").value;
     $("gSendHint").textContent = r === "only_on_device" && H.state.nano !== "ready"
       ? "Gemini Nano is not ready here, so this route cannot answer. The rules above still stand."
-      : dev ? "Nothing leaves this device on this route." : "Only the right-hand column leaves, through App Check.";
+      : dev ? "Nothing leaves this device on this route." : "Only the right-hand column goes into the request; App Check checks the request separately.";
     if (!prepared || !prepared.count) $("gSendHint").textContent = "Read a month first.";
     b.disabled = demo.on || inFlight > 0 || !prepared || !prepared.count || (r === "only_on_device" && H.state.nano !== "ready");
     if (inFlight > 0) b.textContent = "Working…";
@@ -138,7 +139,8 @@
       (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") +
       " · gross spending " + H.ghost.rupees(s.grossSpend) + " minus " + H.ghost.rupees(s.refunds) + " refunds and cashback" +
         (s.cashback ? " (" + H.ghost.rupees(s.cashback) + " cashback)" : "") + ". The bars and the cloud use gross category totals only" +
-      (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste (not taken off)" : "");
+      (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste, or one it couldn't be matched to by reference or payee (not taken off)" : "") +
+      (s.cashbackUnmatched ? " · " + H.ghost.rupees(s.cashbackUnmatched) + " cashback that doesn't say which payment it was for (shown, not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
     $("kRentL").textContent = s.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("kRentS").textContent = H.ghost.rupees(s.rentEmi) + " of " + s.rentEmiBase;
@@ -207,7 +209,7 @@
         "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
       "Spending here means all money going out except savings. Cash taken out at an ATM is counted once, as Cash withdrawn, so do not add the cash you spend later.",
     ].forEach(function (t) { facts.appendChild(el("li", t)); });
-    $("gOutSummary").textContent = "The exact text Gemini receives (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
+    $("gOutSummary").textContent = "The prepared text for Gemini (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
     $("gOut").textContent = p.outgoing;
   }
 
@@ -408,9 +410,9 @@
     var said = function (v, same, fmt) { return v == null ? "the model gave no figure" : (same ? "the model's own sum agrees: " : "the model's own sum differs: about ") + fmt(v); };
     $("aSpend").textContent = H.ghost.rupees(full.spend);
     $("aSpendS").textContent = "the rules' figure · " + said(x.spend, x.spendExact || (r.agreement && r.agreement.spend), H.ghost.rupees) +
-      " (checked against the " + H.ghost.rupees(rules.spend) + " of spending Gemini was shown" + (rules.spend !== full.spend ? ", without the fixed plans kept on this device)" : ")") +
-      (rules.spend !== full.spend ? ". Your verified spending here is " + H.ghost.rupees(full.spend) + "; Gemini was shown " + H.ghost.rupees(rules.spend) +
-        ". The other " + H.ghost.rupees(full.spend - rules.spend) + " (fixed-price items and lines the rules could not sort) stayed on this device" : "");
+      " (checked against the " + H.ghost.rupees(rules.spend) + " of spending Gemini was shown" + (full.grossSpend - rules.spend >= 1 ? ", without the fixed plans kept on this device)" : ")") +
+      (full.grossSpend - rules.spend >= 1 ? ". Your gross spending here is " + H.ghost.rupees(full.grossSpend) + "; Gemini was shown " + H.ghost.rupees(rules.spend) +
+        ". The other " + H.ghost.rupees(full.grossSpend - rules.spend) + " (fixed-price items and lines the rules could not sort) stayed on this device" : "");
     $("aRentL").textContent = full.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("aRent").textContent = pct(full.rentEmiShare);
     $("aRentS").textContent = "the rules' figure · " + said(x.rentEmiShare, r.agreement && r.agreement.rentEmiShare, pct) + " (share of the spending it was shown)";
@@ -460,7 +462,7 @@
     $("gBodySum").textContent = (r.recorded ? "Show the request Gemini received when this was recorded" : "Show the full request Gemini actually received") +
       " (" + raw.length.toLocaleString("en-IN") + " characters: the disguised text plus the answer format)";
     $("gBodyNote").textContent = r.recorded ? "From the recording: the disguised sample, as it was sent then."
-      : "Captured from this page's own fetch() call to the Firebase AI endpoint, exactly as sent. The check watches that call only, not other browser traffic (fonts, App Check, page files), which carries none of your entries. Look for any real name or amount: there are none.";
+      : "Captured from this page's own fetch() call to the Firebase AI endpoint, exactly as sent. The check watches that call only, not other browser traffic (fonts, App Check, page files), which carries none of your entries. Look for any real name, account number or single payment: there are none. The totals are scaled by a secret factor between 0.25× and 4×.";
   }
 
   /* --------------------------- demo recording --------------------------- */

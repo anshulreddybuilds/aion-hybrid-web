@@ -124,7 +124,8 @@ function appCheckDebugAllowed() {
   const host = location.hostname;
   if (PROD_HOSTS.includes(host)) return false;
   if (LOCAL_HOSTS.includes(host)) return true;
-  return new URLSearchParams(location.search).has("appcheck_debug") || !RECAPTCHA_SITE_KEY;
+  /* Fail closed: a missing site key never switches the debug provider on by itself. */
+  return new URLSearchParams(location.search).has("appcheck_debug");
 }
 state.isProductionHost = PROD_HOSTS.includes(location.hostname);
 
@@ -518,7 +519,6 @@ async function plannerCloudCall(req) {
       if (!modelProblem || i === CLOUD_MODELS.length - 1) {
         const err = new Error(attempts.join("\n"));
         err.code = e && e.code;
-        err.sendEvidence = evidence();
         throw err;
       }
     }

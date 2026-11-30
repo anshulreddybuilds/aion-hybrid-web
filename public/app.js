@@ -1197,8 +1197,8 @@ function healthRow(label, value, tone) {
   // already uses, so a new panel does not arrive looking like a
   // different application.
   return (
-    `<div class="row-item"><span class="row-title">${label}</span>` +
-    `<span class="health-value ${tone || ""}">${value}</span></div>`
+    `<div class="row-item"><span class="row-title">${escapeHtml(String(label))}</span>` +
+    `<span class="health-value ${escapeHtml(String(tone || ""))}">${escapeHtml(String(value))}</span></div>`
   );
 }
 
@@ -1271,7 +1271,7 @@ function renderSystemHealth(health) {
   // broken machine.
   const reasons = omitted.concat(net.available ? [] : [net])
     .filter((d) => d && d.available === false && d.reason)
-    .map((d) => `<div class="row-sub health-reason">${d.reason}</div>`);
+    .map((d) => `<div class="row-sub health-reason">${escapeHtml(String(d.reason))}</div>`);
 
   el.innerHTML = rows.join("") + reasons.join("");
 }
@@ -1293,7 +1293,7 @@ function renderGuardian(guardian) {
   const head = healthRow("Overall", overall, toneFor(overall));
   const body = checks.map((c) =>
     healthRow(c.name, c.severity, toneFor(c.severity)) +
-    `<div class="row-sub health-reason">${c.message || ""}</div>`
+    `<div class="row-sub health-reason">${escapeHtml(String(c.message || ""))}</div>`
   );
 
   el.innerHTML = head + body.join("");

@@ -77,7 +77,7 @@ const gjs = read("public/ghost.js");
 ok(gjs.includes('cash: "Cash withdrawn"'), "Cash withdrawn label on screen");
 ok(gjs.includes("Spending here means all money going out except savings."), "says what spending includes");
 ok(gjs.includes("Each saving is a what-if worked out from your numbers, not a promise."), "what-if note under tips");
-ok(gjs.includes("Your verified spending here is ") && gjs.includes("stayed on this device"), "two spending totals and the gap explained");
+ok(gjs.includes("Your gross spending here is ") && gjs.includes("stayed on this device"), "two spending totals and the gap explained");
 ok(gjs.includes('" points. Spend Gemini was shown ("'), "the % check says what it compared");
 ok(gjs.includes("What the cloud can still work out:") && gjs.includes("What it never gets:"), "privacy line: what is inferable and what is hidden");
 

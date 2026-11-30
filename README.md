@@ -1,4 +1,17 @@
-# Ghost-Math: a private money lens
+# AION · Ghost-Math: a private money lens
+
+**AI gets what it needs. Not your secrets.**
+
+Built by **Anshul Reddy** for #BuildHybridAI 2026 · Live: **https://aion-hybrid-ai.web.app**
+
+**Try it in three steps**
+1. Open https://aion-hybrid-ai.web.app and tap **Sample SMS**, then **Read it on this device**.
+2. See your month by category, worked out on the device, and the disguised totals Gemini would get.
+3. Approve the send, or tap **Play the demo** for the whole flow. **Quote check** is the second tab.
+
+**The honest limit:** names and real rupees stay on the device. Gemini gets scaled category totals, so the rough shape of your spending can still be seen.
+
+---
 
 **Gemini advises on your month without seeing your names or your real rupees.**
 

@@ -1831,3 +1831,19 @@ tbody.flow.is-in > tr { opacity: 1; transform: none; }
 .aion-glow[data-tone="cyan"] { background: radial-gradient(circle, rgba(57, 221, 242, .55) 0%, rgba(57, 221, 242, .22) 38%, transparent 68%); }
 .aion-glow[data-tone="violet"] { background: radial-gradient(circle, rgba(167, 139, 250, .55) 0%, rgba(167, 139, 250, .22) 38%, transparent 68%); }
 @media (prefers-reduced-motion: reduce), (hover: none) { .aion-glow { display: none; } }
+
+/* 30 Nov owner pass: breathing room between stacked cards on the quote check. */
+main.spread .panel + .panel { margin-top: 20px; }
+
+/* 30 Nov owner pass: one header layout on both pages. On a desktop the two
+   section tabs sit in the exact centre, the name on the left, status right. */
+@media (min-width: 1024px) {
+  header.bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+  header.bar > .mark { justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  header.bar > .tabs { justify-self: center; }
+  header.bar > .status { justify-self: end; margin-left: 0; }
+}

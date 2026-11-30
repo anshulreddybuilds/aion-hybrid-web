@@ -303,3 +303,26 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* 30 Nov owner pass: the glass sheen follows the mouse. Writes two CSS
+   variables on the card under the cursor; nothing else. */
+(function () {
+  "use strict";
+  var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!fine || !fine.matches || (calm && calm.matches)) return;
+  var card = null, x = 0, y = 0, queued = false;
+  function paint() {
+    queued = false;
+    if (!card) return;
+    var r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (x - r.left) + "px");
+    card.style.setProperty("--my", (y - r.top) + "px");
+  }
+  document.addEventListener("pointermove", function (e) {
+    if (e.pointerType && e.pointerType !== "mouse") return;
+    var t = e.target && e.target.closest ? e.target.closest(".inline-report-card, .gstep, .panel") : null;
+    card = t; x = e.clientX; y = e.clientY;
+    if (card && !queued) { queued = true; requestAnimationFrame(paint); }
+  }, { passive: true });
+})();

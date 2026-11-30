@@ -1785,3 +1785,32 @@ tbody.flow.is-in > tr { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .flow .fill, .flow .irc-fill, tbody.flow > tr { transform: none !important; opacity: 1 !important; transition: none !important; }
 }
+
+/* 30 Nov owner pass: glass catches the light. On a mouse, a soft sheen
+   follows the cursor across each card and the card's edge warms to its own
+   colour (Lime by default, Cyan for cloud, Violet for approval). No trail, no
+   new colours. Touch screens and reduced motion get nothing. */
+@media (hover: hover) and (pointer: fine) {
+  .gstep, .panel, .inline-report-card { position: relative; }
+  .gstep::after, .panel::after, .inline-report-card::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -200px), rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 38%, transparent 62%);
+    opacity: 0; transition: opacity .45s var(--ease);
+    mix-blend-mode: soft-light;
+  }
+  .gstep:hover::after, .panel:hover::after, .inline-report-card:hover::after { opacity: 1; }
+  .gstep, .panel, .inline-report-card { --edge: rgba(183, 243, 74, .55); }
+  [data-panel-accent="cloud"], .gstep[data-panel-accent="cloud"] { --edge: rgba(57, 221, 242, .6); }
+  [data-panel-accent="approval"], .gstep[data-panel-accent="approval"] { --edge: rgba(167, 139, 250, .6); }
+  .gstep:not([data-run="run"]):hover, .panel:not([data-run="run"]):hover, .inline-report-card:hover {
+    border-color: var(--edge);
+    transition: border-color .45s var(--ease);
+  }
+  .gstep button:not(:disabled):hover, .panel button:not(:disabled):hover, .inline-report-card button:not(:disabled):hover {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .55), 0 6px 22px -8px rgba(57, 221, 242, .55);
+    transition: box-shadow .3s var(--ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gstep::after, .panel::after, .inline-report-card::after { display: none; }
+}

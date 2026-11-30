@@ -378,3 +378,41 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* 30 Nov owner pass: a soft coloured light follows the mouse behind the
+   frosted glass, so the cards glow where the pointer is. One extra element,
+   inserted right after the page's sky layer; it takes the colour of the card
+   under the pointer (Lime, Cyan for cloud, Violet for approval). Mouse only. */
+(function () {
+  "use strict";
+  var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!fine || !fine.matches || (calm && calm.matches)) return;
+  function boot() {
+    var glow = document.createElement("div");
+    glow.className = "aion-glow";
+    glow.setAttribute("aria-hidden", "true");
+    var sky = document.querySelector(".sky, .gsky");
+    if (sky && sky.parentNode) sky.parentNode.insertBefore(glow, sky.nextSibling);
+    else document.body.insertBefore(glow, document.body.firstChild);
+    var x = -999, y = -999, tone = "lime", queued = false;
+    function paint() {
+      queued = false;
+      glow.style.transform = "translate3d(" + (x - 260) + "px," + (y - 260) + "px,0)";
+      glow.setAttribute("data-tone", tone);
+    }
+    document.addEventListener("pointermove", function (e) {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      x = e.clientX; y = e.clientY;
+      var a = e.target && e.target.closest ? e.target.closest("[data-panel-accent]") : null;
+      var acc = a ? a.getAttribute("data-panel-accent") : "";
+      tone = acc === "cloud" ? "cyan" : acc === "approval" ? "violet" : "lime";
+      glow.classList.add("on");
+      if (!queued) { queued = true; requestAnimationFrame(paint); }
+    }, { passive: true });
+    document.addEventListener("pointerleave", function () { glow.classList.remove("on"); });
+    document.documentElement.addEventListener("mouseleave", function () { glow.classList.remove("on"); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

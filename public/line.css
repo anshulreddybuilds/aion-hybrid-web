@@ -1816,3 +1816,18 @@ tbody.flow.is-in > tr { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .gstep::after, .panel::after, .inline-report-card::after { display: none; }
 }
+
+/* 30 Nov owner pass: the light behind the glass (see vault-fx.js). */
+.aion-glow {
+  position: fixed; left: 0; top: 0; z-index: 0;
+  width: 520px; height: 520px; border-radius: 50%;
+  pointer-events: none; opacity: 0;
+  mix-blend-mode: multiply;
+  background: radial-gradient(circle, rgba(183, 243, 74, .55) 0%, rgba(183, 243, 74, .22) 38%, transparent 68%);
+  transition: opacity .4s var(--ease), background .4s var(--ease);
+  will-change: transform;
+}
+.aion-glow.on { opacity: 1; }
+.aion-glow[data-tone="cyan"] { background: radial-gradient(circle, rgba(57, 221, 242, .55) 0%, rgba(57, 221, 242, .22) 38%, transparent 68%); }
+.aion-glow[data-tone="violet"] { background: radial-gradient(circle, rgba(167, 139, 250, .55) 0%, rgba(167, 139, 250, .22) 38%, transparent 68%); }
+@media (prefers-reduced-motion: reduce), (hover: none) { .aion-glow { display: none; } }

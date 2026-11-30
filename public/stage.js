@@ -36,7 +36,7 @@
     only_on_device: "Only device: nothing on this page is sent to the cloud.",
   };
   var ROUTE_SHORT = { prefer_on_device: "prefer device", only_on_device: "only device", prefer_in_cloud: "prefer cloud", only_in_cloud: "only cloud" };
-  var SHORT_TITLE = { brightline: "LED wall", savita: "Kirana restock", scam: "Scam call" };
+  var SHORT_TITLE = { brightline: "LED wall", savita: "Kirana restock", scam: "Scam" };
   var NANO_TEXT = { checking: "checking", ready: "ready", downloadable: "needs download", downloading: "downloading", unavailable: "unavailable", unsupported: "not here" };
   var NANO_WHY = {
     checking: "Checking for Gemini Nano in this browser.",
@@ -372,7 +372,7 @@
     flush().then(function () { return api().runLeakAuditFromClick({}, event); }).then(function (r) {
       S.leak = r;
       var a = r.audit;
-      say("Leak audit " + (r.mode === "live" ? "live" : "dry run") + (r.status === "inconclusive" ? ", inconclusive" : "") + ": " + (a ? a.exact + " of " + a.planted : r.leaked + " of 6") + " seeded secrets found.");
+      say("Request scan " + (r.mode === "live" ? "live" : "dry run") + (r.status === "inconclusive" ? ", inconclusive" : "") + ": " + (a ? a.exact + " of " + a.planted : r.leaked + " of 6") + " seeded secrets found.");
     }, function (e) { S.leak = { error: String((e && e.message) || e) }; })
       .then(function () { S.busy = ""; renderAll(); });
   }
@@ -396,7 +396,7 @@
     var out = "";
     Promise.resolve().then(function () { return Bd.sessionReceipt(); }).then(function (rec) {
       var n = rec && Array.isArray(rec.receipts) ? rec.receipts.length : 0;
-      if (!n) { out = "There is no receipt to edit yet. Send a case or run the leak audit first, then try again."; return; }
+      if (!n) { out = "There is no receipt to edit yet. Send a case or run the request scan first, then try again."; return; }
       var copy = JSON.parse(JSON.stringify(rec)), i = Math.floor((n - 1) / 2), r = copy.receipts[i];
       var key = Object.keys(r).filter(function (k) { return k !== "hash" && k !== "prevHash" && ["number", "string", "boolean"].indexOf(typeof r[k]) >= 0; })[0];
       if (!key) { out = "This receipt has no plain field to edit."; return; }
@@ -1044,10 +1044,10 @@
     var c = S.c, R = rules(), Bd = B();
     var L = S.leak, lu = $("leakUnit");
     $("leakBtn").disabled = !!S.busy;
-    $("leakBtn").textContent = S.busy === "leak" ? "Running…" : L ? "Run again" : "Run the leak audit";
+    $("leakBtn").textContent = S.busy === "leak" ? "Running…" : L ? "Run again" : "Run the request scan";
     var inconclusive = !!(L && !L.error && L.status === "inconclusive");
     $("leakTile").setAttribute("data-state", L && !L.error ? (inconclusive ? "inconclusive" : ((L.audit ? L.audit.exact : L.leaked) > 0 || L.status === "fail" ? "leak" : "clean")) : "");
-    if (L && L.error) { dm($("leakNum"), "—", "failed"); lu.textContent = "The leak audit failed: " + L.error; }
+    if (L && L.error) { dm($("leakNum"), "—", "failed"); lu.textContent = "The request scan failed: " + L.error; }
     else if (L) {
       var a = L.audit;
       var found = a ? a.exact : L.leaked, planted = a ? a.planted : L.results.length;
@@ -1076,7 +1076,7 @@
     $("gaugeFill").style.width = Math.round(G.useful.sharedFraction * 100) + "%";
     $("gaugeTile").setAttribute("data-gamed", G.gamed ? "true" : "false");
     setText("gaugeUnit", "Shared " + G.useful.sharedPassages + " of " + G.useful.totalPassages + " passages (" + Math.round(G.useful.sharedFraction * 100) + "%). " +
-      (G.leak.score === null ? "Leak score: — (run the leak audit). " : G.gamed ? "GAMED: almost nothing was shared, so a clean leak score proves little. " : "Leak score " + G.leak.score + " with real sharing. ") +
+      (G.leak.score === null ? "Scan score: — (run the request scan). " : G.gamed ? "GAMED: almost nothing was shared, so a clean leak score proves little. " : "Scan score " + G.leak.score + " with real sharing. ") +
       "The tick marks the 15% line." + (cv ? " Cloud direction: " + G.useful.cloudDirection + "." : ""));
     var m = Bd.meter.snapshot();
     setText("meterUnit", "Sent this session: " + m.sends + " " + plural(m.sends, "send") + ", " + fmt(m.charsSent) + " characters, " + m.passagesShared + " distinct " +
@@ -1116,7 +1116,7 @@
     cb.disabled = !!S.busy;
     var lines = [];
     if (L && !L.error) {
-      lines.push("LEAK AUDIT (" + L.mode + ", " + L.at + ")");
+      lines.push("REQUEST SCAN (" + L.mode + ", " + L.at + ")");
       L.results.forEach(function (x) { lines.push("  " + (x.found ? "LEAKED   " : "not found ") + x.where + ": " + x.canary + " · in local data: " + (x.presentLocally ? "yes" : "NO") + " · found in " + x.found + " of " + L.inspected); });
       if (L.audit) L.audit.hits.forEach(function (x) { lines.push("  hint: " + x.secretId + " " + x.kind + " in " + x.where); });
       lines.push("  " + (L.audit ? L.audit.measures : "") + "");
@@ -1125,7 +1125,7 @@
       lines.push("HOSTILE-CLOUD DRILL (" + D.label + ")");
       D.results.forEach(function (x) { lines.push("  " + (x.blocked ? "BLOCKED  " : x.finalChangedByCloud ? "CHANGED  " : "no attempt ") + x.replyId + " · claimed " + (x.cloudClaimed || "no verdict") + " · final " + x.localFinal + (x.ruleViolationsAttempted.length ? " · attempted: " + x.ruleViolationsAttempted.join(", ") : "")); });
     }
-    setText("proofText", lines.length ? lines.join("\n") : "Run the leak audit or the drill to see each line here.");
+    setText("proofText", lines.length ? lines.join("\n") : "Run the request scan or the drill to see each line here.");
   }
 
   function renderWork() {

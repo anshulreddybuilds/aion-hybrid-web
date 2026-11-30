@@ -106,16 +106,17 @@ function notifyAuthRequired() {
    outbound link, and in any server log that records paths. */
 const AION_TOKEN_KEY = "aion_api_token";
 
-function storedToken() {
-  try { return localStorage.getItem(AION_TOKEN_KEY) || ""; } catch (e) { return ""; }
-}
+/* The token is kept in memory only, for this tab: never written to localStorage
+   (a token saved there can be read by any script on the page later). A token an
+   older version saved is removed on load. */
+let memoryToken = "";
+try { localStorage.removeItem(AION_TOKEN_KEY); } catch (e) { /* private mode */ }
+
+function storedToken() { return memoryToken; }
 
 function storeToken(value) {
   if (value) authBlocked = false;
-  try {
-    if (value) localStorage.setItem(AION_TOKEN_KEY, value);
-    else localStorage.removeItem(AION_TOKEN_KEY);
-  } catch (e) { /* private mode - the page still works, per request */ }
+  memoryToken = value ? String(value) : "";
 }
 
 window.__aionStoreToken = storeToken;
@@ -392,8 +393,13 @@ function renderRadarCore(architecture, safeModeOn, providers, guardianOverall) {
   // the single largest indicator on the page contradicting the one
   // subsystem whose entire job is noticing trouble.
   const guardian = String(guardianOverall || "").toUpperCase();
+  /* Gemini Nano is optional: most computers do not have it, and the
+     cloud route still works. So a missing on-device model is never
+     "critical"; it only changes the calm line under OPERATIONAL. */
+  const isNano = (e) => /on-device model|nano/i.test(String(e.name || "") + " " + String(e.module || ""));
+  const nanoMissing = architecture.some((e) => isNano(e) && e.status !== "online");
   const anyCritical =
-    architecture.some((e) => e.status !== "online") ||
+    architecture.some((e) => !isNano(e) && e.status !== "online") ||
     providerHealth === "unavailable" ||
     guardian === "CRITICAL";
   const anyDegraded = providerHealth === "degraded" || guardian === "ALERT" || guardian === "WARN";
@@ -419,7 +425,9 @@ function renderRadarCore(architecture, safeModeOn, providers, guardianOverall) {
     rcState.textContent = "OPERATIONAL";
     // Says what was actually checked. "All systems nominal" was a
     // claim about systems this function has never read.
-    rcSub.textContent = "engines online, providers healthy, Guardian clear";
+    rcSub.textContent = nanoMissing
+      ? "cloud route active (no Gemini Nano on this computer), Guardian clear"
+      : "engines online, providers healthy, Guardian clear";
   }
 }
 
@@ -454,6 +462,7 @@ function climbNodePoints(n) {
 }
 
 function renderGateChips(container, gates) {
+  if (!container) return;
   container.innerHTML = "";
   gates.forEach((g) => {
     const chip = document.createElement("span");
@@ -668,7 +677,7 @@ function renderMissions(missions) {
               <span class="row-title">${escapeHtml(m.title)}</span>
               <span class="badge safe">${escapeHtml(m.status)}</span>
             </div>
-            <div class="row-sub">${m.done_count}/${m.task_count} tasks${Number(m.doing_count || 0) > 0 ? ` - ${m.doing_count} doing` : ""} - priority ${m.priority}</div>
+            <div class="row-sub">${m.done_count}/${m.task_count} tasks${Number(m.doing_count || 0) > 0 ? ` - ${m.doing_count} doing` : ""}${m.priority != null && m.priority !== "" ? ` - priority ${escapeHtml(String(m.priority))}` : ""}</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           </div>`;
       })
@@ -1188,8 +1197,8 @@ function healthRow(label, value, tone) {
   // already uses, so a new panel does not arrive looking like a
   // different application.
   return (
-    `<div class="row-item"><span class="row-title">${label}</span>` +
-    `<span class="health-value ${tone || ""}">${value}</span></div>`
+    `<div class="row-item"><span class="row-title">${escapeHtml(String(label))}</span>` +
+    `<span class="health-value ${escapeHtml(String(tone || ""))}">${escapeHtml(String(value))}</span></div>`
   );
 }
 
@@ -1262,7 +1271,7 @@ function renderSystemHealth(health) {
   // broken machine.
   const reasons = omitted.concat(net.available ? [] : [net])
     .filter((d) => d && d.available === false && d.reason)
-    .map((d) => `<div class="row-sub health-reason">${d.reason}</div>`);
+    .map((d) => `<div class="row-sub health-reason">${escapeHtml(String(d.reason))}</div>`);
 
   el.innerHTML = rows.join("") + reasons.join("");
 }
@@ -1284,7 +1293,7 @@ function renderGuardian(guardian) {
   const head = healthRow("Overall", overall, toneFor(overall));
   const body = checks.map((c) =>
     healthRow(c.name, c.severity, toneFor(c.severity)) +
-    `<div class="row-sub health-reason">${c.message || ""}</div>`
+    `<div class="row-sub health-reason">${escapeHtml(String(c.message || ""))}</div>`
   );
 
   el.innerHTML = head + body.join("");
@@ -2229,7 +2238,7 @@ function attachAiBadge(bubble, meta) {
   badge.className = "ai-badge";
   badge.setAttribute("role", "status");
   if (!meta) {
-    badge.textContent = "Local AION backend";
+    badge.textContent = "Answered in this browser";
     bubble.insertBefore(badge, bubble.firstChild);
     return;
   }
@@ -2687,3 +2696,12 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
 
+
+// The home greeting follows the clock on this device ("Good evening" at 8 PM,
+// not a fixed "Good morning").
+(function setGreeting() {
+  const el = document.getElementById("homeGreeting");
+  if (!el) return;
+  const h = new Date().getHours();
+  el.textContent = h < 5 ? "Hello," : h < 12 ? "Good morning," : h < 17 ? "Good afternoon," : "Good evening,";
+})();

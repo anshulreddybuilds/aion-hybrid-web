@@ -4,63 +4,25 @@
 <meta charset="utf-8" />
 <title>AION — classic dashboard</title>
 <meta name="author" content="Anshul Reddy"/>
-<!-- Created by Anshul Reddy (idea and project owner) for #BuildHybridAI 2026. Apache-2.0. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2214%22%20fill=%22%230b1117%22/%3E%3Ccircle%20cx=%2232%22%20cy=%2232%22%20r=%2222%22%20fill=%22none%22%20stroke=%22%233fd0e0%22%20stroke-width=%224%22/%3E%3Cpath%20d=%22M20%2044%2032%2018l12%2026M24.5%2036h15%22%20fill=%22none%22%20stroke=%22%23e8f6f8%22%20stroke-width=%224.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<!-- PWA (T-239): installable on a phone home screen -->
 <meta name="theme-color" content="#0e0f11" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AION" />
-<script>
-  // Register the service worker so the shell is cached for flaky connections.
-  // Best-effort: a failure here must never break the dashboard.
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/sw.js").catch(function () {});
-    });
-  }
-</script>
 <link rel="stylesheet" href="/fonts.css" />
 <script src="/vendor/chart.umd.min.js"></script>
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body id="hudBody" class="booting" data-view="home">
 
-<!-- PHONE HANDOFF (Day 19; extended to cover the token case below).
-     This page is the desktop Engineering Control Center. It was built
-     for a browser on the same machine, where 127.0.0.1 needs no token.
-
-     A phone that opens "/" therefore gets a dead end - the page renders,
-     every /api call returns 401, and nothing on screen explains why or
-     offers a way forward. That is what happened on the first off-box
-     request, and it is a real defect even though the mobile surface
-     already existed.
-
-     The card below says what is wrong and, on a 401, takes the token
-     and hands it to app.js. /mobile and /approve are not linked: hosting
-     redirects both to "/".
-
-     SECOND TRIGGER: the same dead end happens on a normal desktop
-     browser once AION_API_TOKEN is configured, so app.js calls
-     window.__aionShowPhoneHandoff() the moment any /api call comes back
-     401 and the same card covers that case too. -->
 <div id="phoneHandoff" hidden>
   <div class="ph-card">
     <div class="ph-title">AION</div>
     <div class="ph-sub" id="phSub">This console is on a small screen.</div>
 
-    <!-- T-137. This block only appears on a 401. Until 8 Sep 2026 the
-         card said "It cannot take your token" and pointed at /mobile,
-         which was true and was the bug: with AION_API_TOKEN set there
-         was no way to open the desktop dashboard at all, and "stay on
-         desktop view" gave you an empty page that re-prompted every
-         poll. The field below COLLECTS the token and hands it straight
-         to app.js; this page still stores nothing and sends nothing.
-         The storage key and the Authorization header stay in one
-         place - see test_the_desktop_page_does_not_reimplement_token_handling. -->
     <div id="phTokenBlock" hidden>
       <label class="ph-label" for="phToken">API token</label>
       <input id="phToken" class="ph-input" type="password" autocomplete="off"
@@ -92,7 +54,7 @@
       var sub = document.getElementById("phSub");
       if (authRequired) {
         if (tokenBlock) tokenBlock.hidden = false;
-        if (sub) sub.innerHTML = "This AION requires your API token.<br />It is sent as a header and never stored anywhere else.";
+        if (sub) sub.innerHTML = "This AION requires your API token.<br />It is sent as a header and kept only in memory for this tab: reloading or closing the tab forgets it.";
       } else if (stayChosen()) {
         // A screen-size nuisance the owner already dismissed. A 401 is
         // not dismissible this way - there is nothing to show without it.
@@ -163,22 +125,20 @@
 <div class="stage">
   <div class="ghostmark" aria-hidden="true">AION</div>
 
-  <!-- ============================ top bar ============================ -->
   <header class="topbar">
     <div class="brand">
-      <div class="n">AION OS <em id="brandVersion">v0.5.0-dev</em></div>
+      <div class="n">AION <em id="brandVersion">prototype · experimental</em></div>
       <div class="s"><span class="d"></span><span class="label">Engineering Control Center</span></div>
     </div>
     <div class="creed"><span>HUMAN</span><b>&times;</b><span>AI</span><b>&times;</b><span>A KINDER WORLD</span></div>
     <div class="topright">
-      <a class="pill" id="borderViewLink" href="/" title="The new Border Instrument view of the supplier case">NEW VIEW: BORDER INSTRUMENT</a>
+      <a class="pill" id="borderViewLink" href="/" title="Open Ghost-Math, the main page of this app">OPEN GHOST-MATH</a>
       <div class="pill" id="safeModePill"><span class="dot"></span>SAFE MODE</div>
-      <div class="pill live"><span class="dot pulse"></span>LIVE</div>
-      <div class="who"><span class="av"></span>DEMO USER</div>
+      <div class="pill" id="dataModePill"><span class="dot"></span>DEMO DATA</div>
+      <div class="who"><span class="av"></span>EXPERIMENTAL</div>
     </div>
   </header>
 
-  <!-- Hybrid AI bar (#BuildHybridAI 2026): Gemini Nano light, route switcher, Offline Demo Mode -->
   <section class="hy-bar" id="hybridBar" aria-label="Hybrid AI controls">
     <span class="pill hy-nano hy-warn" id="nanoPill"><span class="dot"></span><span id="nanoLabel">Gemini Nano: checking…</span></span>
     <button type="button" class="pill hy-btn" id="nanoDownloadBtn" hidden>DOWNLOAD NANO</button>
@@ -206,13 +166,11 @@
 
   <div class="shell">
 
-    <!-- ============================ nav ============================ -->
     <nav class="nav" aria-label="Primary">
       <a href="#home" data-view="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 10.6L12 3.4l9 7.2"/><path d="M5.4 9.6V20.6h13.2V9.6"/></svg>Home<span class="live"></span></a>
       <a href="#case" data-view="case"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8v1.7M3.5 12.5h17"/></svg>Case</a>
       <a href="#agents" data-view="agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.1"/><circle cx="17.2" cy="9.2" r="2.4"/><path d="M3 20c0-3.3 2.7-5.2 6-5.2s6 1.9 6 5.2"/><path d="M15.8 20c0-2.4 1.4-3.7 3.4-3.7S22 17.6 22 20"/></svg>Agents</a>
       <a href="#focus" data-view="focus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.6 2.1"/></svg>Focus</a>
-      <a href="#create" data-view="create" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12.5 20.5H21"/><path d="M16.6 3.6a2.1 2.1 0 0 1 3 3L7.4 18.8l-4 1 1-4z"/></svg>Create</a>
       <a href="#automate" data-view="automate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="7" r="2.3"/><circle cx="18" cy="7" r="2.3"/><circle cx="12" cy="18" r="2.3"/><path d="M8.1 8.3L10.9 16M15.9 8.3L13.1 16M8.3 7h7.4"/></svg>Automate</a>
       <a href="#knowledge" data-view="knowledge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.6A2.6 2.6 0 0 1 6.6 3H19.4v18H6.6A2.6 2.6 0 0 1 4 18.4z"/><path d="M8 7.6h7.2M8 11.6h7.2"/></svg>Knowledge</a>
       <a href="#guardian" data-view="guardian"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8l7.6 3v6.1c0 4.4-3.1 8.1-7.6 9.3-4.5-1.2-7.6-4.9-7.6-9.3V5.8z"/><path d="M9 12.2l2.2 2.2 4-4.2"/></svg>Guardian</a>
@@ -231,20 +189,16 @@
       <div class="mantra">THINK<br>BUILD<br>ALIGN<br>REPEAT</div>
     </nav>
 
-    <!-- ========================== centre column ========================== -->
     <main class="hero">
       <div class="stack stack-a">IDEAS<br>SYSTEMS<br>PEOPLE<br>IMPACT<span class="u"></span></div>
       <div class="stack stack-b">IDEAS<br>SYSTEMS<br>IMPACT<span class="u"></span></div>
 
-      <!-- ---------------------------- HOME ---------------------------- -->
       <section class="view is-active" data-view="home">
-        <div class="label">Good morning,</div>
+        <div class="label" id="homeGreeting">Hello,</div>
         <h1 class="wordmark">AION<span class="spark">.</span></h1>
         <div class="rule"></div>
         <p class="credo">Small steps compound<br>extraordinary futures.</p>
 
-        <!-- The ask bar IS the chat composer. Same ids app.js has always
-             bound to - #chatForm, #chatInput, #sendBtn, #micBtn, #muteBtn. -->
         <form class="ask chat-input-row" id="chatForm" autocomplete="off">
           <span class="ask-icon"><i></i></span>
           <button type="button" class="hud-btn mic-btn" id="micBtn" title="Voice input" aria-label="Voice input">
@@ -267,10 +221,8 @@
 
         <p class="axis"><b>YOU</b> &nbsp;&times;&nbsp; <b>AION</b> &nbsp;&rarr;&nbsp; <b>REAL PROGRESS</b></p>
 
-        <!-- Judge tour: four short steps that show the hybrid split for real.
-             Each step uses the normal app paths; nothing here is staged. -->
         <section class="tour" id="tour" aria-label="Two-minute tour">
-          <div class="tour-head"><b>Two-minute tour</b><span>The cloud gets the question. Never your life.</span>
+          <div class="tour-head"><b>Two-minute tour</b><span>Saved tasks and notes stay as placeholders; only your question and the context you approve go to the cloud.</span>
             <button type="button" class="tour-hide" id="tourHide" aria-label="Hide the tour">HIDE</button></div>
           <ol class="tour-steps">
             <li><button type="button" class="pill hy-btn" data-tour="chat">1 · SEALED CHAT</button>
@@ -289,7 +241,6 @@
         <div class="chat-status" id="chatStatus"></div>
       </section>
 
-      <!-- ---------------------------- AGENTS --------------------------- -->
       <section class="view" data-view="agents">
         <div class="view-head">
           <h2>Agents</h2>
@@ -315,9 +266,6 @@
         </div>
       </section>
 
-      <!-- ---------------------------- CASE ----------------------------- -->
-      <!-- hybrid-v2 Packet 2: one private case + the disclosure boundary.
-           Drawn by case.js; data and rules in standalone.js / egress.js. -->
       <section class="view" data-view="case">
         <div class="view-head">
           <h2>Case</h2>
@@ -326,7 +274,6 @@
         <div class="view-grid" id="caseRoot"></div>
       </section>
 
-      <!-- ---------------------------- FOCUS ---------------------------- -->
       <section class="view" data-view="focus">
         <div class="view-head">
           <h2>Focus</h2>
@@ -357,10 +304,6 @@
             <div class="climb-weeks" id="climbWeeks"></div>
             <div class="climb-gates">
               <div class="climb-gate-group">
-                <div class="climb-gate-group-title">v0.4 gate walk</div>
-                <div class="gate-chips" id="gateChipsV4"></div>
-              </div>
-              <div class="climb-gate-group">
                 <div class="climb-gate-group-title">v0.5 release gates</div>
                 <div class="gate-chips" id="gateChipsV5"></div>
               </div>
@@ -379,40 +322,10 @@
         </div>
       </section>
 
-      <!-- ---------------------------- CREATE --------------------------- -->
-      <!-- hybrid-v2: Create is not built yet, so it is hidden from navigation and
-           unreachable by #create (the router skips hidden views). -->
-      <section class="view" data-view="create" hidden>
-        <div class="view-head">
-          <h2>Create</h2>
-          <p>Not built yet. This is where AION's own authoring surface will go &mdash; drafting, generating and revising work products under owner control. It is scheduled for v0.6 (Multimodal AION), and it is deliberately empty rather than filled with a mockup: a panel that looks like a capability is indistinguishable from one, which is the exact failure this project tests against.</p>
-        </div>
-        <div class="view-grid">
-          <section class="card wide">
-            <h2>What is here today</h2>
-            <div class="row-item">
-              <div>
-                <div class="row-title">Ask AION on Home</div>
-                <div class="row-sub">The chat composer is live, with voice in and voice out, and proposes memories you classify and approve.</div>
-              </div>
-              <span class="badge safe">live</span>
-            </div>
-            <div class="row-item">
-              <div>
-                <div class="row-title">Authoring surface</div>
-                <div class="row-sub">Planned for v0.6 &mdash; not started.</div>
-              </div>
-              <span class="badge">planned</span>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <!-- --------------------------- AUTOMATE -------------------------- -->
       <section class="view" data-view="automate">
         <div class="view-head">
           <h2>Automate</h2>
-          <p>The engines AION is running and how they read right now. The core's verdict includes Guardian's - it printed OPERATIONAL while Guardian read ALERT until 8 Sep 2026, and that is why the two are now one reading.</p>
+          <p>The parts of AION running in this browser and how each one reads right now, with Guardian's verdict included in the overall state.</p>
         </div>
         <div class="view-grid">
           <section class="card wide" id="overviewCard">
@@ -441,7 +354,6 @@
         </div>
       </section>
 
-      <!-- --------------------------- KNOWLEDGE ------------------------- -->
       <section class="view" data-view="knowledge">
         <div class="view-head">
           <h2>Knowledge</h2>
@@ -484,7 +396,7 @@
                 <button type="button" data-graph-mode="notes" class="graph-toggle-btn" aria-pressed="false">Notes</button>
               </div>
             </div>
-            <p class="card-sub"><strong>All</strong> &mdash; every active object and relationship in AION's knowledge graph (T-178 Phase 1). <strong>Notes</strong> &mdash; just your memory notes and the approved note&#8596;note links between them (T-212 Phase 3). Both are a live picture of <code>aion/graph/engine.py</code>'s own data, not a separate store.</p>
+            <p class="card-sub"><strong>All</strong> &mdash; every note, task and link saved in this browser. <strong>Notes</strong> &mdash; just your memory notes and the links between them.</p>
             <div class="graph-wrap" id="memoryGraphWrap">
               <svg id="memoryGraphSvg" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="AION's knowledge graph: objects as nodes, relationships as labelled edges"></svg>
               <div class="empty graph-empty">No graph objects recorded yet.</div>
@@ -493,11 +405,10 @@
         </div>
       </section>
 
-      <!-- --------------------------- GUARDIAN -------------------------- -->
       <section class="view" data-view="guardian">
         <div class="view-head">
           <h2>Guardian</h2>
-          <p>Read-only, by design. ADR 0002 Part 1.3: there is no route on this dashboard, or anywhere in the web layer, that can switch Guardian off. Being watched is not the same as being switchable.</p>
+          <p>Guardian watches for risky actions and shows what it found. It is read-only here: nothing on this page can switch it off.</p>
         </div>
         <div class="view-grid">
           <section class="card wide" id="guardianCard">
@@ -507,7 +418,6 @@
         </div>
       </section>
 
-      <!-- --------------------------- SETTINGS -------------------------- -->
       <section class="view" data-view="settings">
         <div class="view-head">
           <h2>Settings</h2>
@@ -536,10 +446,10 @@
               </div>
               <button class="hud-btn" type="button" id="resetDemoBtn">RESET</button>
             </div>
-            <div class="row-item">
+            <div class="row-item" hidden>
               <div>
-                <div class="row-title">Stored credential</div>
-                <div class="row-sub">Clears this browser's saved token. The token itself lives in one place; this button only asks for it to be dropped.</div>
+                <div class="row-title">Session token (in memory only)</div>
+                <div class="row-sub">Forgets the token this tab holds in memory. Nothing is saved in the browser; reloading the tab forgets it too.</div>
               </div>
               <button class="hud-btn" type="button" id="forgetTokenBtn">FORGET</button>
             </div>
@@ -548,7 +458,6 @@
       </section>
     </main>
 
-    <!-- ======================== right column (Home) ======================== -->
     <aside class="aside">
 
       <section class="card" id="systemHealthCard">
@@ -726,6 +635,15 @@
   })();
 </script>
 
+<script>
+  /* LIVE only when a real AION backend answers; the in-browser demo data says so. */
+  window.addEventListener("aion:backend-mode", function (e) {
+    var p = document.getElementById("dataModePill"); if (!p) return;
+    var live = e && e.detail === "live";
+    p.className = "pill" + (live ? " live" : "");
+    p.innerHTML = live ? '<span class="dot pulse"></span>LIVE' : '<span class="dot"></span>DEMO DATA';
+  });
+</script>
 <script src="/standalone.js"></script>
 <script src="/app.js"></script>
 <script src="/case.js"></script>

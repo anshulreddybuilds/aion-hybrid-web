@@ -11,12 +11,6 @@
 <link href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20fill=%22%23050608%22/%3E%3Crect%20x=%2230%22%20y=%228%22%20width=%224%22%20height=%2248%22%20fill=%22%23ECE6DA%22/%3E%3Crect%20x=%2214%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%239DB4FF%22/%3E%3Crect%20x=%2240%22%20y=%2240%22%20width=%2210%22%20height=%222%22%20fill=%22%23FF6A2B%22/%3E%3C/svg%3E" rel="icon" type="image/svg+xml"/>
 <link href="./manifest.webmanifest" rel="manifest"/>
 <link href="./icons/apple-touch-icon.png" rel="apple-touch-icon"/>
-<script>
-  /* Cache the app shell for flaky connections. Best effort only. */
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
-  }
-</script>
 <link href="./fonts.css" rel="stylesheet"/>
 <link href="./line.css" rel="stylesheet"/>
 <link as="image" href="./line-hero.webp" media="(min-width: 901px)" rel="preload" type="image/webp"/>
@@ -101,8 +95,9 @@
 <section aria-labelledby="h-quote" class="step" id="step-quote">
 <header class="step-head">
 <p class="kicker"><span>01</span>Quote</p>
-<h2 id="h-quote" tabindex="-1">Is this quote a good deal?</h2>
-<p class="lede" id="quoteLede">Paste a supplier&#8217;s quote. AION checks it against your private budget, deadline and rules on this device and gives you a straight answer. Your private numbers never leave it.</p>
+<h1 id="h-quote" tabindex="-1">Is this quote a good deal?</h1>
+<p class="lede" id="quoteLede">Paste a supplier&#8217;s quote. AION checks it against your private budget, deadline and rules on this device and gives you a straight answer. Your budget, deadline and rules stay on this device; after you approve, Gemini gets your question, the quote passages you share, excerpts from the bundled public sources and the requirements you mark as shareable. It uses Google&#8217;s free Gemini tier: Google may use what is sent to improve its products, and people at Google may read it. AION reads the text you paste and doesn&#8217;t check who really sent it.</p>
+<p class="lede small">A second demo of the same rule as Ghost-Math: the cloud advises, plain code decides.</p>
 </header>
 <div class="panel ask" id="askPanel">
 <label class="ask-k" for="quoteText"><b aria-hidden="true">1</b>Paste your supplier&#8217;s quote here</label>
@@ -278,10 +273,10 @@
 <p class="lede">Each figure is counted by code on this page and says what it measured. None of them is a guarantee.</p>
 </header>
 <div class="panel tile leak" id="leakTile">
-<p class="k">Leak audit · seeded secrets</p>
+<p class="k">Seeded-secret request scan</p>
 <p aria-label="not measured yet" class="num" id="leakNum" role="img">—</p>
 <p class="unit" id="leakUnit">seeded secrets found in the Firebase AI request bodies observed during this run. Not run yet.</p>
-<div class="row"><button class="btn" id="leakBtn" type="button">Run the leak audit</button></div>
+<div class="row"><button class="btn" id="leakBtn" type="button">Run the request scan</button></div>
 </div>
 <div class="panel tile drillrow" id="drillTile">
 <p class="k">Hostile-cloud drill</p>
@@ -311,8 +306,8 @@
 <p class="unit" id="trifectaNote"></p>
 </div>
 <div class="lrow proofdetails" id="proofDetails">
-<p class="k">Line by line: leak audit and drill</p>
-<pre id="proofText">Run the leak audit or the drill to see each line here.</pre>
+<p class="k">Line by line: request scan and drill</p>
+<pre id="proofText">Run the request scan or the drill to see each line here.</pre>
 </div>
 </details>
 <div class="panel receipt">
@@ -338,7 +333,7 @@
 <h2 id="workTitle">Show the work</h2>
 <button class="btn ghost small" id="workClose" type="button">Close</button>
 </div>
-<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design. The older full view is still at <a href="./dashboard.html">the classic dashboard</a>.</p>
+<p class="lede small">Raw data behind the screen, as plain text. Receipts hold no message text by design. The older full view is still at <a href="./dashboard.html">the AION prototype (experimental)</a>.</p>
 <details open=""><summary>Disclosure (allowlisted fields only)</summary><pre id="wDisclosure"></pre></details>
 <details><summary>Exact outgoing text</summary><pre id="wText"></pre></details>
 <details><summary>Receipts this session</summary><pre id="wReceipts"></pre></details>

@@ -5,12 +5,24 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
+  /* A browser can keep an older copy of this page (HTML) while it loads this
+   * newer script. Then some boxes the script fills do not exist, and reading a
+   * month fails. If that happens, reload the page once to get the matching HTML. */
+  (function freshPage() {
+    var need = ["kRentL", "aRentL", "gSendRetry", "gWhyNoise", "gFacts", "gLens"];
+    var missing = need.filter(function (id) { return !$(id); });
+    var key = "ghost_stale_reload";
+    if (!missing.length) { try { sessionStorage.removeItem(key); } catch (e) { /* private mode */ } return; }
+    var done = false;
+    try { done = sessionStorage.getItem(key) === "1"; sessionStorage.setItem(key, "1"); } catch (e) { done = true; }
+    if (!done) location.reload();
+  })();
   var H = null;
   var prepared = null;
   var pct = function (x) { return x == null || !isFinite(x) ? "-" : Math.round(x * 100) + "%"; };
   var CAT = { rent: "Rent", emi: "EMI / loans", groceries: "Groceries", food: "Food & delivery", transport: "Transport", bills: "Bills",
     subscriptions: "Subscriptions", shopping: "Shopping", health: "Health", insurance: "Insurance", education: "Education",
-    transfers: "To people", other: "Other", income: "Income", savings: "Saved / invested", refund: "Refund" };
+    transfers: "To people", cash: "Cash withdrawn", other: "Other", income: "Income", savings: "Saved / invested", refund: "Refund" };
 
   /* One plain sentence for everything that was not counted, and why. */
   function leftOut(p) {
@@ -19,11 +31,24 @@
     (p.ignored || []).forEach(function (r) { why[r] = (why[r] || 0) + 1; });
     Object.keys(why).forEach(function (r) { parts.push(why[r] + " × " + r); });
     if (p.duplicates) parts.push(p.duplicates + " × repeated message (counted once)");
-    if (p.skipped.length) parts.push(p.skipped.length + " × no amount we could read");
-    if (p.overLimit) parts.push(p.overLimit + " × over the " + p.maxEntries + "-message limit");
-    return parts.length ? "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ". Left out: " + parts.join(" · ") + "." : "";
+    if (p.crossDuplicates) parts.push(p.crossDuplicates + " × typed line with the same amount and category as a bank SMS (possible duplicate, counted once from the SMS)");
+    var noDir = p.unclearDirection || 0;
+    if (p.skipped.length - noDir > 0) parts.push((p.skipped.length - noDir) + " × no amount we could read");
+    if (noDir) parts.push(noDir + " × an amount, but not clearly paid or received");
+    if (p.overLimit) parts.push(p.overLimit + (p.overLimit === 1 ? " line" : " lines") + " past the " + p.maxEntries + "-line limit, not counted (" +
+      H.ghost.rupees(p.overLimitTotal || 0) + " in all; paste fewer lines to include them)");
+    if (p.feeAddedCount) parts.push(p.feeAddedCount + " × fee the bank says was charged on top (" + H.ghost.rupees(p.feeAddedTotal || 0) + " in all, added to that payment)");
+    if (p.feeCount) parts.push(p.feeCount + " × fee named in the same message (" + H.ghost.rupees(p.feeTotal || 0) + " in all, shown here but not added: the bank may have included it)");
+    if (p.rawCut) parts.push("the paste was too long, so the last " + p.rawCut.lines + (p.rawCut.lines === 1 ? " line" : " lines") +
+      " (" + Math.round(p.rawCut.chars / 1000) + " KB past the " + Math.round((p.maxRawChars || 250000) / 1000) + " KB limit) were not read at all");
+    var dupes = (p.duplicates || 0) + (p.crossDuplicates || 0);
+    var count = "Read " + p.count + " transaction" + (p.count === 1 ? "" : "s") + ": " + p.count + " recognised · " + (p.ignored || []).length + " ignored · " +
+      dupes + (dupes === 1 ? " duplicate" : " duplicates") + (p.crossDuplicates ? " (" + p.crossDuplicates + " possible)" : "") + " · " + p.skipped.length + " unrecognised · " + (p.overLimit || 0) + " over the limit.";
+    return parts.length ? count + " Left out: " + parts.join(" · ") + "." : count;
   }
 
+  /* A "-" placeholder that a screen reader reads as words. */
+  function notYet(node, words) { clear(node); var d = el("span", "-"); d.setAttribute("aria-hidden", "true"); node.appendChild(d); node.appendChild(el("span", words, "sr")); }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function show(id, on) { $(id).hidden = !on; }
@@ -58,13 +83,19 @@
       ac.title = s.appCheck.detail || "";
     }
     var n = $("gNano");
-    var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "unavailable", unsupported: "not on this browser" }[s.nano] || s.nano;
+    var label = nanoLost && s.nano === "ready" ? "failed just now" : { ready: "ready", downloadable: "needs download", downloading: "downloading", checking: "checking…", unavailable: "desktop Chrome only · cloud active", unsupported: "desktop Chrome only · cloud active" }[s.nano] || s.nano;
+    /* On a phone, Nano can't run: say what this phone does instead. */
+    /* Chrome's "Desktop site" mode on a phone sends a desktop user agent, so also
+     * trust the browser's own mobile hint and a small touch screen. */
+    var phone = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") ||
+      (window.matchMedia && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
+    if (phone && s.nano !== "ready") label = "needs desktop Chrome · this phone uses local rules + the disguised cloud";
     n.textContent = "Gemini Nano: " + label;
-    n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" ? "warn" : "bad");
+    n.className = "pill " + (nanoLost ? "bad" : s.nano === "ready" ? "ok" : s.nano === "checking" || s.nano === "downloading" || s.nano === "downloadable" || s.nano === "unavailable" || s.nano === "unsupported" ? "warn" : "bad");
     n.title = s.nanoDetail || "";
     /* Gemini Nano can be downloaded from here (Chrome asks for a click to start it). */
     var nb = $("gNanoBtn");
-    nb.hidden = !(s.nano === "downloadable" || s.nano === "downloading");
+    nb.hidden = phone || !(s.nano === "downloadable" || s.nano === "downloading");
     nb.disabled = s.nano === "downloading";
     /* Halogen bar: length follows the real download percentage. */
     var pm = s.nano === "downloading" && /^(\d+)%$/.exec(s.nanoDetail || "");
@@ -93,20 +124,28 @@
     var r = $("gRoute").value;
     $("gSendHint").textContent = r === "only_on_device" && H.state.nano !== "ready"
       ? "Gemini Nano is not ready here, so this route cannot answer. The rules above still stand."
-      : dev ? "Nothing leaves this device on this route." : "Only the right-hand column leaves, through App Check.";
+      : dev ? "Nothing leaves this device on this route." : "Only the right-hand column goes into the request; App Check checks the request separately.";
+    if (!prepared || !prepared.count) $("gSendHint").textContent = "Read a month first.";
     b.disabled = demo.on || inFlight > 0 || !prepared || !prepared.count || (r === "only_on_device" && H.state.nano !== "ready");
     if (inFlight > 0) b.textContent = "Working…";
+    $("gSendRetry").disabled = inFlight > 0;
   }
 
   function renderLocal(p) {
     var s = p.summary;
     $("kSpend").textContent = H.ghost.rupees(s.spend);
+    $("kSpendL").textContent = "Net spending";
     $("kSpendS").textContent = (s.income ? "of " + H.ghost.rupees(s.income) + " income" : "no income found") +
-      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") + (s.refunds ? " · after " + H.ghost.rupees(s.refunds) + " refunded" : "");
+      (s.invested ? " · " + H.ghost.rupees(s.invested) + " invested" : "") +
+      " · gross spending " + H.ghost.rupees(s.grossSpend) + " minus " + H.ghost.rupees(s.refunds) + " refunds and cashback" +
+        (s.cashback ? " (" + H.ghost.rupees(s.cashback) + " cashback)" : "") + ". The bars and the cloud use gross category totals only" +
+      (s.refundsUnmatched ? " · " + H.ghost.rupees(s.refundsUnmatched) + " refund for a payment not in this paste, or one it couldn't be matched to by reference or payee (not taken off)" : "") +
+      (s.cashbackUnmatched ? " · " + H.ghost.rupees(s.cashbackUnmatched) + " cashback that doesn't say which payment it was for (shown, not taken off)" : "");
     $("kRent").textContent = pct(s.rentEmiShare);
+    $("kRentL").textContent = s.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
     $("kRentS").textContent = H.ghost.rupees(s.rentEmi) + " of " + s.rentEmiBase;
-    $("kSave").textContent = s.savingsRate == null ? "-" : pct(s.savingsRate);
-    $("kSaveS").textContent = s.savingsRate == null ? "needs an income line" : "kept " + H.ghost.rupees(s.income - s.spend);
+    if (s.savingsRate == null) notYet($("kSave"), "Not calculated: no income found"); else $("kSave").textContent = pct(s.savingsRate);
+    $("kSaveS").textContent = s.savingsRate == null ? "Income not detected, so the savings rate can't be calculated" : "kept " + H.ghost.rupees(s.income - s.spend);
     var bars = $("gBars"); clear(bars);
     var max = s.breakdown.length ? s.breakdown[0].amount : 1;
     s.breakdown.forEach(function (b) {
@@ -119,6 +158,8 @@
     });
     var tips = $("gLocalTips"); clear(tips);
     p.localTips.forEach(function (t) { tips.appendChild(el("li", t.text)); });
+    if (!p.localTips.length) tips.appendChild(el("li", "No spending to give advice on: only money in was found."));
+    else tips.appendChild(el("li", "Each saving is a what-if worked out from your numbers, not a promise.", "note"));
   }
 
   function renderReceipt(p) {
@@ -137,10 +178,12 @@
       if (r.withheld) tr.className = "withheld";
       tr.tabIndex = 0;
       var who = (r.parties || []).slice(0, 3).join(", ") + ((r.parties || []).length > 3 ? " +" + (r.parties.length - 3) : "");
-      var kept = { incoming: "Money in (salary, refunds)", saved: "Savings", unclear: "Unrecognised lines", withheld: "Fixed-price items" };
+      var kept = { incoming: "Money in (salary, refunds)", saved: "Savings", unclear: "Unrecognised lines", withheld: "Fixed-price items", tiny: "Amounts under ₹1" };
       var label = r.withheld ? kept[r.key] : (CAT[r.category] || r.category);
       tr.setAttribute("aria-label", label + ", " + H.ghost.rupees(r.real) + ": " + (r.withheld ? "kept on this device" : "Gemini gets " + r.category + " " + r.sent));
-      tr.appendChild(cell("you", label + (cr ? " · in" : ""), (who || "no names") + " · " + r.count + (r.count === 1 ? " payment" : " payments")));
+      /* "Money in (salary, refunds)" already says "in"; other credit rows get the marker. */
+      var count = r.count + (r.count === 1 ? " payment" : " payments");
+      tr.appendChild(cell("you", label + (cr && !(r.withheld && r.key === "incoming") ? " · in" : ""), who ? who + " · " + count : count));
       tr.appendChild(el("td", (cr ? "+" : "") + H.ghost.rupees(r.real), "amt you-amt" + (cr ? " cr" : "")));
       var gap = el("td", null, "gap"); gap.setAttribute("aria-hidden", "true"); tr.appendChild(gap);
       if (r.withheld) {
@@ -156,13 +199,17 @@
     var facts = $("gFacts"); clear(facts);
     var fixed = p.rows.reduce(function (n, r) { return n + (r.key === "withheld" ? r.count : 0); }, 0);
     [
-      p.count + " entries read on this device" + (p.skipped.length ? "; " + p.skipped.length + " line(s) not understood and left out" : "") + ". " +
-        "Gemini gets one total per category: no names (" + p.leak.namesChecked + " checked, " + p.leak.nameHits.length + " found) and no single payments.",
+      p.count + (p.count === 1 ? " entry" : " entries") + " read on this device" +
+        (p.skipped.length ? "; " + p.skipped.length + (p.skipped.length === 1 ? " line" : " lines") + " not understood and left out" : "") + ". " +
+        "Gemini gets one total per category, with no names and no single payments" +
+        (p.leak.namesChecked ? " (checked for all " + p.leak.namesChecked + (p.leak.namesChecked === 1 ? " name" : " names") + ": " +
+          (p.leak.nameHits.length ? p.leak.nameHits.length + " found" : "none found") + ")" : "") + ".",
       "Money in, savings and unrecognised lines stay on this device. " +
       (fixed ? fixed + " fixed-price item" + (fixed === 1 ? "" : "s") + " (subscriptions, recharges) also kept here: a known price could reveal the secret number. " : "") +
         "Never sent: SMS wording, account and card numbers, UPI references, dates, balances.",
+      "Spending here means all money going out except savings. Cash taken out at an ATM is counted once, as Cash withdrawn, so do not add the cash you spend later.",
     ].forEach(function (t) { facts.appendChild(el("li", t)); });
-    $("gOutSummary").textContent = "The exact text Gemini receives (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
+    $("gOutSummary").textContent = "The prepared text for Gemini (" + p.outgoingChars.toLocaleString("en-IN") + " characters)";
     $("gOut").textContent = p.outgoing;
   }
 
@@ -179,33 +226,58 @@
     $("gWhyLabel").textContent = "Rent + EMI ÷ spending";
     $("gWhyYou").textContent = pct(you);
     $("gWhyGem").textContent = pct(gem);
-    $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked for this tab, " +
+    $("gWhyText").textContent = "Every number Gemini gets is your number multiplied by the same secret factor (picked fresh for each paste you check, " +
       "between a quarter and four times, never shown or sent), plus a little noise per category. Multiplying everything by one number keeps every " +
-      "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here.";
+      "proportion, so Gemini can still work out your shares of spending. We divide its answer by the same factor here. " +
+      "What the cloud can still work out: each category's share of the spending it is shown (like rent's share). What it never gets: real rupee amounts, names, accounts, dates, income or savings. This cuts what leaves; it is not anonymity: someone who already knows one real total (like your exact rent) could estimate the secret number.";
     var gap = you != null && gem != null ? Math.abs(Math.round(you * 100) - Math.round(gem * 100)) : 0;
     $("gWhyNoise").textContent = gap ? gap + " point" + (gap === 1 ? "" : "s") + " apart: that is the small per-category noise, added so a known price can't reveal the secret factor." : "";
     $("gWhyNoise").hidden = !gap;
     $("gWhy").hidden = you == null;
   }
 
+  /* Each read starts a new generation: anything that answers for an older one is
+   * dropped, and nothing from the last answer stays on screen. */
+  var gen = 0, readText = null;
+  function clearAnswer() {
+    show("gAnswer", false);
+    $("gBodyBox").hidden = true; $("gBodyBox").open = false; $("gBody").textContent = "";
+    $("gSaveRow").hidden = true; $("gRecorded").hidden = true; lastRecordable = false;
+  }
   async function read() {
+    var mine = ++gen;
+    prepared = null; readText = null;
     msg("gReadMsg", "");
     clearSendError();
-    show("gAnswer", false);
+    clearAnswer();
+    sendLabel();
     var text = $("gInput").value;
     if (!text.trim()) { msg("gReadMsg", "Paste some SMS alerts or a budget first, or use a sample."); return; }
+    var got;
     try {
-      prepared = await H.ghost.prepare(text);
-    } catch (e) { prepared = null; msg("gReadMsg", "Could not read that: " + e.message, true); return; }
+      got = await H.ghost.prepare(text);
+    } catch (e) { if (mine === gen) { prepared = null; msg("gReadMsg", "Could not read that: " + e.message, true); } return; }
+    /* A later read (or a demo) has started since: this one is out of date. */
+    if (mine !== gen) return;
+    prepared = got; readText = text;
     if (!prepared.count) {
       var why0 = leftOut(prepared);
-      msg("gReadMsg", why0 ? why0.replace(/^Read 0 transactions. Left out: /, "No transactions to count. Left out: ") :
+      msg("gReadMsg", why0 && / Left out: /.test(why0) ? "No transactions to count. Left out: " + why0.split(" Left out: ")[1] :
         "No amounts found. Lines need a rupee amount, e.g. “Rent: 22,000” or a bank SMS.");
       show("gLocal", false); show("gReceiptStep", false); sendLabel(); return;
     }
     var notes = leftOut(prepared);
     if (notes) msg("gReadMsg", notes);
-    renderLocal(prepared); renderReceipt(prepared);
+    try {
+      renderLocal(prepared); renderReceipt(prepared);
+    } catch (e) {
+      /* Never leave a "Read N transactions" message over empty sections. */
+      if (typeof console !== "undefined") console.error(e);
+      prepared = null; readText = null;
+      show("gLocal", false); show("gReceiptStep", false);
+      msg("gReadMsg", "Read the text, but could not show the figures: " + (e && e.message || e) + ". Press “Read it on this device” again, or reload the page.", true);
+      sendLabel(); return;
+    }
     show("gLocal", true); show("gReceiptStep", true); msg("gSendMsg", "");
     sendLabel();
   }
@@ -256,7 +328,9 @@
         ? " The disguised text had already left for the cloud before it failed."
         : " Your data stayed on this device.";
       var again = e && e.approvalKept ? " Your approval is kept; press Retry." : "";
-      return "No model answer: Cloud check unavailable right now." + stayed + again + " The rules' figures above are complete without it.";
+      /* Then the one plain reason (offline, timeout, App Check, quota), never the raw code. */
+      var why = plainReason(e);
+      return "No model answer: Cloud check unavailable right now." + (why === "Gemini returned an error." ? "" : " " + why) + stayed + again + " The rules' figures above are complete without it.";
     }
     var kept = e && e.approvalKept ? " Your approval is kept; press the button to try again." : "";
     var reason = plainReason(e);
@@ -277,11 +351,13 @@
   function clearSendError() { msg("gSendMsg", ""); $("gSendErrBox").hidden = true; $("gSendRetry").hidden = true; }
 
   async function send(event) {
+    /* One request at a time: a double tap on Send or Retry sends nothing extra. */
+    if (inFlight > 0) return;
     clearSendError();
-    var asked = prepared;
+    var asked = prepared, askedGen = gen;
     var out = await trySend(event);
     /* An answer (or error) about text that has since been replaced is not shown. */
-    if (prepared !== asked) {
+    if (prepared !== asked || gen !== askedGen || !prepared) {
       if (!demo.on) msg("gSendMsg", "The text changed while Gemini was working, so that result was not shown. Send again for these figures.");
       return;
     }
@@ -308,17 +384,18 @@
     } else {
       who.className = "answered " + (cloud ? "cloud" : "device");
       who.textContent = (cloud ? "Answered by cloud Gemini (" + r.model + ")" : "Answered by Gemini Nano on this device") +
-        (r.fallbackFrom === "cloud" ? " · the cloud check failed, so Nano answered here" : "") +
+        (r.fallbackFrom === "cloud" ? " · the cloud couldn't answer, so Nano answered here instead" : "") +
         (r.sourceVerified ? "" : " (reported by route, not by the SDK)") + " · " + (r.latencyMs / 1000).toFixed(1) + " s" +
-        (cloud ? " · disguised text seen leaving: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
+        (cloud ? " · disguised text seen in this page's request to Firebase AI: " + (r.evidence.bodyObserved ? r.evidence.observedChars.toLocaleString("en-IN") + " characters" : "no") +
           " · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
           : r.evidence.bodyObserved ? " · the disguised text was sent to the cloud first (" + r.evidence.observedChars.toLocaleString("en-IN") +
             " characters), then Nano answered · real names in it: " + r.evidence.nameHits + " of " + r.evidence.namesChecked + " checked"
-          : " · nothing was sent");
+          : " · no request to Firebase AI");
     }
     renderBody(r);
     lastRecordable = !!r.recordable;
-    $("gSaveRow").hidden = !r.recordable;
+    /* A tool for making the demo recording, shown only with ?record=1. */
+    $("gSaveRow").hidden = !(r.recordable && /[?&]record=1\b/.test(location.search));
     $("gSaveRec").textContent = "Save this answer as the demo recording";
     if (!r.ok) { msg("gSendMsg", "The model answered but not in the JSON shape asked for, so nothing was restored. The rules' figures above stand.", true); show("gAnswer", true); return; }
     var x = r.restored;
@@ -326,19 +403,21 @@
      * "about" and shown next to the rules figure. */
     /* compared with the rules on the SAME totals Gemini saw (fixed-price items stay on the device) */
     var rules = prepared.sentSummary || prepared.summary;
-    var money = function (id, v, exact, rulesV) {
-      $(id).textContent = v == null ? "-" : (exact ? "" : "about ") + H.ghost.rupees(v);
-      $(id + "S").textContent = v == null || exact ? (v == null ? "" : "matches the rules") : "rules: " + H.ghost.rupees(rulesV);
-    };
-    var ratio = function (id, v, rulesV) {
-      var same = v != null && rulesV != null && pct(v) === pct(rulesV);
-      $(id).textContent = v == null ? "-" : (same ? "" : "about ") + pct(v);
-      $(id + "S").textContent = v == null || rulesV == null ? "" : same ? "matches the rules" : "rules: " + pct(rulesV);
-    };
-    money("aSpend", x.spend, x.spendExact, rules.spend);
-    ratio("aRent", x.rentEmiShare, rules.rentEmiShare);
-    if (rules.income > 0 || !prepared.summary.income) ratio("aSave", x.savingsRate, rules.savingsRate);
-    else { $("aSave").textContent = "on this device"; $("aSaveS").textContent = "income never leaves, so only the rules work this out: " + pct(prepared.summary.savingsRate); }
+    /* The big numbers are ALWAYS the rules' exact figures from step 02, on every
+     * route: a model (Nano above all) can add up wrong. The model's own sum, on the
+     * totals it was shown, is only a small check underneath. */
+    var full = prepared.summary;
+    var said = function (v, same, fmt) { return v == null ? "the model gave no figure" : (same ? "the model's own sum agrees: " : "the model's own sum differs: about ") + fmt(v); };
+    $("aSpend").textContent = H.ghost.rupees(full.spend);
+    $("aSpendS").textContent = "the rules' figure · " + said(x.spend, x.spendExact || (r.agreement && r.agreement.spend), H.ghost.rupees) +
+      " (checked against the " + H.ghost.rupees(rules.spend) + " of spending Gemini was shown" + (full.grossSpend - rules.spend >= 1 ? ", without the fixed plans kept on this device)" : ")") +
+      (full.grossSpend - rules.spend >= 1 ? ". Your gross spending here is " + H.ghost.rupees(full.grossSpend) + "; Gemini was shown " + H.ghost.rupees(rules.spend) +
+        ". The other " + H.ghost.rupees(full.grossSpend - rules.spend) + " (fixed-price items and lines the rules could not sort) stayed on this device" : "");
+    $("aRentL").textContent = full.rentEmiBase === "income" ? "Rent + EMI of monthly income" : "Rent + EMI of spending (no income found)";
+    $("aRent").textContent = pct(full.rentEmiShare);
+    $("aRentS").textContent = "the rules' figure · " + said(x.rentEmiShare, r.agreement && r.agreement.rentEmiShare, pct) + " (share of the spending it was shown)";
+    if (full.savingsRate == null) notYet($("aSave"), "Not calculated: no income found"); else $("aSave").textContent = pct(full.savingsRate);
+    $("aSaveS").textContent = full.savingsRate == null ? "Income not detected, so the savings rate can't be calculated" : "the rules' figure · income never leaves this device, so only the rules work this out";
     var tips = $("aTips"); clear(tips);
     x.tips.forEach(function (t) {
       var li = el("li", t.text);
@@ -346,6 +425,7 @@
       tips.appendChild(li);
     });
     if (!x.tips.length) tips.appendChild(el("li", "No advice came back.", "note"));
+    else tips.appendChild(el("li", "Each saving is a what-if worked out from your numbers, not a promise. An EMI only changes through your lender (prepaying, a longer tenure or refinancing).", "note"));
     if (x.tipsDropped) tips.appendChild(el("li", x.tipsDropped + " model tip(s) left out: no clear action, or a cut of the whole amount.", "note"));
     /* The same gaps and the same limit that decided each result (rounded to 0.1
      * before comparing), so the sentence can never contradict the check. */
@@ -358,9 +438,13 @@
      * model's maths can only be checked on spending. */
     var incomeKept = !rules.income && prepared.summary.income > 0;
     $("aAgree").textContent = "Checked against the rules: amounts within " + one(lim) + "%, shares within " + one(lim) +
-      " points. Spend " + mark("spend", "%") + " · rent+EMI share of spending " + mark("rentEmiShare", " pts") +
+      " points. Spend Gemini was shown (" + H.ghost.rupees(rules.spend) + ") " + mark("spend", "%") + " · rent+EMI share of spending " + mark("rentEmiShare", " pts") +
       (incomeKept ? " · income and savings rate stay on this device" : " · income " + incomeMark + " · savings rate " + mark("savingsRate", " pts")) +
       ". Where they differ, trust step 02.";
+    /* A cloud route that ended on this device says so where the eye is. */
+    if (r.fallbackFrom === "cloud" && !r.recorded)
+      msg("gSendMsg", (typeof navigator !== "undefined" && navigator.onLine === false ? "The cloud was not reached (this device is offline)" : "The cloud couldn't answer") +
+        ", so Gemini Nano answered on this device instead." + (r.evidence && r.evidence.bodyObserved ? " The disguised totals may have left before the cloud failed." : " Nothing left this device."));
     show("gAnswer", true);
     if (!(opts && opts.noScroll)) scrollTo($("gAnswer"));
   }
@@ -378,7 +462,7 @@
     $("gBodySum").textContent = (r.recorded ? "Show the request Gemini received when this was recorded" : "Show the full request Gemini actually received") +
       " (" + raw.length.toLocaleString("en-IN") + " characters: the disguised text plus the answer format)";
     $("gBodyNote").textContent = r.recorded ? "From the recording: the disguised sample, as it was sent then."
-      : "Captured from this page's own network call, exactly as sent. Look for any real name or amount: there are none.";
+      : "Captured from this page's own fetch() call to the Firebase AI endpoint, exactly as sent. The check watches that call only, not other browser traffic (fonts, App Check, page files), which carries none of your entries. Look for any real name, account number or single payment: there are none. The totals are scaled by a secret factor between 0.25× and 4×.";
   }
 
   /* --------------------------- demo recording --------------------------- */
@@ -466,6 +550,7 @@
     try {
       /* 1. The input */
       caption(1, "Twelve real-looking bank and UPI alerts for one month. They stay <b>in this tab</b>.");
+      msg("gReadMsg", "");
       show("gAnswer", false); show("gLocal", false); show("gReceiptStep", false);
       scrollTo($("gInput"), "center");
       var lines = H.ghost.samples.sms.split("\n");
@@ -506,7 +591,8 @@
         renderAnswer(out.r, { noScroll: true });
         caption(5, out.r.source === "in_cloud"
           ? "<em>Cloud Gemini</em> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. It saw only category totals in fake numbers: no names."
-          : "<b>Gemini Nano on this device</b> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s. Nothing left the device.");
+          : "<b>Gemini Nano on this device</b> answered in " + (out.r.latencyMs / 1000).toFixed(1) + " s." +
+            (out.r.fallbackFrom === "cloud" ? " The cloud was not reached." : " Nothing left the device."));
       } else {
         var played = false;
         var rec = recording || (await unlessStopped(loadRecording()));
@@ -558,6 +644,15 @@
     $("gSampleSms").addEventListener("click", function () { $("gInput").value = H.ghost.samples.sms; read(); });
     $("gSampleBudget").addEventListener("click", function () { $("gInput").value = H.ghost.samples.budget; read(); });
     $("gRead").addEventListener("click", read);
+    $("gInput").addEventListener("input", function () {
+      if (readText == null || $("gInput").value === readText) return;
+      /* The figures, the disguise and any answer below were for the old text. */
+      gen++; prepared = null; readText = null;
+      clearAnswer(); clearSendError();
+      show("gLocal", false); show("gReceiptStep", false);
+      msg("gReadMsg", "The text changed. Press “Read it on this device” again for new figures.");
+      sendLabel();
+    });
     $("ghostSendBtn").addEventListener("click", send);
     /* Retry is the same click as send: a fresh user gesture for the model call. */
     $("gSendRetry").addEventListener("click", send);
@@ -573,6 +668,14 @@
       var was = tr.classList.contains("is-lit");
       document.querySelectorAll("#gLens tr.is-lit").forEach(function (t) { t.classList.remove("is-lit"); });
       if (!was) tr.classList.add("is-lit");
+    });
+    /* The rows can be focused, so Enter and Space light them like a click. */
+    $("gLens").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      var tr = e.target.closest && e.target.closest("tr");
+      if (!tr || tr !== e.target) return;
+      e.preventDefault();
+      tr.click();
     });
     status();
     setInterval(status, 2000);

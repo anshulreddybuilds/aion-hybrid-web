@@ -124,7 +124,8 @@ function appCheckDebugAllowed() {
   const host = location.hostname;
   if (PROD_HOSTS.includes(host)) return false;
   if (LOCAL_HOSTS.includes(host)) return true;
-  return new URLSearchParams(location.search).has("appcheck_debug") || !RECAPTCHA_SITE_KEY;
+  /* Fail closed: a missing site key never switches the debug provider on by itself. */
+  return new URLSearchParams(location.search).has("appcheck_debug");
 }
 state.isProductionHost = PROD_HOSTS.includes(location.hostname);
 
@@ -268,7 +269,9 @@ async function checkNano() {
     else detail = "Chrome's Prompt API is off. See README (chrome://flags).";
   } else {
     try {
-      const a = await window.LanguageModel.availability(NANO_OPTS);
+      /* Some browsers expose the API but never answer: give up after 4 s, so the pill never hangs on "checking". */
+      const a = await Promise.race([window.LanguageModel.availability(NANO_OPTS),
+        new Promise((_, no) => setTimeout(() => no(new Error("no answer from Chrome in 4 s")), 4000))]);
       next = a === "available" ? "ready" : a === "downloadable" ? "downloadable"
         : a === "downloading" ? "downloading" : "unavailable";
       if (next === "unavailable") detail = "This device cannot run Gemini Nano (needs enough storage and a supported computer).";
@@ -516,7 +519,6 @@ async function plannerCloudCall(req) {
       if (!modelProblem || i === CLOUD_MODELS.length - 1) {
         const err = new Error(attempts.join("\n"));
         err.code = e && e.code;
-        err.sendEvidence = evidence();
         throw err;
       }
     }
@@ -735,7 +737,10 @@ async function plannerLocalCall(prompt, jsonSchema, opts) {
  * approval by a real click, private-name scan, outbound monitor). Whatever
  * answers - Gemini Nano here or cloud Gemini - gets the scaled text, so a cloud
  * fallback never sees real rupees or names. k lives in this closure only. */
-const ghostSession = ghostMath.createSession();
+/* A fresh secret k and wobble for every paste you check, so two sends in one
+ * visit can't be compared to learn ratios or trends. Stand-in names seen so far
+ * stay on the private list for the outbound scan. */
+const ghostNames = new Set();
 /* The sample has its own secret number: a saved demo recording holds it, and it must
  * never be the one that hides anyone's real figures. */
 const ghostSampleSession = ghostMath.createSession();
@@ -761,9 +766,10 @@ async function ghostPrepare(text) {
   const sentSummary = ghostMath.summarize(ghostMath.splitWithheld(parsed.entries).sent);
   /* The bundled sample (invented data) is the only input a demo recording may be made from or replayed for. */
   const isSample = String(text).replace(/\r/g, "").trim() === SAMPLE_SMS.trim();
-  const session = isSample ? ghostSampleSession : ghostSession;
+  const session = isSample ? ghostSampleSession : ghostMath.createSession();
   const masked = session.mask(parsed.entries);
-  egress.setPrivate("ghost_party", Array.from(new Set(ghostSession.realNames().concat(ghostSampleSession.realNames()))));
+  session.realNames().concat(ghostSampleSession.realNames()).forEach((n) => ghostNames.add(n));
+  egress.setPrivate("ghost_party", Array.from(ghostNames));
   const disclosure = parsed.entries.length
     ? await egress.createDisclosure({ purpose: "ghost_math", payload: ghostMath.buildPayload(masked.lines) }) : null;
   const outgoing = disclosure ? egress.serialize(disclosure) : "";
@@ -771,7 +777,7 @@ async function ghostPrepare(text) {
   return {
     count: parsed.entries.length, skipped: parsed.skipped.slice(), summary, sentSummary,
     withheld: masked.withheld.length,
-    ignored: parsed.ignored.map((x) => x.reason), duplicates: parsed.duplicates, overLimit: parsed.overLimit, maxEntries: ghostMath.MAX_ENTRIES,
+    ignored: parsed.ignored.map((x) => x.reason), unclearDirection: parsed.unclearDirection, duplicates: parsed.duplicates, crossDuplicates: (parsed.crossDuplicates || []).length, overLimit: parsed.overLimit, overLimitTotal: parsed.overLimitTotal, maxEntries: ghostMath.MAX_ENTRIES, rawCut: parsed.rawCut, maxRawChars: ghostMath.MAX_RAW_CHARS, feeCount: parsed.feeCount, feeTotal: parsed.feeTotal,
     rows: masked.rows.map((r) => Object.assign({}, r)),
     outgoing, outgoingChars: outgoing.length,
     leak: ghostMath.leakCheck(outgoing, parsed.entries),
@@ -801,7 +807,7 @@ async function ghostReplay(rec) {
   s.mask(p.entries);
   const restored = s.restore(rec.response, ghostExact(p));
   const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
-  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
+  const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)), p.sentSummary);
   restored.tips = picked.tips;
   restored.tipsDropped = picked.dropped;
   const leak = ghostMath.leakCheck(rec.requestText + "\n" + (rec.requestBody || ""), p.entries);
@@ -817,19 +823,23 @@ async function ghostReplay(rec) {
  * prepared text is answered on this device instead and the answer says so.
  * Nothing else is sent: the cloud body was already the disguised one. */
 async function ghostSend(modeKey) {
+  /* The month this click was about. If the text is read again while the cloud is
+   * trying, the fallback below must not answer (or send) the NEW month instead. */
+  const p = ghostPrepared;
   try {
-    return await ghostAttempt(modeKey);
+    return await ghostAttempt(modeKey, p);
   } catch (e) {
     /* Only a failed cloud attempt is retried, and only when Nano can answer. */
     if (!e || !e.attemptedRoute || e.attemptedRoute === "only_on_device" || e.code === "nano_unavailable" || state.nano !== "ready") throw e;
-    const r = await ghostAttempt("only_on_device");
+    if (ghostPrepared !== p) throw e;
+    const r = await ghostAttempt("only_on_device", p);
     r.fallbackFrom = "cloud";
     return r;
   }
 }
 
-async function ghostAttempt(modeKey) {
-  const p = ghostPrepared;
+async function ghostAttempt(modeKey, forPrepared) {
+  const p = forPrepared === undefined ? ghostPrepared : forPrepared;
   if (!p || !p.disclosure) throw refused("ghost_nothing", "there is nothing prepared to send.");
   if (!ai) throw new Error("Firebase AI Logic is not initialised.");
   const picked = GHOST_ROUTES[modeKey] ? modeKey : state.mode;
@@ -883,7 +893,7 @@ async function ghostAttempt(modeKey) {
       const bodyLeak = ghostMath.leakCheck((obs.texts || []).join("\n"), p.entries);
       const restored = p.session.restore(json, ghostExact(p));
       const rulesTips = ghostMath.localTips(p.summary).map((t) => ({ text: ghostMath.fillTip(t.text, ghostMath.rupees(t.amount)), amount: t.amount }));
-      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)));
+      const picked = ghostMath.chooseTips(restored.tips, rulesTips, ghostMath.wholeAmounts(p.entries, p.summary).concat(ghostMath.wholeAmounts([], p.sentSummary)), p.sentSummary);
       restored.tips = picked.tips;
       restored.tipsDropped = picked.dropped;
       const isCloud = source === SOURCE.in_cloud;
@@ -907,6 +917,10 @@ async function ghostAttempt(modeKey) {
         contributors: { local_deterministic: true, local_ai: !isCloud, cloud_ai: isCloud, human_confirmed: true },
       });
       return {
+        /* The SDK itself can fall back to Nano when the cloud is not reached (offline):
+         * then the screen must say the cloud was not reached and Nano answered. */
+        fallbackFrom: !isCloud && (route === "prefer_in_cloud" || route === "only_in_cloud") ? "cloud" : undefined,
+        cloudReached: isCloud || !!obs.bodyObserved,
         ok: !!json, source, sourceVerified, model: isCloud ? cloudModel : "Gemini Nano", latencyMs, route,
         restored, agreement: json ? ghostMath.agreement(p.sentSummary, restored.raw) : null,
         evidence: { bodyObserved: obs.bodyObserved, observedChars: obs.observedChars, bodies: obs.bodies.length,

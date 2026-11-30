@@ -37,6 +37,11 @@ function money(n, cur) {
 function rupees(n) { return money(n, "INR"); }
 function moneyHit(t, m, code, num, mult) {
   var amount = parseFloat(num.replace(/,/g, "")) * (mult ? MULT[mult.toLowerCase()] || 1 : 1);
+    /* Same number rules as Ghost-Math: badly grouped commas ("1,2,3") and numbers that
+     * run on ("1e5", "1.2.3", "5 0 0") are not read as their first part. */
+    var after0 = t.slice(m.index + m[0].length);
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$/.test(num.replace(/,+$/, "")) ||
+        /^(?:[eE][+-]?\d|\.\d)/.test(after0) || (/^\d$/.test(num) && /^\s+\d\s+\d/.test(after0))) amount = NaN;
   var end = m.index + m[0].length;
   var rest = t.slice(end).replace(/^\s*\/-/, "");
   var before = t.slice(Math.max(0, m.index - 40), m.index).split(/[.;]\s/).pop();
@@ -46,8 +51,17 @@ function moneyHit(t, m, code, num, mult) {
 }
 /* Every amount in the text, in order. A rate "per carton" is marked perUnit;
  * an amount after "Total" / "Package price" is marked total. */
+/* Invisible characters out; full-width, Devanagari and Arabic-Indic digits to 0-9. */
+function plainDigits(text) {
+  var t = String(text || "").replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, "");
+  return t.replace(/[\uFF10-\uFF19\u0966-\u096F\u0660-\u0669\u06F0-\u06F9]/g, function (ch) {
+    var c = ch.charCodeAt(0), bases = [0xFF10, 0x0966, 0x0660, 0x06F0];
+    for (var i = 0; i < bases.length; i++) if (c >= bases[i] && c <= bases[i] + 9) return String(c - bases[i]);
+    return ch;
+  });
+}
 function readMoney(text) {
-  var t = String(text || ""), out = [], m;
+  var t = plainDigits(text), out = [], m;
   PRE_RE.lastIndex = 0;
   while ((m = PRE_RE.exec(t))) out.push(moneyHit(t, m, (m[1] || m[2]).toLowerCase(), m[3], m[4]));
   POST_RE.lastIndex = 0;
@@ -166,7 +180,11 @@ function readDate(text) {
   var t = String(text || "");
   var best = null;
   DATE_RES.forEach(function (d) { var m = t.match(d.re); if (m && (!best || m.index < best.m.index)) best = { d: d, m: m }; });
-  if (!best) return null;
+  if (!best) {
+    /* "12 Dec" or "Dec 12" with no year: reported, never given a year by guessing. */
+    var ny = t.match(new RegExp("\\b\\d{1,2}" + ORD + "(?:\\s+of)?[\\s-]+" + MON + "|\\b" + MON + "\\s+\\d{1,2}" + ORD + "\\b", "i"));
+    return ny ? { invalid: true, noYear: true, label: ny[0].replace(/[\s,.]+$/, "") } : null;
+  }
   var m = best.m, label = m[0].replace(/[\s,]+$/, "");
   var ymd = best.d.numeric ? numericYmd(m, t) : best.d.ymd(m);
   if (ymd === "ambiguous") return { invalid: true, ambiguous: true, label: label };
@@ -203,7 +221,7 @@ function installStatus(c) {
   }
   for (var k = 0; k < ps.length; k++) {
     var u = ps[k].text || "";
-    if (/(installation|setup|set-up)[^.]*(is |are )?included|includes?[^.]*(installation|setup)|installed by|(installation|setup|set-up)\s+(?:is\s+)?(?:done\s+|handled\s+|carried out\s+)?by\s+(?:our|the supplier|certified|brightline|its)/i.test(u)) return { state: "included", from: ps[k].id };
+    if (/(install(?:ation)?|setup|set-up)[^.]*(is |are )?included|includes?[^.]*(install(?:ation)?|setup)|installed by|(installation|setup|set-up)\s+(?:is\s+)?(?:done\s+|handled\s+|carried out\s+)?by\s+(?:our|the supplier|certified|brightline|its)/i.test(u)) return { state: "included", from: ps[k].id };
   }
   return { state: "unknown", from: null };
 }
@@ -458,11 +476,15 @@ function reconcile(c) {
   if (!ready) {
     checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: dl ? "No " + dl + " entered." : "No ready-by date entered.", from: [] });
   } else if (ready.invalid) {
-    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: ready.ambiguous
+    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: ready.noYear
+      ? "The ready-by date \"" + ready.label + "\" has no year, so it is not used. Add the year in Private requirements."
+      : ready.ambiguous
       ? "The ready-by date \"" + ready.label + "\" could be read as day/month or month/day, so it is not used. Write the month in words in Private requirements."
       : "The ready-by date \"" + ready.label + "\" is not a real calendar date or time, so it is not used. Correct it in Private requirements.", from: [] });
   } else if (del && del.invalid) {
-    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: del.ambiguous
+    checks.push({ id: "deadline", label: "Deadline", status: "unknown", detail: del.noYear
+      ? "The delivery date in the proposal (\"" + del.label + "\") has no year. AION does not guess: ask the supplier to add the year."
+      : del.ambiguous
       ? "The delivery date in the proposal (\"" + del.label + "\") could be read as day/month or month/day. AION does not guess: ask the supplier to write the month in words."
       : "The delivery date in the proposal (\"" + del.label + "\") is not a real calendar date or time. Ask the supplier to confirm it.", from: delP ? [delP.id] : [] });
   } else if (!del) {

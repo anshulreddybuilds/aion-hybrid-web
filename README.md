@@ -6,15 +6,15 @@ Paste a month of Indian bank or UPI SMS alerts, or a simple budget. Plain code o
 
 **What that protects, honestly:** Ghost-Math removes names and real rupee amounts from what the cloud sees, while keeping the rough shape of your spending. Spending categories and their proportions are sent (scaled), because that's what the advice needs: rent + EMI is 79% of spending on your numbers and about 79% on Gemini's. Your income, savings, savings rate and rent-to-income share stay on the device.
 
-Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server, no sign-in, nothing stored.
+Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybuilds)) for **#BuildHybridAI 2026**. It runs entirely in the browser: no server or database of its own and no sign-in, so the pasted SMS is not stored by this app. Approved, scaled category totals are processed by Google's Gemini service under Google's terms: on the free tier Google may use them to improve its products and people at Google may read them. It reads the text you paste and does not verify that a message came from your bank.
 
-- **Try it:** the Ghost-Math page is at the site root, `/` (preview: https://aion-hybrid-ai--ghost-math-mtgo9hjf.web.app/, until the final deploy to https://aion-hybrid-ai.web.app).
+- **Try it:** https://aion-hybrid-ai.web.app (Ghost-Math is the home page; Quote check is the second tab).
 - **Fastest look:** click **Play the demo**. It runs the whole flow on an invented sample with captions, in about a minute.
 - **What has and hasn't been tested:** see [Verification](#verification).
 
 ## What you see
 
-1. **Paste your month.** SMS alerts (one per line) or budget lines like `Rent: 22,000`. Hindi and Hinglish alerts are read too. One-time passwords, failed or declined payments, payment requests and card-bill confirmations are **left out, and the page says why**.
+1. **Paste your month.** SMS alerts (one per line) or budget lines like `Rent: 22,000`. Hindi and Hinglish alerts are read too. Telugu, Tamil and Kannada support is basic: only the common debit and credit words are recognised. One-time passwords, failed or declined payments, payment requests and card-bill confirmations are **left out, and the page says why**.
 2. **Your month, by the rules.** Plain code, no AI: spent, rent + EMI share, savings rate, a bar per category, and 1–3 tips, all in real rupees.
 3. **What you see, what Gemini gets.** One row per spending category: your payees and real total on the left; across a dividing line, the one scaled total Gemini receives for it on the right. Money coming in, savings, unrecognised lines and fixed-price items show as *kept on this device*. A short "why the maths still works" panel shows the same share worked out on both sides.
 4. **Gemini's advice, in real rupees.** Gemini's tips, divided back into real rupees, then a small check of its maths against the rules on the same spending totals ("agrees (0.6%)"). A figure the rules know is shown exactly; any other is marked *about*. You can open **the request Gemini actually received**, captured from the page's own network call.
@@ -44,7 +44,7 @@ Built by **Anshul Reddy** ([@anshulreddybuilds](https://github.com/anshulreddybu
    restore: ÷ k, snap to exact rules figures, check against the rules  ◄─────────────┘
 ```
 
-- **One code path, two models.** `src/hybrid.js` builds a Firebase AI Logic model with `InferenceMode` (Prefer this device / Prefer cloud / This device only), a JSON `responseSchema` for the cloud and a `responseConstraint` for Nano. Either way the model receives the **same scaled spending totals**, so a cloud fallback never sees names, payment-by-payment lines, income, savings or real rupees. The answer is labelled from the SDK's `inferenceSource`: *Answered by Gemini Nano on this device · nothing was sent*, or *Answered by cloud Gemini (model) · disguised text seen leaving: N characters · real names in it: 0 of 12*.
+- **One code path, two models.** `src/hybrid.js` builds a Firebase AI Logic model with `InferenceMode` (Prefer this device / Prefer cloud / This device only), a JSON `responseSchema` for the cloud and a `responseConstraint` for Nano. Either way the model receives the **same scaled spending totals**, so a cloud fallback never gets names, payment-by-payment lines, income, savings or real rupee amounts. This is data minimisation, not anonymity: someone who already knows one real category total (for example their exact rent, when it is the only rent payment) can estimate the secret factor to within the per-category noise. The answer is labelled from the SDK's `inferenceSource`: *Answered by Gemini Nano on this device · nothing was sent*, or *Answered by cloud Gemini (model) · disguised text seen leaving: N characters · real names in it: 0 of 12*.
 - **Why totals, and why income, savings and fixed-price items stay here.** A hackathon review showed that with one line per payment, a single well-known price (a ₹649 Netflix plan) divided into its scaled number recovers the secret factor to about 1.5%, and that undoes every line. A known salary does the same, and so would an income-based share sent next to scaled totals. So only spending totals leave, with no payment counts; items with public plan prices never leave, even inside a total; income and refunds never leave; savings (SIP and deposit amounts are often round numbers) stay here; and a line the rules cannot tell apart from money coming in is held back too. Tests reproduce both attacks on the old format (each works in 200 of 200 sessions) and show they fail on the new one: across 300 sessions, popular plan prices land on the true factor no more often than on a random wrong one, and a known salary never does.
 - **Why a wobble as well as k:** round real totals sent to the paisa could still help pin k down. Each total also gets its own secret factor within ±1.5% and is sent in whole rupees. Shares survive to within that noise, and exact figures on screen always come from the rules, never from the model.
 - **Never trusted:** the model's JSON is parsed defensively (non-numbers dropped, at most 3 tips, text shown with `textContent`). Bare or ₹-prefixed numbers it writes into a tip are divided back too. A figure snaps to a rules figure only when exactly one fits, and only to the total of the category the tip names. Tips must name an action and suggest a believable partial cut.
@@ -74,17 +74,19 @@ Firebase (project `aion-hybrid-ai`; use your own project for a fork):
 3. Restrict the web API key to your hosting domains (Google Cloud console → Credentials → Website restrictions), including preview channels.
 4. Deploy: `npm run deploy`, or a preview with `firebase hosting:channel:deploy <name>`.
 
-**Gemini Nano** needs desktop Chrome 139+ on a supported computer (Chrome checks storage, memory and GPU itself; see `chrome://on-device-internals`). If Chrome can download it, the page shows **Get Gemini Nano**. `FRIEND_PC_TEST.md` walks through a full on-device test.
+**Gemini Nano** needs desktop Chrome 139+ on a supported computer (Chrome checks storage, memory and GPU itself; see `chrome://on-device-internals`). If Chrome can download it, the page shows **Get Gemini Nano**.
 
 ## Tests
 
 | Command | What it covers | Result |
 |---|---|---|
 | `node tests/ghost.test.mjs` | parser, rules, k range (¼–4, 300 real sessions), the Netflix-price and known-salary attacks (both work on the old per-payment format, both fail on spending totals), scale/restore round trips (k = ¼…4 and 40 random sessions), hostile replies, snapping, partial-cut tips, no scaled amount on screen (30 sessions × 5 writing styles), the allowlist and serializer | 122/122 |
-| `node tests/ghost_edge.test.mjs` | 42 real-world edge cases (money sent to the reader, plans named only in the alert, OTP, failed, refunds, crore, Hindi, Hinglish, duplicates, 200+ messages, empty input) and a **fuzz test of 400 random months**: every outgoing line is exactly `debit \| category \| total` (spending only: no names, no counts, no income, no savings), no fixed-price item leaves even inside a total, and no real amount, account, reference, date or Hindi text appears | 55/55 |
+| `node tests/ghost_edge.test.mjs` | 42 real-world edge cases (money sent to the reader, plans named only in the alert, OTP, failed, refunds, crore, Hindi, Hinglish, duplicates, 200+ messages, empty input) and a **fuzz test of 400 random months**: every outgoing line is exactly `debit \| category \| total` (spending only: no names, no counts, no income, no savings), no fixed-price item leaves even inside a total, and no real amount, account, reference, date or Hindi text appears | 71/71 |
 | `python tests/ghost_smoke.py` | the page in headless Chrome: rules, the side-by-side view, sending, restoring, the check, the request body, the demo (live, recorded fallback, no recording), saving a recording, a slow or failing cloud, 320 px, a missing main script | 94/94 |
 | `python tests/ghost_attack.py` | a hostile month (HTML, emoji, Hindi in names); **every request the page makes** searched for real names and amounts; nothing in browser storage or the console; cloud down / hanging / prose; Nano download and answers; keyboard + reduced motion; 320 px to tablet sizes | 49/49 |
-| `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 18 |
+| `node tests/engine.test.mjs`, `live_engine.test.mjs`, `quotes.test.mjs`, `send.test.mjs` | the shared engine and the earlier quote checker | 89, 277, 101, 23 |
+| `node tests/ghost_nov29.test.mjs`, `firstuser_nov29.test.mjs` | fixes from the 29 Nov real-PC and first-time-user tests (bank "Cr" not read as crore, loan spam not counted as income, dates without a year, fresh pages after an update) | 33/33, 29/29 |
+| `node tests/independent_audit_nov29.test.mjs` | independent code-audit tests: bad comma grouping rejected, huge pastes cut before reading, a fresh secret factor per paste, categories under ₹1 kept back, రూ/ரூ/ರೂ read as rupees, partial refunds taken off, one long pasted line split into alerts, "1.2L" read as 1.2 lakh (not litres), the same payment as an SMS and a typed line counted once with a note, a refund only lowers spending when its payment is in the paste | 78/78 |
 
 In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. The mock cloud does honest maths on exactly the lines in the request body it receives.
 
@@ -92,7 +94,9 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 
 **Done for real (author's Chrome, preview channel, Nov 2026):** cloud Gemini answered through App Check (gemini-3.5-flash-lite, 2.7–4.0 s, 0 of 12 real names in the request; restored figures agree with the rules; tips in real rupees). Several real checks found bugs that were then fixed (tips shown in scaled numbers; a 3.5% gap reported as "differs").
 
-**Not yet done for real:** Gemini Nano answering on this page (the author's 8 GB laptop can't run it; a test on another PC is planned, see `FRIEND_PC_TEST.md`), and the demo's recorded-answer fallback with a bundled recording.
+**Also done for real (29 Nov 2026):** Gemini Nano answered on this page on a real Windows desktop PC in Chrome (a friend's; the author's 8 GB laptop can't run it). The browser tests above use mocks.
+
+**Not yet done for real:** the demo's recorded-answer fallback with a bundled recording.
 
 ## Honest limits
 
@@ -117,7 +121,7 @@ In the browser tests, cloud Gemini, App Check and Gemini Nano are **mocked**. Th
 | `tests/` | the suites above |
 | `docs/AION_QUOTE_CHECKER.md` | the earlier AION quote checker built in this repo, including what existed before 11 Nov 2026 |
 
-**Before the hackathon:** the dashboard front end in `public/` (`dashboard.html`, `app.js`, `style.css`, `mobile.html`, `approve.html`) was copied from the author's private AION project (last changed Oct 2026). Ghost-Math, the hybrid layer and the disclosure engine were written for #BuildHybridAI 2026. Details are in `docs/AION_QUOTE_CHECKER.md`.
+**Before the hackathon:** the dashboard front end in `public/` (`dashboard.html`, `app.js`, `style.css`) was copied from the author's private AION project (last changed Oct 2026). Ghost-Math, the hybrid layer and the disclosure engine were written for #BuildHybridAI 2026. Details are in `docs/AION_QUOTE_CHECKER.md`.
 
 ## License
 

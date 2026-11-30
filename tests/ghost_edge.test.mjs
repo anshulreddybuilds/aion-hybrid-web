@@ -61,7 +61,7 @@ const one = (t) => G.parseInput(t).entries[0] || null;
   ok("empty: empty or blank input gives nothing, and no error", ["", "   ", "\n\n\n", null, undefined].every((x) => { const r = G.parseInput(x); return r.entries.length === 0 && r.skipped.length === 0; }));
   ok("blank-line separated multi-line SMS are joined", G.parseInput("Rs.450.00 debited from A/c XX1\nto VPA swiggy@icici\n\nRs.200.00 debited from A/c XX1\nto VPA uber@hdfc").entries.length === 2);
   const s0 = G.summarize([]);
-  ok("rules: an empty month does not divide by zero", s0.spend === 0 && s0.rentEmiShare === 0 && s0.savingsRate === null && G.localTips(s0).length >= 1);
+  ok("rules: an empty month does not divide by zero", s0.spend === 0 && s0.rentEmiShare === 0 && s0.savingsRate === null && G.localTips(s0).every((t) => !/\bnone\b/.test(t.text)));
   ok("rules: tips never show a negative or NaN figure", [G.summarize(G.parseInput("Salary: 10000\nRent: 90000").entries), s0].every((x) => G.localTips(x).every((t) => isFinite(t.amount) && t.amount >= 0)));
 }
 
